@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-abyss: #040B14;
+  --color-hull: #081424;
+  --color-chartroom: #0E1E33;
+  --color-brass: #D4A253;
+  --color-brass-light: #F0C97E;
+  --color-flare: #E85D2A;
+  --color-chalk: #F4F1EA;
+  --color-mist: #9CB0C9;
+}
+
+@layer base {
+  html {
+    background-color: #040B14;
+    color: #F4F1EA;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: #040B14;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Cormorant Garamond", Georgia, serif;
+  }
+
+  .font-mono-tech {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom nautical subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #040B14;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 162, 83, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 162, 83, 0.65);
+}
+
+/* Subtle nautical grid backdrop utility */
+.bg-chart-grid {
+  background-image:
+    linear-gradient(to right, rgba(212, 162, 83, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 162, 83, 0.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Slow compass rotation */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 90s linear infinite;
+}
+
+/* Print stylesheet for Executive Sponsorship Brief PDF */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0a1424 !important;
+    font-size: 10.5pt !important;
+  }
+
+  .no-print,
+  nav,
+  video,
+  canvas {
+    display: none !important;
+  }
+
+  .print-only-brief {
+    display: block !important;
+    color: #0a1424 !important;
+    background: #ffffff !important;
+  }
+
+  section {
+    break-inside: avoid;
+    background: #ffffff !important;
+    color: #0a1424 !important;
+    border-color: #cbd5e1 !important;
+    padding-top: 16px !important;
+    padding-bottom: 16px !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}

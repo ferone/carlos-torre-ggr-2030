@@ -1,0 +1,130 @@
+import { useState } from 'react';
+import { CAMPAIGN_META, ODYSSEY_BENEFITS, SUPPORTING_TIERS } from './data/campaignData';
+import { Footer } from './components/Footer';
+import { HeroSection } from './components/HeroSection';
+import { MediaImpactSection } from './components/MediaImpactSection';
+import { Navbar } from './components/Navbar';
+import { RaceCourseSection } from './components/RaceCourseSection';
+import { ScrollMorphStage } from './components/ScrollMorphStage';
+import { SkipperSection } from './components/SkipperSection';
+import { SponsorInquiryModal } from './components/SponsorInquiryModal';
+import { SponsorshipSection } from './components/SponsorshipSection';
+import { Yacht3DAssembly } from './components/Yacht3DAssembly';
+
+export default function App() {
+  const [brandName, setBrandName] = useState('YOUR BRAND');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedTier, setSelectedTier] = useState(
+    'Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)'
+  );
+
+  const openSponsorModal = (tierName?: string) => {
+    if (tierName) setSelectedTier(tierName);
+    setModalOpen(true);
+  };
+
+  const scrollTo3D = () => {
+    document.getElementById('yacht-studio')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#040B14] text-[#F4F1EA]">
+      <Navbar
+        brandName={brandName}
+        onSponsorClick={() =>
+          openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
+        }
+      />
+
+      <main>
+        <HeroSection
+          brandName={brandName}
+          onSponsorClick={() =>
+            openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
+          }
+        />
+
+        <ScrollMorphStage brandName={brandName} onSelectBrandClick={scrollTo3D} />
+
+        <Yacht3DAssembly
+          brandName={brandName}
+          onBrandNameChange={setBrandName}
+          onSponsorClick={() =>
+            openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
+          }
+        />
+
+        <RaceCourseSection />
+
+        <SkipperSection />
+
+        <MediaImpactSection />
+
+        <SponsorshipSection
+          brandName={brandName}
+          onBrandNameChange={setBrandName}
+          onOpenInquiry={openSponsorModal}
+        />
+      </main>
+
+      <Footer brandName={brandName} />
+
+      <SponsorInquiryModal
+        isOpen={modalOpen}
+        initialTier={selectedTier}
+        brandName={brandName}
+        onBrandNameChange={setBrandName}
+        onClose={() => setModalOpen(false)}
+      />
+
+      {/* Executive Print-Only PDF Brief */}
+      <aside className="hidden print-only-brief p-6 space-y-4">
+        <div className="border-b border-slate-300 pb-3">
+          <div className="text-xs uppercase tracking-widest text-slate-600">
+            Golden Globe Race 2030 · Executive Sponsorship Brief
+          </div>
+          <h1 className="text-3xl font-bold text-slate-900 mt-1">
+            {(brandName.trim() || 'YOUR BRAND').toUpperCase()} – {CAMPAIGN_META.skipperName} – Golden Globe Race
+          </h1>
+          <p className="text-sm text-slate-700 mt-1">
+            30,000 Nautical Miles · Solo, Non-Stop, Pre-1988 Technology · Start: {CAMPAIGN_META.startDateLabel} (
+            {CAMPAIGN_META.startPort})
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 text-xs text-slate-800">
+          <div>
+            <h2 className="font-bold text-sm mb-1">The Odyssey Partner (Exclusive Title)</h2>
+            <p>
+              Investment: €150,000 – €250,000+ (plus mandatory GGR Sponsor Supplement AU$14,000 / AU$22,000 late).
+              Target Yacht: Cape George 36 or Endurance 35 (2027 Spanish Refit).
+            </p>
+            <ul className="list-disc pl-4 mt-2 space-y-1">
+              {ODYSSEY_BENEFITS.map((b) => (
+                <li key={b.id}>
+                  <strong>{b.title}:</strong> {b.subtitle}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h2 className="font-bold text-sm mb-1">Supporting Tiers &amp; Media Proof</h2>
+            <p>
+              2018 Golden Globe Race PR Value: $185M · 45M Facebook users reached · 250+ solo ocean days.
+            </p>
+            <ul className="list-disc pl-4 mt-2 space-y-1">
+              {SUPPORTING_TIERS.map((t) => (
+                <li key={t.id}>
+                  <strong>{t.name}:</strong> {t.allocation}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3">
+              Skipper: Carlos Torre (Spain, 43,500 NM ocean / 10,000 NM solo). Links: {CAMPAIGN_META.ggrProfileUrl}
+            </p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
