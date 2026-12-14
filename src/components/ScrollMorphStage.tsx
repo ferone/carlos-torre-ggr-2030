@@ -20,11 +20,15 @@ void main() {
 
 /**
  * 2.5D Stereoscopic Depth-Parallax + Volumetric Blueprint Scan & Ocean-Refraction Shader:
- * Simulates foreground yacht parallax relative to hangar/sky depth during scroll and pointer motion,
- * paired with a glowing architectural grid wavefront (stages 1-4) and fluid wave refraction (stages 4-6).
+ * Strictly avoids undefined GLSL ES 1.00 pow(negative, y) calls so real GPUs (Metal/Vulkan/D3D11)
+ * never produce NaN pixels.
  */
 const FRAGMENT_SHADER = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D uTexA;
 uniform sampler2D uTexB;
 uniform float uMix;
@@ -53,8 +57,9 @@ void main() {
   float transPeak = sin(m * 3.14159);
   float zoom = 1.0 + uGlobalProgress * 0.065 + transPeak * 0.018;
 
-  // Procedural 2.5D depth profile: subject boat + foreground cradle/swell gets stronger parallax than far background sky/rafters
-  float centerMask = exp(-pow((vUv.x - 0.52) * 1.9, 2.0)) * smoothstep(0.08, 0.88, vUv.y);
+  // Procedural 2.5D depth profile without pow(negative, y)
+  float dx = (vUv.x - 0.52) * 1.9;
+  float centerMask = exp(-(dx * dx)) * smoothstep(0.08, 0.88, vUv.y);
   float depthWeight = mix(0.25, 1.0, clamp(centerMask + smoothstep(0.55, 1.0, vUv.y) * 0.55, 0.0, 1.0));
 
   vec2 parallaxOffset = uPointer * 0.018 * depthWeight;
@@ -69,8 +74,9 @@ void main() {
   float waveFront = smoothstep(m - edgeSoft, m + edgeSoft, sweepCoord);
   float blend = smoothstep(0.0, 1.0, mix(1.0 - waveFront, m, 0.42));
 
-  // Optical displacement along the active wavefront + scroll momentum stretch
-  float band = exp(-pow(sweepCoord - m, 2.0) * 60.0) * transPeak;
+  // Optical displacement along the active wavefront + scroll momentum stretch (squared without pow)
+  float db = sweepCoord - m;
+  float band = exp(-(db * db) * 60.0) * transPeak;
   float dispAmp = 0.015 + clamp(abs(uVelocity) * 0.03, 0.0, 0.018);
   vec2 dispA = vec2(band * dispAmp, band * 0.006);
   vec2 dispB = vec2(-band * dispAmp, -band * 0.006);
@@ -132,6 +138,7 @@ export function ScrollMorphStage({
   const [activeStageIdx, setActiveStageIdx] = useState(0);
   const [stageBlend, setStageBlend] = useState(0);
   const [imagesReady, setImagesReady] = useState(false);
+  const [webglReady, setWebglReady] = useState(false);
 
   const jumpToStage = useCallback((idx: number) => {
     const el = sectionRef.current;
@@ -149,6 +156,8 @@ export function ScrollMorphStage({
   useEffect(() => {
     let rafId = 0;
     let isDisposed = false;
+    let contextLost = false;
+    let reportedWebglReady = false;
 
     const loadedImages: HTMLImageElement[] = [];
     let loadedCount = 0;
@@ -168,15 +177,29 @@ export function ScrollMorphStage({
     let uTexBLoc: WebGLUniformLocation | null = null;
     let buffer: WebGLBuffer | null = null;
 
-    let ctx2d: CanvasRenderingContext2D | null = null;
-
     const canvas = canvasRef.current;
     const pCanvas = particleCanvasRef.current;
     const pCtx = pCanvas ? pCanvas.getContext('2d') : null;
     if (!canvas) return;
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      reportedWebglReady = false;
+      setWebglReady(false);
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+
     try {
-      gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+      gl = canvas.getContext('webgl', {
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
     } catch {
       gl = null;
     }
@@ -199,7 +222,11 @@ export function ScrollMorphStage({
         gl.useProgram(program);
         buffer = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+          gl.STATIC_DRAW
+        );
         const posLoc = gl.getAttribLocation(program, 'aPosition');
         gl.enableVertexAttribArray(posLoc);
         gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
@@ -219,12 +246,8 @@ export function ScrollMorphStage({
       }
     }
 
-    if (!gl) {
-      ctx2d = canvas.getContext('2d');
-    }
-
     const uploadTexture = (img: HTMLImageElement, index: number) => {
-      if (!gl || isDisposed) return;
+      if (!gl || isDisposed || contextLost) return;
       const tex = gl.createTexture();
       if (!tex) return;
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -253,8 +276,8 @@ export function ScrollMorphStage({
 
     // Subtle ambient particles (golden shipyard motes -> ocean spray streaks)
     const particles = Array.from({ length: 34 }, (_, idx) => ({
-      x: (idx * 73) % 100 / 100,
-      y: (idx * 37) % 100 / 100,
+      x: ((idx * 73) % 100) / 100,
+      y: ((idx * 37) % 100) / 100,
       speed: 0.04 + ((idx * 13) % 10) * 0.008,
       size: 1 + (idx % 3) * 0.8,
       alpha: 0.14 + (idx % 5) * 0.06,
@@ -287,7 +310,7 @@ export function ScrollMorphStage({
         pCanvas.width = canvas.clientWidth;
         pCanvas.height = canvas.clientHeight;
       }
-      if (gl) {
+      if (gl && !contextLost) {
         gl.viewport(0, 0, canvas.width, canvas.height);
       }
     };
@@ -338,18 +361,23 @@ export function ScrollMorphStage({
         setStageBlend(p);
       }
 
-      if (gl && program && textures[idxA] && textures[idxB]) {
+      const texA = textures[idxA];
+      const texB = textures[idxB];
+      if (gl && program && !contextLost && texA) {
         const imgA = loadedImages[idxA];
+        const activeTexB = texB || texA;
+        const effectiveMix = texB ? localMix : 0.0;
+
         gl.useProgram(program);
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, textures[idxA]);
+        gl.bindTexture(gl.TEXTURE_2D, texA);
         gl.uniform1i(uTexALoc, 0);
 
         gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, textures[idxB]);
+        gl.bindTexture(gl.TEXTURE_2D, activeTexB);
         gl.uniform1i(uTexBLoc, 1);
 
-        gl.uniform1f(uMixLoc, localMix);
+        gl.uniform1f(uMixLoc, effectiveMix);
         gl.uniform1f(uGlobalLoc, p);
         gl.uniform1f(uTimeLoc, elapsed);
         gl.uniform1f(uVelLoc, velocity);
@@ -358,25 +386,11 @@ export function ScrollMorphStage({
         gl.uniform2f(uResLoc, canvas.width, canvas.height);
         gl.uniform2f(uImgLoc, imgA?.naturalWidth || 1344, imgA?.naturalHeight || 756);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      } else if (ctx2d && loadedImages[idxA]?.complete) {
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx2d.clearRect(0, 0, w, h);
 
-        const drawCover = (img: HTMLImageElement, alpha: number) => {
-          if (!img || !img.naturalWidth) return;
-          const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * (1 + p * 0.05);
-          const dw = img.naturalWidth * scale;
-          const dh = img.naturalHeight * scale;
-          ctx2d!.globalAlpha = alpha;
-          ctx2d!.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        };
-
-        drawCover(loadedImages[idxA], 1);
-        if (loadedImages[idxB]?.complete) {
-          drawCover(loadedImages[idxB], localMix);
+        if (!reportedWebglReady && gl.getError() === gl.NO_ERROR) {
+          reportedWebglReady = true;
+          setWebglReady(true);
         }
-        ctx2d.globalAlpha = 1;
       }
 
       // Living Ambient Particle Pass
@@ -416,6 +430,8 @@ export function ScrollMorphStage({
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       if (gl) {
         textures.forEach((t) => t && gl?.deleteTexture(t));
         if (buffer) gl.deleteBuffer(buffer);
@@ -427,6 +443,14 @@ export function ScrollMorphStage({
   const currentStage = MORPH_STAGES[activeStageIdx] || MORPH_STAGES[0];
   const displayBrand = brandName.trim() || 'YOUR BRAND';
 
+  // Compute native <img> crossfade fallback indices & blend from stageBlend (0..1)
+  const segments = MORPH_STAGES.length - 1;
+  const scaled = Math.min(segments, Math.max(0, stageBlend * segments));
+  const fallbackIdxA = Math.min(segments - 1, Math.floor(scaled));
+  const fallbackIdxB = Math.min(segments, fallbackIdxA + 1);
+  const fallbackMix = scaled - fallbackIdxA;
+  const fallbackScale = 1 + stageBlend * 0.06;
+
   return (
     <section
       id="morph-journey"
@@ -435,9 +459,41 @@ export function ScrollMorphStage({
     >
       {/* Sticky Full-Screen 2.5D WebGL Video-Morph Stage */}
       <div className="sticky top-0 h-screen w-full overflow-hidden">
+        {/* Resilient Native <img> Underlay: immediate first-paint visibility + zero-failure fallback */}
+        <div
+          className="absolute inset-0 pointer-events-none select-none overflow-hidden"
+          aria-hidden={webglReady}
+        >
+          <img
+            src={MORPH_STAGES[fallbackIdxA].image}
+            alt={MORPH_STAGES[fallbackIdxA].title}
+            loading="eager"
+            fetchPriority={fallbackIdxA === 0 ? 'high' : 'auto'}
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover object-center will-change-transform"
+            style={{ transform: `scale(${fallbackScale.toFixed(4)})` }}
+          />
+          {fallbackIdxB !== fallbackIdxA && (
+            <img
+              src={MORPH_STAGES[fallbackIdxB].image}
+              alt={MORPH_STAGES[fallbackIdxB].title}
+              loading="eager"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-center will-change-transform"
+              style={{
+                opacity: fallbackMix,
+                transform: `scale(${fallbackScale.toFixed(4)})`,
+              }}
+            />
+          )}
+        </div>
+
+        {/* Hardware-Safe WebGL Shader Canvas (fades in only after verified clean draw) */}
         <canvas
           ref={canvasRef}
-          className="absolute inset-0 w-full h-full block"
+          className={`absolute inset-0 w-full h-full block transition-opacity duration-300 ${
+            webglReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
           aria-label={`Interactive yacht build stage: ${currentStage.title}`}
         />
         <canvas

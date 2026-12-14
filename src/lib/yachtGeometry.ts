@@ -1178,7 +1178,7 @@ export function createOceanShaderMaterial(): THREE.ShaderMaterial {
       void main() {
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 N = normalize(vNormal);
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+        float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.6);
 
         vec3 troughCol = vec3(0.015, 0.065, 0.145);
         vec3 crestCol = vec3(0.045, 0.195, 0.295);
@@ -1189,7 +1189,7 @@ export function createOceanShaderMaterial(): THREE.ShaderMaterial {
 
         // Warm golden sun specular glints
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 96.0);
+        float spec = pow(max(dot(N, H), 0.0001), 96.0);
         col += vec3(0.95, 0.78, 0.45) * spec * 0.65;
 
         // Subtle bow-wave & V-wake whitewater foam around yacht (+5.5 bow to -18 astern)
