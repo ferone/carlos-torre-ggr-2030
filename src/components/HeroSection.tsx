@@ -4,6 +4,7 @@ import { CAMPAIGN_META } from '../data/campaignData';
 
 interface HeroSectionProps {
   brandName: string;
+  sponsorLogoDataUrl?: string | null;
   onSponsorClick: () => void;
 }
 
@@ -24,8 +25,9 @@ function getCountdown(): TimeRemaining {
   return { days, hours, minutes, seconds };
 }
 
-export function HeroSection({ brandName, onSponsorClick }: HeroSectionProps) {
+export function HeroSection({ brandName, sponsorLogoDataUrl, onSponsorClick }: HeroSectionProps) {
   const [parallaxY, setParallaxY] = useState(0);
+  const [pointerShift, setPointerShift] = useState({ x: 0, y: 0 });
   const [countdown, setCountdown] = useState<TimeRemaining>(getCountdown);
 
   useEffect(() => {
@@ -39,8 +41,17 @@ export function HeroSection({ brandName, onSponsorClick }: HeroSectionProps) {
         setParallaxY(window.scrollY * 0.25);
       }
     };
+    const onMove = (e: MouseEvent) => {
+      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 14;
+      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 10;
+      setPointerShift({ x: -nx, y: -ny });
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('mousemove', onMove, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('mousemove', onMove);
+    };
   }, []);
 
   const displayBrand = brandName.trim() || 'YOUR BRAND';
@@ -50,10 +61,12 @@ export function HeroSection({ brandName, onSponsorClick }: HeroSectionProps) {
       id="top"
       className="relative min-h-screen flex flex-col justify-between pt-24 pb-10 overflow-hidden bg-[#040B14]"
     >
-      {/* Full-bleed Parallax Key Visual */}
+      {/* Full-bleed 2.5D Parallax Key Visual */}
       <div
-        className="absolute inset-0 will-change-transform pointer-events-none"
-        style={{ transform: `translate3d(0, ${parallaxY.toFixed(1)}px, 0) scale(1.06)` }}
+        className="absolute inset-0 will-change-transform pointer-events-none transition-transform duration-300 ease-out"
+        style={{
+          transform: `translate3d(${pointerShift.x.toFixed(1)}px, ${(parallaxY + pointerShift.y).toFixed(1)}px, 0) scale(1.08)`,
+        }}
       >
         <img
           src="/images/art/hero-ocean.webp"
@@ -109,7 +122,15 @@ export function HeroSection({ brandName, onSponsorClick }: HeroSectionProps) {
 
           {/* Dynamic Title Partnership Banner */}
           <div className="mt-6 inline-flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#081424]/80 border border-[#D4A253]/30 backdrop-blur-md">
-            <Award className="w-4 h-4 text-[#D4A253] shrink-0" />
+            {sponsorLogoDataUrl ? (
+              <img
+                src={sponsorLogoDataUrl}
+                alt="Sponsor emblem"
+                className="w-6 h-6 object-contain rounded bg-white/10 p-0.5 shrink-0"
+              />
+            ) : (
+              <Award className="w-4 h-4 text-[#D4A253] shrink-0" />
+            )}
             <p className="font-mono-tech text-xs sm:text-sm text-[#F4F1EA] tracking-wide">
               <span className="text-[#F0C97E] font-semibold">[{displayBrand}]</span>
               <span className="text-[#9CB0C9]"> – Carlos Torre – Golden Globe Race</span>

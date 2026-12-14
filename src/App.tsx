@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CAMPAIGN_META, ODYSSEY_BENEFITS, SUPPORTING_TIERS } from './data/campaignData';
+import { DEFAULT_LOGO_OPTIONS, type LogoRenderOptions } from './lib/yachtGeometry';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { MediaImpactSection } from './components/MediaImpactSection';
@@ -13,6 +14,9 @@ import { Yacht3DAssembly } from './components/Yacht3DAssembly';
 
 export default function App() {
   const [brandName, setBrandName] = useState('YOUR BRAND');
+  const [sponsorLogoDataUrl, setSponsorLogoDataUrl] = useState<string | null>(null);
+  const [sponsorLogoName, setSponsorLogoName] = useState('');
+  const [logoOptions, setLogoOptions] = useState<LogoRenderOptions>(DEFAULT_LOGO_OPTIONS);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState(
     'Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)'
@@ -27,10 +31,16 @@ export default function App() {
     document.getElementById('yacht-studio')?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleSponsorLogoChange = (dataUrl: string | null, fileName: string) => {
+    setSponsorLogoDataUrl(dataUrl);
+    setSponsorLogoName(fileName);
+  };
+
   return (
     <div className="min-h-screen bg-[#040B14] text-[#F4F1EA]">
       <Navbar
         brandName={brandName}
+        sponsorLogoDataUrl={sponsorLogoDataUrl}
         onSponsorClick={() =>
           openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
         }
@@ -39,16 +49,26 @@ export default function App() {
       <main>
         <HeroSection
           brandName={brandName}
+          sponsorLogoDataUrl={sponsorLogoDataUrl}
           onSponsorClick={() =>
             openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
           }
         />
 
-        <ScrollMorphStage brandName={brandName} onSelectBrandClick={scrollTo3D} />
+        <ScrollMorphStage
+          brandName={brandName}
+          sponsorLogoDataUrl={sponsorLogoDataUrl}
+          onSelectBrandClick={scrollTo3D}
+        />
 
         <Yacht3DAssembly
           brandName={brandName}
           onBrandNameChange={setBrandName}
+          sponsorLogoDataUrl={sponsorLogoDataUrl}
+          sponsorLogoName={sponsorLogoName}
+          onSponsorLogoChange={handleSponsorLogoChange}
+          logoOptions={logoOptions}
+          onLogoOptionsChange={setLogoOptions}
           onSponsorClick={() =>
             openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
           }
@@ -63,6 +83,8 @@ export default function App() {
         <SponsorshipSection
           brandName={brandName}
           onBrandNameChange={setBrandName}
+          sponsorLogoDataUrl={sponsorLogoDataUrl}
+          onUploadLogoClick={scrollTo3D}
           onOpenInquiry={openSponsorModal}
         />
       </main>
@@ -73,23 +95,33 @@ export default function App() {
         isOpen={modalOpen}
         initialTier={selectedTier}
         brandName={brandName}
+        sponsorLogoDataUrl={sponsorLogoDataUrl}
         onBrandNameChange={setBrandName}
         onClose={() => setModalOpen(false)}
       />
 
       {/* Executive Print-Only PDF Brief */}
       <aside className="hidden print-only-brief p-6 space-y-4">
-        <div className="border-b border-slate-300 pb-3">
-          <div className="text-xs uppercase tracking-widest text-slate-600">
-            Golden Globe Race 2030 · Executive Sponsorship Brief
+        <div className="border-b border-slate-300 pb-3 flex items-center justify-between gap-4">
+          <div>
+            <div className="text-xs uppercase tracking-widest text-slate-600">
+              Golden Globe Race 2030 · Executive Sponsorship Brief
+            </div>
+            <h1 className="text-3xl font-bold text-slate-900 mt-1">
+              {(brandName.trim() || 'YOUR BRAND').toUpperCase()} – {CAMPAIGN_META.skipperName} – Golden Globe Race
+            </h1>
+            <p className="text-sm text-slate-700 mt-1">
+              30,000 Nautical Miles · Solo, Non-Stop, Pre-1988 Technology · Start: {CAMPAIGN_META.startDateLabel} (
+              {CAMPAIGN_META.startPort})
+            </p>
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 mt-1">
-            {(brandName.trim() || 'YOUR BRAND').toUpperCase()} – {CAMPAIGN_META.skipperName} – Golden Globe Race
-          </h1>
-          <p className="text-sm text-slate-700 mt-1">
-            30,000 Nautical Miles · Solo, Non-Stop, Pre-1988 Technology · Start: {CAMPAIGN_META.startDateLabel} (
-            {CAMPAIGN_META.startPort})
-          </p>
+          {sponsorLogoDataUrl && (
+            <img
+              src={sponsorLogoDataUrl}
+              alt="Sponsor logo"
+              className="w-20 h-20 object-contain border border-slate-200 rounded-lg p-1"
+            />
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-4 text-xs text-slate-800">

@@ -4,6 +4,7 @@ import { CAMPAIGN_META } from '../data/campaignData';
 
 interface NavbarProps {
   brandName: string;
+  sponsorLogoDataUrl?: string | null;
   onSponsorClick: () => void;
 }
 
@@ -15,7 +16,7 @@ const NAV_LINKS = [
   { href: '#sponsorship', label: 'Odyssey Partner' },
 ];
 
-export function Navbar({ brandName, onSponsorClick }: NavbarProps) {
+export function Navbar({ brandName, sponsorLogoDataUrl, onSponsorClick }: NavbarProps) {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -59,9 +60,12 @@ export function Navbar({ brandName, onSponsorClick }: NavbarProps) {
               <span className="font-mono-tech text-xs tracking-[0.2em] text-[#D4A253] font-semibold">
                 CT · GGR 2030
               </span>
-              {brandName && brandName !== 'YOUR BRAND' && (
-                <span className="hidden xl:inline-block font-mono-tech text-[10px] px-2 py-0.5 rounded-full border border-[#D4A253]/35 bg-[#D4A253]/10 text-[#F0C97E] max-w-[140px] truncate">
-                  {brandName}
+              {(sponsorLogoDataUrl || (brandName && brandName !== 'YOUR BRAND')) && (
+                <span className="hidden xl:inline-flex items-center gap-1.5 font-mono-tech text-[10px] px-2 py-0.5 rounded-full border border-[#D4A253]/35 bg-[#D4A253]/10 text-[#F0C97E] max-w-[165px]">
+                  {sponsorLogoDataUrl && (
+                    <img src={sponsorLogoDataUrl} alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
+                  )}
+                  <span className="truncate">{brandName}</span>
                 </span>
               )}
             </div>

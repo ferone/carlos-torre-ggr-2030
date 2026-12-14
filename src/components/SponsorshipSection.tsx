@@ -21,6 +21,8 @@ import {
 interface SponsorshipSectionProps {
   brandName: string;
   onBrandNameChange: (name: string) => void;
+  sponsorLogoDataUrl?: string | null;
+  onUploadLogoClick?: () => void;
   onOpenInquiry: (tierName: string) => void;
 }
 
@@ -37,6 +39,8 @@ const BENEFIT_ICONS: Record<string, typeof Award> = {
 export function SponsorshipSection({
   brandName,
   onBrandNameChange,
+  sponsorLogoDataUrl,
+  onUploadLogoClick,
   onOpenInquiry,
 }: SponsorshipSectionProps) {
   const [nmPledge, setNmPledge] = useState(250);
@@ -88,12 +92,21 @@ export function SponsorshipSection({
 
               {/* Interactive Campaign Identity Previewer */}
               <div className="pt-2 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center min-w-0">
-                <div className="flex-1 min-w-0 rounded-2xl bg-[#040B14]/85 border border-[#D4A253]/35 px-4 py-3">
-                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#9CB0C9]">
-                    Official GGR Leaderboard &amp; Boat Name Preview
-                  </div>
-                  <div className="mt-1 font-display text-xl sm:text-2xl text-[#F0C97E] truncate">
-                    {displayBrand} – Carlos Torre – Golden Globe Race
+                <div className="flex-1 min-w-0 rounded-2xl bg-[#040B14]/85 border border-[#D4A253]/35 px-4 py-3 flex items-center gap-3">
+                  {sponsorLogoDataUrl && (
+                    <img
+                      src={sponsorLogoDataUrl}
+                      alt="Sponsor emblem"
+                      className="w-9 h-9 object-contain rounded-lg bg-white/10 p-1 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#9CB0C9]">
+                      Official GGR Leaderboard &amp; Boat Name Preview
+                    </div>
+                    <div className="mt-0.5 font-display text-xl sm:text-2xl text-[#F0C97E] truncate">
+                      {displayBrand} – Carlos Torre – Golden Globe Race
+                    </div>
                   </div>
                 </div>
                 <input
@@ -106,6 +119,17 @@ export function SponsorshipSection({
                   className="sm:w-44 shrink-0 px-4 py-3 rounded-2xl bg-[#040B14] border border-white/15 text-xs sm:text-sm font-semibold uppercase tracking-wider text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
                 />
               </div>
+              {onUploadLogoClick && (
+                <button
+                  type="button"
+                  onClick={onUploadLogoClick}
+                  className="text-xs font-mono-tech text-[#D4A253] hover:text-[#F0C97E] underline cursor-pointer"
+                >
+                  {sponsorLogoDataUrl
+                    ? 'Edit or resize your logo on the 3D yacht →'
+                    : 'Upload your company logo to preview it on the 3D hull & mainsail →'}
+                </button>
+              )}
             </div>
 
             <div className="lg:col-span-5 rounded-3xl bg-[#040B14]/85 border border-[#D4A253]/30 p-6 space-y-4">

@@ -4,6 +4,7 @@ import { MORPH_STAGES } from '../data/campaignData';
 
 interface ScrollMorphStageProps {
   brandName: string;
+  sponsorLogoDataUrl?: string | null;
   onSelectBrandClick?: () => void;
 }
 
@@ -17,12 +18,21 @@ void main() {
 }
 `;
 
+/**
+ * 2.5D Stereoscopic Depth-Parallax + Volumetric Blueprint Scan & Ocean-Refraction Shader:
+ * Simulates foreground yacht parallax relative to hangar/sky depth during scroll and pointer motion,
+ * paired with a glowing architectural grid wavefront (stages 1-4) and fluid wave refraction (stages 4-6).
+ */
 const FRAGMENT_SHADER = `
 precision mediump float;
 uniform sampler2D uTexA;
 uniform sampler2D uTexB;
 uniform float uMix;
 uniform float uGlobalProgress;
+uniform float uTime;
+uniform float uVelocity;
+uniform float uIsOceanPhase;
+uniform vec2 uPointer;
 uniform vec2 uResolution;
 uniform vec2 uImgSize;
 varying vec2 vUv;
@@ -37,27 +47,59 @@ vec2 coverUv(vec2 uv, vec2 res, vec2 img) {
 }
 
 void main() {
-  // Subtle continuous camera dolly zoom across entire scroll journey
-  float zoom = 1.0 + uGlobalProgress * 0.055;
-  vec2 centered = (vUv - 0.5) / zoom + 0.5;
+  float m = clamp(uMix, 0.0, 1.0);
+
+  // Subtle dolly zoom + momentary optical lens punch right in the heart of each transition
+  float transPeak = sin(m * 3.14159);
+  float zoom = 1.0 + uGlobalProgress * 0.065 + transPeak * 0.018;
+
+  // Procedural 2.5D depth profile: subject boat + foreground cradle/swell gets stronger parallax than far background sky/rafters
+  float centerMask = exp(-pow((vUv.x - 0.52) * 1.9, 2.0)) * smoothstep(0.08, 0.88, vUv.y);
+  float depthWeight = mix(0.25, 1.0, clamp(centerMask + smoothstep(0.55, 1.0, vUv.y) * 0.55, 0.0, 1.0));
+
+  vec2 parallaxOffset = uPointer * 0.018 * depthWeight;
+  vec2 centered = (vUv - 0.5) / zoom + 0.5 + parallaxOffset;
   vec2 uv = coverUv(centered, uResolution, uImgSize);
 
-  float m = clamp(uMix, 0.0, 1.0);
-  float waveFront = smoothstep(m - 0.16, m + 0.16, uv.x * 0.72 + (1.0 - uv.y) * 0.28);
-  float blend = smoothstep(0.0, 1.0, mix(1.0 - waveFront, m, 0.45));
+  // Directional transition axis (diagonal stern-to-bow sweep with organic swell curvature)
+  float waveRipple = sin(uv.y * 14.0 - uTime * 2.2) * 0.018 * uIsOceanPhase;
+  float sweepCoord = uv.x * 0.72 + (1.0 - uv.y) * 0.28 + waveRipple;
 
-  // Optical displacement ripple right along the active golden scan-wave
-  float band = exp(-pow((uv.x * 0.72 + (1.0 - uv.y) * 0.28) - m, 2.0) * 65.0) * sin(m * 3.14159);
-  vec2 dispA = vec2(band * 0.014, band * 0.005);
-  vec2 dispB = vec2(-band * 0.014, -band * 0.005);
+  float edgeSoft = mix(0.15, 0.22, uIsOceanPhase);
+  float waveFront = smoothstep(m - edgeSoft, m + edgeSoft, sweepCoord);
+  float blend = smoothstep(0.0, 1.0, mix(1.0 - waveFront, m, 0.42));
 
-  vec4 colA = texture2D(uTexA, clamp(uv + dispA, 0.001, 0.999));
-  vec4 colB = texture2D(uTexB, clamp(uv + dispB, 0.001, 0.999));
+  // Optical displacement along the active wavefront + scroll momentum stretch
+  float band = exp(-pow(sweepCoord - m, 2.0) * 60.0) * transPeak;
+  float dispAmp = 0.015 + clamp(abs(uVelocity) * 0.03, 0.0, 0.018);
+  vec2 dispA = vec2(band * dispAmp, band * 0.006);
+  vec2 dispB = vec2(-band * dispAmp, -band * 0.006);
+
+  // Subtle chromatic edge shimmer on ocean storm phases
+  vec2 chroma = vec2(0.0022 * band * uIsOceanPhase, 0.0);
+  vec4 colA = vec4(
+    texture2D(uTexA, clamp(uv + dispA + chroma, 0.001, 0.999)).r,
+    texture2D(uTexA, clamp(uv + dispA, 0.001, 0.999)).g,
+    texture2D(uTexA, clamp(uv + dispA - chroma, 0.001, 0.999)).b,
+    1.0
+  );
+  vec4 colB = vec4(
+    texture2D(uTexB, clamp(uv + dispB + chroma, 0.001, 0.999)).r,
+    texture2D(uTexB, clamp(uv + dispB, 0.001, 0.999)).g,
+    texture2D(uTexB, clamp(uv + dispB - chroma, 0.001, 0.999)).b,
+    1.0
+  );
   vec4 mixed = mix(colA, colB, blend);
 
-  // Subtle weathered brass scan-line luminance pulse during transition
-  vec3 goldGlow = vec3(0.94, 0.79, 0.49) * band * 0.22;
-  gl_FragColor = vec4(mixed.rgb + goldGlow, 1.0);
+  // Fine architectural blueprint grid lines revealed briefly along the drydock scan wavefront
+  float gx = abs(fract(uv.x * 32.0) - 0.5);
+  float gy = abs(fract(uv.y * 18.0) - 0.5);
+  float gridLine = (1.0 - smoothstep(0.0, 0.04, min(gx, gy))) * (1.0 - uIsOceanPhase);
+
+  vec3 brassWave = vec3(0.94, 0.79, 0.49) * band * (0.24 + gridLine * 0.42);
+  vec3 oceanFlare = vec3(0.95, 0.65, 0.38) * band * uIsOceanPhase * 0.16;
+
+  gl_FragColor = vec4(mixed.rgb + brassWave + oceanFlare, 1.0);
 }
 `;
 
@@ -73,11 +115,19 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string) 
   return shader;
 }
 
-export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphStageProps) {
+export function ScrollMorphStage({
+  brandName,
+  sponsorLogoDataUrl,
+  onSelectBrandClick,
+}: ScrollMorphStageProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const particleCanvasRef = useRef<HTMLCanvasElement>(null);
+
   const progressRef = useRef(0);
   const smoothProgressRef = useRef(0);
+  const pointerTargetRef = useRef({ x: 0, y: 0 });
+  const pointerCurrentRef = useRef({ x: 0, y: 0 });
 
   const [activeStageIdx, setActiveStageIdx] = useState(0);
   const [stageBlend, setStageBlend] = useState(0);
@@ -103,22 +153,26 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
     const loadedImages: HTMLImageElement[] = [];
     let loadedCount = 0;
 
-    // WebGL state
     let gl: WebGLRenderingContext | null = null;
     let program: WebGLProgram | null = null;
-    let textures: WebGLTexture[] = [];
+    const textures: WebGLTexture[] = [];
     let uMixLoc: WebGLUniformLocation | null = null;
     let uGlobalLoc: WebGLUniformLocation | null = null;
+    let uTimeLoc: WebGLUniformLocation | null = null;
+    let uVelLoc: WebGLUniformLocation | null = null;
+    let uOceanLoc: WebGLUniformLocation | null = null;
+    let uPtrLoc: WebGLUniformLocation | null = null;
     let uResLoc: WebGLUniformLocation | null = null;
     let uImgLoc: WebGLUniformLocation | null = null;
     let uTexALoc: WebGLUniformLocation | null = null;
     let uTexBLoc: WebGLUniformLocation | null = null;
     let buffer: WebGLBuffer | null = null;
 
-    // 2D fallback context if WebGL cannot be acquired
     let ctx2d: CanvasRenderingContext2D | null = null;
 
     const canvas = canvasRef.current;
+    const pCanvas = particleCanvasRef.current;
+    const pCtx = pCanvas ? pCanvas.getContext('2d') : null;
     if (!canvas) return;
 
     try {
@@ -154,6 +208,10 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
         uTexBLoc = gl.getUniformLocation(program, 'uTexB');
         uMixLoc = gl.getUniformLocation(program, 'uMix');
         uGlobalLoc = gl.getUniformLocation(program, 'uGlobalProgress');
+        uTimeLoc = gl.getUniformLocation(program, 'uTime');
+        uVelLoc = gl.getUniformLocation(program, 'uVelocity');
+        uOceanLoc = gl.getUniformLocation(program, 'uIsOceanPhase');
+        uPtrLoc = gl.getUniformLocation(program, 'uPointer');
         uResLoc = gl.getUniformLocation(program, 'uResolution');
         uImgLoc = gl.getUniformLocation(program, 'uImgSize');
       } else {
@@ -193,6 +251,15 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
       loadedImages[i] = img;
     });
 
+    // Subtle ambient particles (golden shipyard motes -> ocean spray streaks)
+    const particles = Array.from({ length: 34 }, (_, idx) => ({
+      x: (idx * 73) % 100 / 100,
+      y: (idx * 37) % 100 / 100,
+      speed: 0.04 + ((idx * 13) % 10) * 0.008,
+      size: 1 + (idx % 3) * 0.8,
+      alpha: 0.14 + (idx % 5) * 0.06,
+    }));
+
     const handleScroll = () => {
       const el = sectionRef.current;
       if (!el) return;
@@ -200,6 +267,11 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
       const total = Math.max(1, el.offsetHeight - window.innerHeight);
       const raw = -rect.top / total;
       progressRef.current = Math.min(1, Math.max(0, raw));
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      pointerTargetRef.current.x = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      pointerTargetRef.current.y = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
     };
 
     const handleResize = () => {
@@ -211,6 +283,10 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
         canvas.width = w;
         canvas.height = h;
       }
+      if (pCanvas) {
+        pCanvas.width = canvas.clientWidth;
+        pCanvas.height = canvas.clientHeight;
+      }
       if (gl) {
         gl.viewport(0, 0, canvas.width, canvas.height);
       }
@@ -219,23 +295,37 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
     handleResize();
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('resize', handleResize, { passive: true });
 
     let lastStageReported = -1;
     let lastPctReported = -1;
+    const startTime = performance.now();
+    let prevTime = startTime;
+    let prevSmooth = 0;
 
-    const tick = () => {
+    const tick = (now: number) => {
       if (isDisposed) return;
 
-      // Damped smoothing for silky video-scrubbed motion
-      smoothProgressRef.current += (progressRef.current - smoothProgressRef.current) * 0.14;
+      const dt = Math.min(0.25, Math.max(0.008, (now - prevTime) / 1000));
+      prevTime = now;
+      const damp = 1 - Math.exp(-dt * 10);
+
+      const elapsed = (now - startTime) / 1000;
+      smoothProgressRef.current += (progressRef.current - smoothProgressRef.current) * damp;
       const p = smoothProgressRef.current;
+      const velocity = p - prevSmooth;
+      prevSmooth = p;
+
+      pointerCurrentRef.current.x += (pointerTargetRef.current.x - pointerCurrentRef.current.x) * damp;
+      pointerCurrentRef.current.y += (pointerTargetRef.current.y - pointerCurrentRef.current.y) * damp;
 
       const segments = MORPH_STAGES.length - 1;
       const scaled = p * segments;
       const idxA = Math.min(segments - 1, Math.floor(scaled));
       const idxB = Math.min(segments, idxA + 1);
       const localMix = scaled - idxA;
+      const isOceanPhase = Math.min(1, Math.max(0, (scaled - 2.6) / 1.2));
 
       const displayIdx = Math.min(MORPH_STAGES.length - 1, Math.round(scaled));
       if (displayIdx !== lastStageReported) {
@@ -261,6 +351,10 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
 
         gl.uniform1f(uMixLoc, localMix);
         gl.uniform1f(uGlobalLoc, p);
+        gl.uniform1f(uTimeLoc, elapsed);
+        gl.uniform1f(uVelLoc, velocity);
+        gl.uniform1f(uOceanLoc, isOceanPhase);
+        gl.uniform2f(uPtrLoc, pointerCurrentRef.current.x, pointerCurrentRef.current.y);
         gl.uniform2f(uResLoc, canvas.width, canvas.height);
         gl.uniform2f(uImgLoc, imgA?.naturalWidth || 1344, imgA?.naturalHeight || 756);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -285,6 +379,32 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
         ctx2d.globalAlpha = 1;
       }
 
+      // Living Ambient Particle Pass
+      if (pCanvas && pCtx) {
+        const pw = pCanvas.width;
+        const ph = pCanvas.height;
+        pCtx.clearRect(0, 0, pw, ph);
+        for (const pt of particles) {
+          pt.x = (pt.x - pt.speed * (0.002 + isOceanPhase * 0.008) + 1) % 1;
+          pt.y = (pt.y + pt.speed * (isOceanPhase > 0.4 ? 0.0015 : -0.0008) + 1) % 1;
+          const px = pt.x * pw;
+          const py = pt.y * ph;
+          if (isOceanPhase > 0.5) {
+            pCtx.strokeStyle = `rgba(225, 238, 250, ${pt.alpha * 0.7})`;
+            pCtx.lineWidth = pt.size * 0.65;
+            pCtx.beginPath();
+            pCtx.moveTo(px, py);
+            pCtx.lineTo(px + 12, py - 2);
+            pCtx.stroke();
+          } else {
+            pCtx.fillStyle = `rgba(240, 201, 126, ${pt.alpha})`;
+            pCtx.beginPath();
+            pCtx.arc(px, py, pt.size, 0, Math.PI * 2);
+            pCtx.fill();
+          }
+        }
+      }
+
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -294,6 +414,7 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
       isDisposed = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
       if (gl) {
         textures.forEach((t) => t && gl?.deleteTexture(t));
@@ -312,24 +433,28 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
       ref={sectionRef}
       className="relative h-[500vh] bg-[#040B14] border-t border-white/5"
     >
-      {/* Sticky Full-Screen WebGL Video-Morph Stage */}
+      {/* Sticky Full-Screen 2.5D WebGL Video-Morph Stage */}
       <div className="sticky top-0 h-screen w-full overflow-hidden">
         <canvas
           ref={canvasRef}
           className="absolute inset-0 w-full h-full block"
           aria-label={`Interactive yacht build stage: ${currentStage.title}`}
         />
+        <canvas
+          ref={particleCanvasRef}
+          className="absolute inset-0 w-full h-full block pointer-events-none"
+        />
 
         {/* Editorial Atmospheric Vignettes */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#040B14] via-[#040B14]/20 to-[#040B14]/70 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#040B14]/85 via-transparent to-[#040B14]/45 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#040B14] via-[#040B14]/15 to-[#040B14]/65 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#040B14]/78 via-transparent to-[#040B14]/38 pointer-events-none" />
 
         {/* Top Bar inside Sticky Stage */}
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-22 flex items-center justify-between gap-4">
           <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#040B14]/80 border border-[#D4A253]/35 backdrop-blur-md">
             <Layers className="w-3.5 h-3.5 text-[#D4A253]" />
             <span className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#F0C97E]">
-              Scroll Metamorphosis · {currentStage.code}
+              2.5D Depth Morph · {currentStage.code}
             </span>
           </div>
 
@@ -342,7 +467,7 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
         </div>
 
         {/* Right Side Vertical Step Scrubber (Desktop) */}
-        <div className="hidden md:flex flex-col gap-3 fixed-local absolute right-6 lg:right-10 top-1/2 -translate-y-1/2 z-20">
+        <div className="hidden md:flex flex-col gap-3 absolute right-6 lg:right-10 top-1/2 -translate-y-1/2 z-20">
           {MORPH_STAGES.map((stage, idx) => {
             const active = idx === activeStageIdx;
             return (
@@ -354,7 +479,7 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
                 aria-label={`Jump to stage ${stage.id}: ${stage.title}`}
               >
                 <span
-                  className={`font-mono-tech text-[11px] tracking-wider px-2.5 py-1 rounded-full backdrop-blur-md transition-all ${
+                  className={`font-mono-tech text-[11px] tracking-wider px-2.5 py-1 rounded-full backdrop-blur-md transition-opacity duration-150 ${
                     active
                       ? 'bg-[#D4A253] text-[#040B14] font-semibold opacity-100'
                       : 'bg-[#040B14]/75 text-[#9CB0C9] opacity-0 group-hover:opacity-100 border border-white/10'
@@ -363,7 +488,7 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
                   {stage.code.split('/')[0].trim()} · {stage.title}
                 </span>
                 <span
-                  className={`block rounded-full transition-all duration-300 ${
+                  className={`block rounded-full transition-all duration-200 ${
                     active
                       ? 'w-3.5 h-3.5 bg-[#F0C97E] shadow-[0_0_12px_rgba(240,201,126,0.9)]'
                       : 'w-2 h-2 bg-white/35 group-hover:bg-[#D4A253]'
@@ -374,12 +499,12 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
           })}
         </div>
 
-        {/* Bottom Narrative Glass Card */}
-        <div className="absolute inset-x-0 bottom-0 z-10 pb-6 sm:pb-10">
+        {/* Sleek Unobstructive Narrative Card */}
+        <div className="absolute inset-x-0 bottom-0 z-10 pb-6 sm:pb-9">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-            <div className="max-w-xl rounded-3xl bg-[#040B14]/82 border border-[#D4A253]/25 backdrop-blur-xl p-5 sm:p-7 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-              <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="font-mono-tech text-[11px] tracking-[0.18em] text-[#E85D2A] uppercase font-semibold">
+            <div className="max-w-md rounded-3xl bg-[#040B14]/82 border border-[#D4A253]/25 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <span className="font-mono-tech text-[10px] sm:text-[11px] tracking-[0.18em] text-[#E85D2A] uppercase font-semibold">
                   {currentStage.tag}
                 </span>
                 {!imagesReady && (
@@ -389,26 +514,34 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
                 )}
               </div>
 
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-[#F4F1EA] leading-[1.05]">
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#F4F1EA] leading-[1.04]">
                 {currentStage.title}
               </h2>
-              <p className="mt-1 text-sm sm:text-base font-medium text-[#F0C97E]">{currentStage.subtitle}</p>
-              <p className="mt-3 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">{currentStage.description}</p>
+              <p className="mt-1 text-xs sm:text-sm font-medium text-[#F0C97E]">{currentStage.subtitle}</p>
+              <p className="mt-2.5 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">{currentStage.description}</p>
 
               {/* Dynamic Sponsor Overlay Pill at Stage 4+ */}
               {activeStageIdx >= 3 && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0E1E33]/85 border border-[#D4A253]/40 px-3.5 py-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <Award className="w-4 h-4 text-[#F0C97E] shrink-0" />
-                    <span className="font-mono-tech text-[11px] sm:text-xs text-[#F4F1EA]">
-                      <strong className="text-[#F0C97E]">{displayBrand}</strong> – CARLOS TORRE – GGR 2030
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-[#0E1E33]/85 border border-[#D4A253]/40 px-3 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {sponsorLogoDataUrl ? (
+                      <img
+                        src={sponsorLogoDataUrl}
+                        alt=""
+                        className="w-5 h-5 object-contain rounded shrink-0 bg-white/10 p-0.5"
+                      />
+                    ) : (
+                      <Award className="w-4 h-4 text-[#F0C97E] shrink-0" />
+                    )}
+                    <span className="font-mono-tech text-[10px] sm:text-xs text-[#F4F1EA] truncate">
+                      <strong className="text-[#F0C97E]">{displayBrand}</strong> – GGR 2030
                     </span>
                   </div>
                   {onSelectBrandClick && (
                     <button
                       type="button"
                       onClick={onSelectBrandClick}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D4A253] hover:text-[#F0C97E] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D4A253] hover:text-[#F0C97E] cursor-pointer shrink-0"
                     >
                       Customize in 3D <ChevronRight className="w-3.5 h-3.5" />
                     </button>
@@ -416,12 +549,11 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
                 </div>
               )}
 
-              {/* Technical Specs Badges */}
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-3.5 flex flex-wrap gap-1.5">
                 {currentStage.specs.map((spec) => (
                   <span
                     key={spec}
-                    className="font-mono-tech text-[10px] sm:text-[11px] px-2.5 py-1 rounded-full bg-[#081424] border border-white/10 text-[#F4F1EA]/85"
+                    className="font-mono-tech text-[10px] px-2.5 py-0.5 rounded-full bg-[#081424] border border-white/10 text-[#F4F1EA]/85"
                   >
                     {spec}
                   </span>
@@ -429,7 +561,7 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
               </div>
             </div>
 
-            {/* Mobile + Desktop Horizontal Step Bar */}
+            {/* Bottom Step Bar */}
             <div className="flex flex-col items-start lg:items-end gap-2">
               <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-[#040B14]/85 border border-white/10 backdrop-blur-md">
                 {MORPH_STAGES.map((stage, idx) => (
@@ -449,7 +581,7 @@ export function ScrollMorphStage({ brandName, onSelectBrandClick }: ScrollMorphS
               </div>
               <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#9CB0C9]">
                 <Sparkles className="w-3 h-3 text-[#D4A253]" />
-                Scroll continuously to morph the refit · Next: Interactive 3D Yacht
+                Move pointer &amp; scroll for 2.5D parallax · Next: 3D Yacht
               </span>
             </div>
           </div>

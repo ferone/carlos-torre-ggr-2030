@@ -1,87 +1,137 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import * as THREE from 'three';
 import {
   Anchor,
   Compass,
+  ImagePlus,
   Layers,
   Minus,
   Paintbrush,
-  Play,
   Pause,
+  Play,
   Plus,
   RotateCcw,
   Sailboat,
+  Sparkles,
+  Sun,
+  Trash2,
   Wind,
 } from 'lucide-react';
 import { HULL_SWATCHES, YACHT_SPECS } from '../data/campaignData';
+import { SAMPLE_SPONSOR_EMBLEMS } from '../lib/sponsorEmblems';
 import {
-  buildDeckGeometry,
-  buildLoftedHullGeometry,
-  buildSailGeometry,
+  buildComplexYacht,
   createHullBrandingTexture,
+  createOceanShaderMaterial,
   createSailBrandingTexture,
-  createTeakDeckTexture,
+  createTwilightEnvTexture,
+  type BuiltYachtMeshes,
+  type LogoRenderOptions,
   type YachtModelId,
 } from '../lib/yachtGeometry';
 
 interface Yacht3DAssemblyProps {
   brandName: string;
   onBrandNameChange: (name: string) => void;
+  sponsorLogoDataUrl: string | null;
+  sponsorLogoName: string;
+  onSponsorLogoChange: (dataUrl: string | null, fileName: string) => void;
+  logoOptions: LogoRenderOptions;
+  onLogoOptionsChange: (next: LogoRenderOptions) => void;
   onSponsorClick: () => void;
 }
 
-type CameraPreset = 'hero' | 'bow' | 'stern' | 'mainsail';
+type CameraPreset = 'hero' | 'hullLogo' | 'portSide' | 'sailCrest' | 'stern' | 'bow';
+type LightingMood = 'dawn' | 'drydock' | 'storm';
 
-const CAMERA_PRESETS: Record<CameraPreset, { label: string; theta: number; phi: number; radius: number }> = {
-  hero: { label: '3/4 Hero', theta: 0.72, phi: 1.25, radius: 22.0 },
-  bow: { label: 'Bow & Rig', theta: 0.34, phi: 1.28, radius: 19.5 },
-  stern: { label: 'Windvane Stern', theta: 2.48, phi: 1.24, radius: 17.5 },
-  mainsail: { label: 'Sail Crest', theta: 1.52, phi: 1.28, radius: 18.5 },
+const CAMERA_PRESETS: Record<
+  CameraPreset,
+  { label: string; theta: number; phi: number; radius: number; targetY: number; targetX: number }
+> = {
+  hero: { label: '3/4 Hero', theta: 0.68, phi: 1.24, radius: 22.0, targetX: 0.2, targetY: 4.15 },
+  hullLogo: { label: 'Hull Logo', theta: 0.08, phi: 1.42, radius: 8.8, targetX: 0.65, targetY: 0.45 },
+  portSide: { label: 'Port Exterior', theta: 2.96, phi: 1.28, radius: 18.5, targetX: 0.2, targetY: 3.6 },
+  sailCrest: { label: 'Sail Crest', theta: 0.06, phi: 1.32, radius: 15.5, targetX: -0.4, targetY: 5.2 },
+  stern: { label: 'Windvane Stern', theta: -0.95, phi: 1.25, radius: 14.5, targetX: -2.2, targetY: 2.2 },
+  bow: { label: 'Bow & Rig', theta: 1.15, phi: 1.26, radius: 16.5, targetX: 1.6, targetY: 3.4 },
 };
 
 const ASSEMBLY_STEPS = [
-  { threshold: 0.05, label: '01 · Keel & Bare Hull' },
-  { threshold: 0.28, label: '02 · Teak Deck & Cabin' },
-  { threshold: 0.48, label: '03 · Windvane & Rudder' },
-  { threshold: 0.65, label: '04 · Mast, Spars & Rigging' },
-  { threshold: 0.82, label: '05 · Branded Ocean Sails' },
-  { threshold: 0.94, label: '06 · Ocean Sea Trial' },
+  { threshold: 0.05, label: '01 · Hull & Liner' },
+  { threshold: 0.28, label: '02 · Teak & Coachroof' },
+  { threshold: 0.44, label: '03 · Deck Hardware' },
+  { threshold: 0.56, label: '04 · Windvane & Prop' },
+  { threshold: 0.72, label: '05 · Spars & Rigging' },
+  { threshold: 0.90, label: '06 · Ocean Sea Trial' },
 ];
 
 export function Yacht3DAssembly({
   brandName,
   onBrandNameChange,
+  sponsorLogoDataUrl,
+  sponsorLogoName,
+  onSponsorLogoChange,
+  logoOptions,
+  onLogoOptionsChange,
   onSponsorClick,
 }: Yacht3DAssemblyProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [selectedModel, setSelectedModel] = useState<YachtModelId>('cape-george-36');
   const [selectedSwatchId, setSelectedSwatchId] = useState<string>(HULL_SWATCHES[0].id);
-  const [assembly, setAssembly] = useState(1.0); // Start assembled or animate smoothly when visible
+  const [assembly, setAssembly] = useState(1.0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const [exploded, setExploded] = useState(false);
+  const [lightingMood, setLightingMood] = useState<LightingMood>('dawn');
   const [webglError, setWebglError] = useState(false);
   const [activePreset, setActivePreset] = useState<CameraPreset>('hero');
+  const [loadedLogoImg, setLoadedLogoImg] = useState<HTMLImageElement | null>(null);
+  const [dragHover, setDragHover] = useState(false);
 
-  // Shared refs read cleanly inside the Three.js rAF loop
+  // Refs synced cleanly inside Three.js rAF loop
   const assemblyTargetRef = useRef(1.0);
-  const assemblyCurrentRef = useRef(0.18);
+  const assemblyCurrentRef = useRef(0.16);
+  const explodedRef = useRef(false);
+  const explodedFactorRef = useRef(0);
   const hasAutoPlayedOnViewRef = useRef(false);
+
   const orbitTargetRef = useRef({ ...CAMERA_PRESETS.hero });
   const orbitCurrentRef = useRef({ ...CAMERA_PRESETS.hero });
 
-  // Refs to hot-swap textures and yacht model without tearing down the WebGLRenderer
-  const hullMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
-  const mainSailMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
-  const hullTexRef = useRef<THREE.CanvasTexture | null>(null);
-  const sailTexRef = useRef<THREE.CanvasTexture | null>(null);
+  const builtRef = useRef<BuiltYachtMeshes | null>(null);
+  const sceneLightingRef = useRef<{
+    hemi: THREE.HemisphereLight;
+    sun: THREE.DirectionalLight;
+    rim: THREE.DirectionalLight;
+    fill: THREE.PointLight;
+  } | null>(null);
 
   const activeSwatch = HULL_SWATCHES.find((s) => s.id === selectedSwatchId) || HULL_SWATCHES[0];
   const spec = YACHT_SPECS[selectedModel];
 
-  // Auto-trigger smooth assembly animation when user scrolls into view the first time
+  // Decode uploaded / selected DataURL into HTMLImageElement for hi-DPI CanvasTexture rendering
+  useEffect(() => {
+    if (!sponsorLogoDataUrl) {
+      setLoadedLogoImg(null);
+      return;
+    }
+    let active = true;
+    const img = new Image();
+    img.onload = () => {
+      if (active) setLoadedLogoImg(img);
+    };
+    img.src = sponsorLogoDataUrl;
+    return () => {
+      active = false;
+    };
+  }, [sponsorLogoDataUrl]);
+
+  // First-view auto-assembly trigger
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const observer = new IntersectionObserver(
+    const obs = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting && !hasAutoPlayedOnViewRef.current) {
@@ -93,13 +143,13 @@ export function Yacht3DAssembly({
           }
         }
       },
-      { threshold: 0.28 }
+      { threshold: 0.25 }
     );
-    observer.observe(el);
-    return () => observer.disconnect();
+    obs.observe(el);
+    return () => obs.disconnect();
   }, []);
 
-  // Auto-advance assembly slider smoothly while isAutoPlaying is true
+  // Auto-assemble loop
   useEffect(() => {
     if (!isAutoPlaying) return;
     let startVal = assemblyCurrentRef.current;
@@ -109,10 +159,10 @@ export function Yacht3DAssembly({
     }
     let last = performance.now();
     let raf = 0;
-    const step = (now: number) => {
+    const tick = (now: number) => {
       const dt = (now - last) / 1000;
       last = now;
-      const next = Math.min(1, assemblyTargetRef.current === 1 ? startVal + dt * 0.22 : assemblyTargetRef.current);
+      const next = Math.min(1, startVal + dt * 0.24);
       startVal = next;
       assemblyTargetRef.current = next;
       setAssembly(next);
@@ -120,36 +170,84 @@ export function Yacht3DAssembly({
         setIsAutoPlaying(false);
         return;
       }
-      raf = window.requestAnimationFrame(step);
+      raf = window.requestAnimationFrame(tick);
     };
-    raf = window.requestAnimationFrame(step);
+    raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
   }, [isAutoPlaying]);
 
-  // Sync slider manual changes into target ref
   useEffect(() => {
     assemblyTargetRef.current = assembly;
   }, [assembly]);
 
-  // Hot-update Hull & Sail CanvasTextures whenever brandName or swatch changes
   useEffect(() => {
-    if (hullMatRef.current) {
-      const nextHullTex = createHullBrandingTexture(brandName, activeSwatch.hex, activeSwatch.cove);
-      hullTexRef.current?.dispose();
-      hullTexRef.current = nextHullTex;
-      hullMatRef.current.map = nextHullTex;
-      hullMatRef.current.needsUpdate = true;
-    }
-    if (mainSailMatRef.current) {
-      const nextSailTex = createSailBrandingTexture(brandName, activeSwatch.cove);
-      sailTexRef.current?.dispose();
-      sailTexRef.current = nextSailTex;
-      mainSailMatRef.current.map = nextSailTex;
-      mainSailMatRef.current.needsUpdate = true;
-    }
-  }, [brandName, activeSwatch]);
+    explodedRef.current = exploded;
+  }, [exploded]);
 
-  // Initialize Three.js Scene (rebuilds cleanly when yacht model switches between CG36 & Endurance 35)
+  // Hot-update Exterior Hull & Sail CanvasTextures whenever brand, logo, options, or hull color changes
+  useEffect(() => {
+    const built = builtRef.current;
+    if (!built) return;
+
+    const nextHullTex = createHullBrandingTexture(
+      brandName,
+      activeSwatch.hex,
+      activeSwatch.cove,
+      loadedLogoImg,
+      logoOptions
+    );
+    const oldHullMap = built.hullExteriorMat.map;
+    built.hullExteriorMat.map = nextHullTex;
+    built.hullExteriorMat.needsUpdate = true;
+    oldHullMap?.dispose();
+
+    const nextSailTex = createSailBrandingTexture(
+      brandName,
+      activeSwatch.cove,
+      loadedLogoImg,
+      logoOptions
+    );
+    const oldSailMap = built.mainSailMat.map;
+    built.mainSailMat.map = nextSailTex;
+    built.mainSailMat.needsUpdate = true;
+    oldSailMap?.dispose();
+  }, [brandName, activeSwatch, loadedLogoImg, logoOptions]);
+
+  // Live Lighting Mood switching without scene teardown
+  useEffect(() => {
+    const lights = sceneLightingRef.current;
+    if (!lights) return;
+    if (lightingMood === 'dawn') {
+      lights.hemi.color.set('#96C2F0');
+      lights.hemi.groundColor.set('#091626');
+      lights.hemi.intensity = 1.15;
+      lights.sun.color.set('#FFE3B3');
+      lights.sun.intensity = 2.4;
+      lights.rim.color.set('#4D8EF7');
+      lights.rim.intensity = 1.45;
+      lights.fill.intensity = 1.1;
+    } else if (lightingMood === 'drydock') {
+      lights.hemi.color.set('#C5D5E8');
+      lights.hemi.groundColor.set('#141E2B');
+      lights.hemi.intensity = 1.45;
+      lights.sun.color.set('#FFF6E8');
+      lights.sun.intensity = 2.1;
+      lights.rim.color.set('#7AA8E8');
+      lights.rim.intensity = 1.25;
+      lights.fill.intensity = 1.4;
+    } else {
+      lights.hemi.color.set('#5C7FA3');
+      lights.hemi.groundColor.set('#050B14');
+      lights.hemi.intensity = 0.9;
+      lights.sun.color.set('#F5B971');
+      lights.sun.intensity = 1.85;
+      lights.rim.color.set('#38BDF8');
+      lights.rim.intensity = 1.85;
+      lights.fill.intensity = 0.8;
+    }
+  }, [lightingMood]);
+
+  // Build Three.js Scene per yacht model
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -177,7 +275,9 @@ export function Yacht3DAssembly({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#040B14', 0.018);
+    scene.fog = new THREE.FogExp2('#040B14', 0.015);
+    const envTex = createTwilightEnvTexture(renderer);
+    scene.environment = envTex;
 
     const camera = new THREE.PerspectiveCamera(
       40,
@@ -186,340 +286,64 @@ export function Yacht3DAssembly({
       180
     );
 
-    // Lighting Studio Rig
-    const hemiLight = new THREE.HemisphereLight('#88B5E8', '#091525', 1.15);
-    scene.add(hemiLight);
+    const hemi = new THREE.HemisphereLight('#96C2F0', '#091626', 1.15);
+    const sun = new THREE.DirectionalLight('#FFE3B3', 2.4);
+    sun.position.set(14, 18, 12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
 
-    const sunLight = new THREE.DirectionalLight('#FFE4B8', 2.4);
-    sunLight.position.set(14, 18, 12);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(1024, 1024);
-    scene.add(sunLight);
+    const rim = new THREE.DirectionalLight('#4D8EF7', 1.45);
+    rim.position.set(-14, 8, -12);
 
-    const rimLight = new THREE.DirectionalLight('#4F8DF7', 1.45);
-    rimLight.position.set(-14, 8, -12);
-    scene.add(rimLight);
+    const fill = new THREE.PointLight('#D4A253', 1.1, 24);
+    fill.position.set(2, 4.5, 5);
+    scene.add(hemi, sun, rim, fill);
+    sceneLightingRef.current = { hemi, sun, rim, fill };
 
-    const warmDeckFill = new THREE.PointLight('#D4A253', 1.6, 22);
-    warmDeckFill.position.set(2, 4.5, 4);
-    scene.add(warmDeckFill);
-
-    // Drydock Blueprint Grid Floor (visible during earlier build stages)
-    const blueprintGrid = new THREE.GridHelper(32, 32, '#D4A253', '#132B49');
+    // Drydock Blueprint Grid Floor
+    const blueprintGrid = new THREE.GridHelper(34, 34, '#D4A253', '#132B49');
     blueprintGrid.position.y = -1.75;
-    const gridMats = Array.isArray(blueprintGrid.material) ? blueprintGrid.material : [blueprintGrid.material];
+    const gridMats = Array.isArray(blueprintGrid.material)
+      ? blueprintGrid.material
+      : [blueprintGrid.material];
     gridMats.forEach((m) => {
       m.transparent = true;
-      m.opacity = 0.38;
+      m.opacity = 0.35;
     });
     scene.add(blueprintGrid);
 
-    // Animated Ocean Plane (rises smoothly during Stage 06 Ocean Sea Trial)
-    const oceanGeom = new THREE.PlaneGeometry(90, 90, 64, 64);
+    // Custom GLSL Gerstner Ocean + Whitewater Bow Wake Shader
+    const oceanGeom = new THREE.PlaneGeometry(92, 92, 72, 72);
     oceanGeom.rotateX(-Math.PI / 2);
-    const oceanBasePos = oceanGeom.attributes.position.array.slice() as Float32Array;
-    const oceanMat = new THREE.MeshStandardMaterial({
-      color: '#07223B',
-      roughness: 0.28,
-      metalness: 0.45,
-      transparent: true,
-      opacity: 0,
-      flatShading: false,
-    });
-    const oceanMesh = new THREE.Mesh(oceanGeom, oceanMat);
+    const oceanShaderMat = createOceanShaderMaterial();
+    const oceanMesh = new THREE.Mesh(oceanGeom, oceanShaderMat);
     oceanMesh.position.y = -3.4;
-    oceanMesh.receiveShadow = true;
     scene.add(oceanMesh);
 
-    // Yacht Master Pivot (heels gently when sailing)
     const yachtGroup = new THREE.Group();
     scene.add(yachtGroup);
 
-    const disposableGeoms: THREE.BufferGeometry[] = [oceanGeom];
-    const disposableMats: THREE.Material[] = [oceanMat];
-    const disposableTexs: THREE.Texture[] = [];
-
-    // 1. Hull & Keel Group
-    const hullGroup = new THREE.Group();
-    yachtGroup.add(hullGroup);
-
-    const hullGeom = buildLoftedHullGeometry(selectedModel);
-    disposableGeoms.push(hullGeom);
-    const hullTex = createHullBrandingTexture(brandName, activeSwatch.hex, activeSwatch.cove);
-    hullTexRef.current = hullTex;
-    const hullMat = new THREE.MeshStandardMaterial({
-      map: hullTex,
-      roughness: 0.34,
-      metalness: 0.14,
-      side: THREE.DoubleSide,
-    });
-    hullMatRef.current = hullMat;
-    disposableMats.push(hullMat);
-
-    const hullMesh = new THREE.Mesh(hullGeom, hullMat);
-    hullMesh.castShadow = true;
-    hullMesh.receiveShadow = true;
-    hullGroup.add(hullMesh);
-
-    // 2. Deck & Cabin Group
-    const deckGroup = new THREE.Group();
-    yachtGroup.add(deckGroup);
-
-    const deckGeom = buildDeckGeometry(selectedModel);
-    disposableGeoms.push(deckGeom);
-    const teakTex = createTeakDeckTexture();
-    disposableTexs.push(teakTex);
-    const deckMat = new THREE.MeshStandardMaterial({
-      map: teakTex,
-      roughness: 0.68,
-      metalness: 0.05,
-      side: THREE.DoubleSide,
-    });
-    disposableMats.push(deckMat);
-    const deckMesh = new THREE.Mesh(deckGeom, deckMat);
-    deckMesh.castShadow = true;
-    deckMesh.receiveShadow = true;
-    deckGroup.add(deckMesh);
-
-    // Cabin Coachroof
-    const cabinMat = new THREE.MeshStandardMaterial({ color: '#EFE8D8', roughness: 0.36, metalness: 0.05 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: '#D4A253', roughness: 0.25, metalness: 0.85 });
-    const stainlessMat = new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.22, metalness: 0.9 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: '#7D4A24', roughness: 0.45, metalness: 0.05 });
-    disposableMats.push(cabinMat, brassMat, stainlessMat, woodMat);
-
-    const cabinGeom = new THREE.BoxGeometry(3.5, 0.56, 1.85);
-    disposableGeoms.push(cabinGeom);
-    const cabinMesh = new THREE.Mesh(cabinGeom, cabinMat);
-    cabinMesh.position.set(-0.25, 0.96, 0);
-    cabinMesh.castShadow = true;
-    deckGroup.add(cabinMesh);
-
-    // Cabin Teak Trim Roof & Bronze Portholes
-    const roofGeom = new THREE.BoxGeometry(3.2, 0.08, 1.72);
-    disposableGeoms.push(roofGeom);
-    const roofMesh = new THREE.Mesh(roofGeom, woodMat);
-    roofMesh.position.set(-0.25, 1.27, 0);
-    deckGroup.add(roofMesh);
-
-    const portGeom = new THREE.CylinderGeometry(0.11, 0.11, 1.92, 18);
-    portGeom.rotateX(Math.PI / 2);
-    disposableGeoms.push(portGeom);
-    [-1.2, -0.35, 0.55].forEach((px) => {
-      const port = new THREE.Mesh(portGeom, brassMat);
-      port.position.set(px, 0.99, 0);
-      deckGroup.add(port);
-    });
-
-    // Cockpit Coaming
-    const cockpitGeom = new THREE.BoxGeometry(1.75, 0.34, 1.48);
-    disposableGeoms.push(cockpitGeom);
-    const cockpitMesh = new THREE.Mesh(cockpitGeom, woodMat);
-    cockpitMesh.position.set(-2.95, 0.88, 0);
-    deckGroup.add(cockpitMesh);
-
-    // Bow Pulpit Rails
-    const railGeom = new THREE.CylinderGeometry(0.024, 0.024, 1.1, 8);
-    disposableGeoms.push(railGeom);
-    [-0.25, 0.25].forEach((rz) => {
-      const stanchion = new THREE.Mesh(railGeom, stainlessMat);
-      stanchion.position.set(4.5, 1.5, rz);
-      deckGroup.add(stanchion);
-    });
-
-    // 3. Rudder & Windvane Self-Steering Group
-    const steeringGroup = new THREE.Group();
-    yachtGroup.add(steeringGroup);
-
-    const rudderGeom = new THREE.BoxGeometry(0.68, 1.45, 0.1);
-    disposableGeoms.push(rudderGeom);
-    const rudderMesh = new THREE.Mesh(rudderGeom, hullMat);
-    rudderMesh.position.set(-3.35, -0.82, 0);
-    steeringGroup.add(rudderMesh);
-
-    // Wooden Tiller
-    const tillerGeom = new THREE.CylinderGeometry(0.032, 0.045, 1.35, 10);
-    tillerGeom.rotateZ(Math.PI / 2);
-    disposableGeoms.push(tillerGeom);
-    const tiller = new THREE.Mesh(tillerGeom, woodMat);
-    tiller.position.set(-3.9, 1.14, 0);
-    steeringGroup.add(tiller);
-
-    // Hydrovane Stern Self-Steering Mast & Air Vane
-    const vaneFrameGeom = new THREE.CylinderGeometry(0.032, 0.038, 1.75, 10);
-    disposableGeoms.push(vaneFrameGeom);
-    const vanePost = new THREE.Mesh(vaneFrameGeom, stainlessMat);
-    vanePost.position.set(-5.32, 1.12, 0);
-    steeringGroup.add(vanePost);
-
-    const vanePaddleGeom = new THREE.BoxGeometry(0.03, 0.72, 0.26);
-    disposableGeoms.push(vanePaddleGeom);
-    const vanePaddleMat = new THREE.MeshStandardMaterial({ color: '#E85D2A', roughness: 0.4 });
-    disposableMats.push(vanePaddleMat);
-    const vanePaddle = new THREE.Mesh(vanePaddleGeom, vanePaddleMat);
-    vanePaddle.position.set(-5.42, 1.85, 0);
-    vanePaddle.rotation.x = 0.12;
-    steeringGroup.add(vanePaddle);
-
-    // 4. Spars & Standing Rigging Group (Cutter or Ketch based on selectedModel)
-    const rigGroup = new THREE.Group();
-    yachtGroup.add(rigGroup);
-
-    const sparMat = new THREE.MeshStandardMaterial({ color: '#D8DEE9', roughness: 0.34, metalness: 0.65 });
-    const shroudMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.3, metalness: 0.85 });
-    disposableMats.push(sparMat, shroudMat);
-
-    // Bowsprit
-    const spritGeom = new THREE.CylinderGeometry(0.065, 0.095, 2.35, 12);
-    spritGeom.rotateZ(Math.PI / 2 - 0.08);
-    disposableGeoms.push(spritGeom);
-    const bowsprit = new THREE.Mesh(spritGeom, woodMat);
-    bowsprit.position.set(5.4, 1.24, 0);
-    rigGroup.add(bowsprit);
-
-    // Main Mast
-    const mainMastHeight = selectedModel === 'cape-george-36' ? 11.8 : 11.1;
-    const mainMastX = selectedModel === 'cape-george-36' ? 0.55 : 0.75;
-    const mainMastGeom = new THREE.CylinderGeometry(0.075, 0.115, mainMastHeight, 14);
-    disposableGeoms.push(mainMastGeom);
-    const mainMast = new THREE.Mesh(mainMastGeom, sparMat);
-    mainMast.position.set(mainMastX, 1.0 + mainMastHeight * 0.5, 0);
-    mainMast.castShadow = true;
-    rigGroup.add(mainMast);
-
-    // Double Spreaders
-    [mainMastHeight * 0.42, mainMastHeight * 0.74].forEach((sy, idx) => {
-      const spWidth = idx === 0 ? 1.85 : 1.3;
-      const spGeom = new THREE.CylinderGeometry(0.025, 0.032, spWidth, 8);
-      spGeom.rotateX(Math.PI / 2);
-      disposableGeoms.push(spGeom);
-      const sp = new THREE.Mesh(spGeom, sparMat);
-      sp.position.set(mainMastX, 1.0 + sy, 0);
-      rigGroup.add(sp);
-    });
-
-    // Main Boom
-    const mainBoomLen = selectedModel === 'cape-george-36' ? 4.35 : 3.85;
-    const mainBoomGeom = new THREE.CylinderGeometry(0.052, 0.065, mainBoomLen, 10);
-    mainBoomGeom.rotateZ(Math.PI / 2);
-    disposableGeoms.push(mainBoomGeom);
-    const mainBoom = new THREE.Mesh(mainBoomGeom, sparMat);
-    mainBoom.position.set(mainMastX - mainBoomLen * 0.5, 2.15, 0);
-    rigGroup.add(mainBoom);
-
-    // Standing Rigging Wire Helper
-    const addWire = (p1: THREE.Vector3, p2: THREE.Vector3) => {
-      const dist = p1.distanceTo(p2);
-      const wireGeom = new THREE.CylinderGeometry(0.012, 0.012, dist, 6);
-      disposableGeoms.push(wireGeom);
-      const wire = new THREE.Mesh(wireGeom, shroudMat);
-      wire.position.copy(p1).add(p2).multiplyScalar(0.5);
-      wire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize());
-      rigGroup.add(wire);
-    };
-
-    const mastTop = new THREE.Vector3(mainMastX, 1.0 + mainMastHeight, 0);
-    const mastMid = new THREE.Vector3(mainMastX, 1.0 + mainMastHeight * 0.74, 0);
-    addWire(mastTop, new THREE.Vector3(6.45, 1.34, 0)); // Outer Forestay to Bowsprit tip
-    addWire(mastMid, new THREE.Vector3(4.2, 1.18, 0)); // Inner Cutter Staysail Stay
-    addWire(mastTop, new THREE.Vector3(-4.85, 0.92, 0)); // Backstay
-    addWire(mastTop, new THREE.Vector3(mainMastX - 0.35, 1.0, 1.55)); // Starboard Shroud
-    addWire(mastTop, new THREE.Vector3(mainMastX - 0.35, 1.0, -1.55)); // Port Shroud
-
-    // Endurance 35 Mizzen Mast & Boom (Distinctive Ketch Rig!)
-    if (selectedModel === 'endurance-35') {
-      const mizHeight = 7.4;
-      const mizX = -3.75;
-      const mizGeom = new THREE.CylinderGeometry(0.052, 0.075, mizHeight, 12);
-      disposableGeoms.push(mizGeom);
-      const mizMast = new THREE.Mesh(mizGeom, sparMat);
-      mizMast.position.set(mizX, 0.85 + mizHeight * 0.5, 0);
-      rigGroup.add(mizMast);
-
-      const mizBoomGeom = new THREE.CylinderGeometry(0.036, 0.044, 2.2, 8);
-      mizBoomGeom.rotateZ(Math.PI / 2);
-      disposableGeoms.push(mizBoomGeom);
-      const mizBoom = new THREE.Mesh(mizBoomGeom, sparMat);
-      mizBoom.position.set(mizX - 1.1, 1.95, 0);
-      rigGroup.add(mizBoom);
-
-      const mizTop = new THREE.Vector3(mizX, 0.85 + mizHeight, 0);
-      addWire(mizTop, new THREE.Vector3(mizX - 0.15, 0.85, 0.95));
-      addWire(mizTop, new THREE.Vector3(mizX - 0.15, 0.85, -0.95));
-      addWire(mastTop, mizTop); // Triatic stay
-    }
-
-    // 5. Branded Dacron Sails Group
-    const sailsGroup = new THREE.Group();
-    yachtGroup.add(sailsGroup);
-
-    const sailTex = createSailBrandingTexture(brandName, activeSwatch.cove);
-    sailTexRef.current = sailTex;
-    const mainSailMat = new THREE.MeshStandardMaterial({
-      map: sailTex,
-      roughness: 0.72,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
-    });
-    mainSailMatRef.current = mainSailMat;
-
-    const jibMat = new THREE.MeshStandardMaterial({
-      color: '#ECE4D2',
-      roughness: 0.75,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
-    });
-    disposableMats.push(mainSailMat, jibMat);
-
-    // Mainsail
-    const mainSailGeom = buildSailGeometry(
-      new THREE.Vector3(mainMastX - 0.08, 2.22, 0),
-      new THREE.Vector3(mainMastX - 0.08, 0.85 + mainMastHeight, 0),
-      new THREE.Vector3(mainMastX - mainBoomLen, 2.18, 0.42),
-      0.55
+    const built = buildComplexYacht(
+      selectedModel,
+      brandName,
+      activeSwatch.hex,
+      activeSwatch.cove,
+      loadedLogoImg,
+      logoOptions
     );
-    disposableGeoms.push(mainSailGeom);
-    const mainSailMesh = new THREE.Mesh(mainSailGeom, mainSailMat);
-    mainSailMesh.castShadow = true;
-    sailsGroup.add(mainSailMesh);
+    builtRef.current = built;
 
-    // Outer Yankee Jib
-    const yankeeGeom = buildSailGeometry(
-      new THREE.Vector3(6.35, 1.4, 0),
-      new THREE.Vector3(mainMastX + 0.08, 0.7 + mainMastHeight, 0),
-      new THREE.Vector3(1.1, 1.7, 0.65),
-      0.48
+    yachtGroup.add(
+      built.hullGroup,
+      built.interiorLinerGroup,
+      built.deckGroup,
+      built.hardwareGroup,
+      built.steeringGroup,
+      built.rigGroup,
+      built.sailsGroup
     );
-    disposableGeoms.push(yankeeGeom);
-    const yankeeMesh = new THREE.Mesh(yankeeGeom, jibMat);
-    yankeeMesh.castShadow = true;
-    sailsGroup.add(yankeeMesh);
 
-    // Inner Staysail
-    const staysailGeom = buildSailGeometry(
-      new THREE.Vector3(4.1, 1.25, 0),
-      new THREE.Vector3(mainMastX + 0.08, 0.9 + mainMastHeight * 0.73, 0),
-      new THREE.Vector3(0.85, 1.65, 0.45),
-      0.34
-    );
-    disposableGeoms.push(staysailGeom);
-    const staysailMesh = new THREE.Mesh(staysailGeom, jibMat);
-    sailsGroup.add(staysailMesh);
-
-    // Endurance 35 Mizzen Sail
-    if (selectedModel === 'endurance-35') {
-      const mizSailGeom = buildSailGeometry(
-        new THREE.Vector3(-3.82, 2.02, 0),
-        new THREE.Vector3(-3.82, 0.75 + 7.4, 0),
-        new THREE.Vector3(-5.85, 1.98, 0.25),
-        0.28
-      );
-      disposableGeoms.push(mizSailGeom);
-      const mizSail = new THREE.Mesh(mizSailGeom, jibMat);
-      sailsGroup.add(mizSail);
-    }
-
-    // Drag-to-orbit pointer controller (NEVER captures wheel so scrolling always works smoothly!)
+    // Drag-to-orbit pointer controls (NO scroll-wheel capture!)
     let isDragging = false;
     let prevX = 0;
     let prevY = 0;
@@ -538,7 +362,11 @@ export function Yacht3DAssembly({
       prevX = e.clientX;
       prevY = e.clientY;
       orbitTargetRef.current.theta -= dx * 0.008;
-      orbitTargetRef.current.phi = THREE.MathUtils.clamp(orbitTargetRef.current.phi - dy * 0.006, 0.55, 1.48);
+      orbitTargetRef.current.phi = THREE.MathUtils.clamp(
+        orbitTargetRef.current.phi - dy * 0.006,
+        0.35,
+        1.52
+      );
     };
     const onPointerUp = (e: PointerEvent) => {
       isDragging = false;
@@ -562,82 +390,103 @@ export function Yacht3DAssembly({
     };
     window.addEventListener('resize', handleResize);
 
-    // Phase helper for smooth ease-out sub-assembly drop-in
-    const phaseProgress = (val: number, start: number, end: number) => {
+    const phaseEase = (val: number, start: number, end: number) => {
       const t = THREE.MathUtils.clamp((val - start) / (end - start), 0, 1);
-      return 1 - Math.pow(1 - t, 3); // cubic ease-out
+      return 1 - Math.pow(1 - t, 3);
     };
 
     let rafId = 0;
     const clock = new THREE.Clock();
+    let prevElapsed = 0;
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
+      const dt = Math.min(0.25, Math.max(0.008, elapsed - prevElapsed));
+      prevElapsed = elapsed;
+      const damp = 1 - Math.exp(-dt * 8.5);
 
-      // Smoothly ease assembly progress
-      assemblyCurrentRef.current += (assemblyTargetRef.current - assemblyCurrentRef.current) * 0.1;
+      assemblyCurrentRef.current += (assemblyTargetRef.current - assemblyCurrentRef.current) * damp;
       const p = assemblyCurrentRef.current;
 
-      // Sub-assembly choreographed drop/scale transitions
-      const hullP = phaseProgress(p, 0.0, 0.24);
-      hullGroup.visible = hullP > 0.01;
-      hullGroup.position.y = (1 - hullP) * -1.4;
-      hullGroup.scale.setScalar(0.82 + 0.18 * hullP);
+      explodedFactorRef.current += ((explodedRef.current ? 1 : 0) - explodedFactorRef.current) * damp;
+      const exp = explodedFactorRef.current;
 
-      const deckP = phaseProgress(p, 0.22, 0.45);
-      deckGroup.visible = deckP > 0.01;
-      deckGroup.position.y = (1 - deckP) * 3.4;
+      // Choreographed multi-layer assembly + Exploded Blueprint vertical/radial separation
+      const hullP = phaseEase(p, 0.0, 0.22);
+      built.hullGroup.visible = hullP > 0.01;
+      built.hullGroup.position.y = (1 - hullP) * -1.2 - exp * 1.9;
+      built.hullGroup.scale.setScalar(0.84 + 0.16 * hullP);
 
-      const steerP = phaseProgress(p, 0.42, 0.62);
-      steeringGroup.visible = steerP > 0.01;
-      steeringGroup.position.x = (1 - steerP) * -2.8;
+      built.interiorLinerGroup.visible = hullP > 0.05;
+      built.interiorLinerGroup.position.y = (1 - hullP) * 0.8 - exp * 0.3;
 
-      const rigP = phaseProgress(p, 0.58, 0.78);
-      rigGroup.visible = rigP > 0.01;
-      rigGroup.position.y = (1 - rigP) * 6.5;
+      const deckP = phaseEase(p, 0.20, 0.42);
+      built.deckGroup.visible = deckP > 0.01;
+      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 1.75;
 
-      const sailsP = phaseProgress(p, 0.74, 0.90);
-      sailsGroup.visible = sailsP > 0.01;
-      sailsGroup.scale.set(1, Math.max(0.02, sailsP), Math.max(0.05, sailsP));
+      const hwP = phaseEase(p, 0.38, 0.56);
+      built.hardwareGroup.visible = hwP > 0.01;
+      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 3.45;
 
-      // Sea Launch & Ocean Swell Phase (0.86 -> 1.0)
-      const seaP = phaseProgress(p, 0.86, 1.0);
+      const steerP = phaseEase(p, 0.50, 0.68);
+      built.steeringGroup.visible = steerP > 0.01;
+      built.steeringGroup.position.x = (1 - steerP) * -2.6 - exp * 2.6;
+      built.vanePaddle.rotation.x = Math.sin(elapsed * 1.7) * 0.16;
+
+      const rigP = phaseEase(p, 0.64, 0.82);
+      built.rigGroup.visible = rigP > 0.01;
+      built.rigGroup.position.y = (1 - rigP) * 6.0 + exp * 5.0;
+
+      const sailsP = phaseEase(p, 0.78, 0.92);
+      built.sailsGroup.visible = sailsP > 0.01;
+      built.sailsGroup.position.y = exp * 5.4;
+      built.sailsGroup.position.z = exp * 2.1;
+      built.sailsGroup.scale.set(1, Math.max(0.02, sailsP), Math.max(0.05, sailsP));
+
+      // Sea Launch & Ocean Swell Phase (hidden cleanly when Exploded Blueprint is toggled!)
+      const seaP = phaseEase(p, 0.88, 1.0) * (1 - exp);
       gridMats.forEach((m) => {
-        m.opacity = 0.38 * (1 - seaP);
+        m.opacity = 0.35 * (1 - seaP);
       });
-      blueprintGrid.visible = seaP < 0.98;
+      blueprintGrid.visible = seaP < 0.96;
 
-      oceanMat.opacity = seaP * 0.92;
+      oceanShaderMat.uniforms.uTime.value = elapsed;
+      oceanShaderMat.uniforms.uOpacity.value = seaP * 0.96;
       oceanMesh.position.y = THREE.MathUtils.lerp(-3.4, -0.18, seaP);
+      oceanMesh.visible = seaP > 0.01;
 
-      // Animate ocean vertices when visible
-      if (seaP > 0.02) {
-        const posAttr = oceanGeom.attributes.position as THREE.BufferAttribute;
-        const arr = posAttr.array as Float32Array;
-        for (let i = 0; i < arr.length; i += 3) {
-          const bx = oceanBasePos[i];
-          const bz = oceanBasePos[i + 2];
-          arr[i + 1] =
-            (Math.sin(bx * 0.38 + elapsed * 1.6) * 0.22 +
-              Math.cos(bz * 0.44 + elapsed * 1.15) * 0.16) *
-            seaP;
+      // Living wind-filled sail cloth breathing oscillation when underway
+      if (seaP > 0.08) {
+        for (const item of built.sailAnimateables) {
+          const posAttr = item.mesh.geometry.attributes.position as THREE.BufferAttribute;
+          const arr = posAttr.array as Float32Array;
+          const base = item.basePositions;
+          for (let k = 0; k < arr.length; k += 3) {
+            const x = base[k];
+            const y = base[k + 1];
+            arr[k + 2] =
+              base[k + 2] +
+              Math.sin(elapsed * 2.1 + x * 0.65 + y * 0.35) * 0.045 * seaP * item.bellyFactor;
+          }
+          posAttr.needsUpdate = true;
         }
-        posAttr.needsUpdate = true;
       }
 
-      // Gentle ocean pitch, roll & heel when sails are filled
-      yachtGroup.rotation.x = THREE.MathUtils.lerp(0, 0.18 + Math.sin(elapsed * 0.9) * 0.035, seaP);
-      yachtGroup.rotation.z = THREE.MathUtils.lerp(0, Math.sin(elapsed * 0.72) * 0.028, seaP);
-      yachtGroup.position.y = THREE.MathUtils.lerp(0, Math.sin(elapsed * 1.25) * 0.12, seaP);
+      // Gentle 4.5 deg sailing heel & buoyancy float so exterior hull logo sits high above wave crests
+      yachtGroup.rotation.x = THREE.MathUtils.lerp(0, 0.075 + Math.sin(elapsed * 0.85) * 0.02, seaP);
+      yachtGroup.rotation.z = THREE.MathUtils.lerp(0, Math.sin(elapsed * 0.68) * 0.018, seaP);
+      yachtGroup.position.y = THREE.MathUtils.lerp(0, 0.14 + Math.sin(elapsed * 1.15) * 0.07, seaP);
 
-      // Gentle orbit damping
-      orbitCurrentRef.current.theta += (orbitTargetRef.current.theta - orbitCurrentRef.current.theta) * 0.12;
-      orbitCurrentRef.current.phi += (orbitTargetRef.current.phi - orbitCurrentRef.current.phi) * 0.12;
-      orbitCurrentRef.current.radius += (orbitTargetRef.current.radius - orbitCurrentRef.current.radius) * 0.12;
+      // Delta-time independent orbit interpolation (smooth at both 120fps and software WebGL)
+      orbitCurrentRef.current.theta += (orbitTargetRef.current.theta - orbitCurrentRef.current.theta) * damp;
+      orbitCurrentRef.current.phi += (orbitTargetRef.current.phi - orbitCurrentRef.current.phi) * damp;
+      orbitCurrentRef.current.radius += (orbitTargetRef.current.radius - orbitCurrentRef.current.radius) * damp;
+      orbitCurrentRef.current.targetX += (orbitTargetRef.current.targetX - orbitCurrentRef.current.targetX) * damp;
+      orbitCurrentRef.current.targetY += (orbitTargetRef.current.targetY - orbitCurrentRef.current.targetY) * damp;
 
-      const { theta, phi, radius } = orbitCurrentRef.current;
-      const lookCenter = new THREE.Vector3(0.2, 4.35, 0);
+      const { theta, phi, radius, targetX, targetY } = orbitCurrentRef.current;
+      const lookCenter = new THREE.Vector3(targetX, targetY, 0);
       camera.position.set(
         lookCenter.x + radius * Math.sin(phi) * Math.sin(theta),
         lookCenter.y + radius * Math.cos(phi),
@@ -658,13 +507,14 @@ export function Yacht3DAssembly({
       domEl.removeEventListener('pointerup', onPointerUp);
       domEl.removeEventListener('pointercancel', onPointerUp);
 
-      disposableGeoms.forEach((g) => g.dispose());
-      disposableMats.forEach((m) => m.dispose());
-      disposableTexs.forEach((t) => t.dispose());
-      hullTexRef.current?.dispose();
-      sailTexRef.current?.dispose();
-      hullMatRef.current = null;
-      mainSailMatRef.current = null;
+      built.disposables.geometries.forEach((g) => g.dispose());
+      built.disposables.materials.forEach((m) => m.dispose());
+      built.disposables.textures.forEach((t) => t.dispose());
+      oceanGeom.dispose();
+      oceanShaderMat.dispose();
+      envTex.dispose();
+      builtRef.current = null;
+      sceneLightingRef.current = null;
       renderer.dispose();
     };
   }, [selectedModel]);
@@ -675,11 +525,36 @@ export function Yacht3DAssembly({
   };
 
   const adjustZoom = (delta: number) => {
-    orbitTargetRef.current.radius = THREE.MathUtils.clamp(orbitTargetRef.current.radius + delta, 8.5, 24);
+    orbitTargetRef.current.radius = THREE.MathUtils.clamp(orbitTargetRef.current.radius + delta, 5.5, 28);
+  };
+
+  const handleFileSelected = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onSponsorLogoChange(reader.result, file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    handleFileSelected(e.target.files?.[0]);
+    e.target.value = '';
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragHover(false);
+    handleFileSelected(e.dataTransfer.files?.[0]);
   };
 
   return (
-    <section id="yacht-studio" className="relative py-20 sm:py-28 bg-[#040B14] border-t border-white/10 bg-chart-grid">
+    <section
+      id="yacht-studio"
+      className="relative py-20 sm:py-28 bg-[#040B14] border-t border-white/10 bg-chart-grid"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
@@ -689,13 +564,13 @@ export function Yacht3DAssembly({
               Interactive 3D Naval Architecture Studio
             </div>
             <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold text-[#F4F1EA] leading-[1.05]">
-              Assemble the Ocean Yacht.
+              Upload Your Brand Logo.
               <br />
-              <span className="italic text-[#F0C97E]">Preview Your Title Livery Live.</span>
+              <span className="italic text-[#F0C97E]">See It Sail Around the World.</span>
             </h2>
           </div>
 
-          {/* Model Switcher: Cape George 36 vs Endurance 35 */}
+          {/* Model Switcher */}
           <div className="inline-flex p-1.5 rounded-2xl bg-[#081424] border border-[#D4A253]/30 self-start">
             {(['cape-george-36', 'endurance-35'] as const).map((modelId) => {
               const active = selectedModel === modelId;
@@ -721,7 +596,7 @@ export function Yacht3DAssembly({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* 3D Canvas Container + Docked Controls Studio */}
           <div className="lg:col-span-8 rounded-3xl overflow-hidden bg-gradient-to-b from-[#081424] via-[#061120] to-[#040B14] border border-[#D4A253]/25 flex flex-col shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
-            <div className="relative h-[340px] sm:h-[460px] lg:h-[500px] w-full">
+            <div className="relative h-[360px] sm:h-[480px] lg:h-[530px] w-full">
               {webglError ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
                   <img
@@ -741,21 +616,41 @@ export function Yacht3DAssembly({
 
               {/* Compact Top HUD inside 3D Viewport */}
               <div className="relative z-10 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#040B14]/80 border border-white/10 backdrop-blur-md pointer-events-auto">
-                  <Compass className="w-3.5 h-3.5 text-[#D4A253]" />
-                  <span className="font-mono-tech text-[10px] sm:text-[11px] text-[#F4F1EA]">
-                    {spec.name} · Drag to Orbit
-                  </span>
+                <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#040B14]/82 border border-white/10 backdrop-blur-md">
+                    <Compass className="w-3.5 h-3.5 text-[#D4A253]" />
+                    <span className="font-mono-tech text-[10px] sm:text-[11px] text-[#F4F1EA]">
+                      {spec.name} · Drag to Orbit
+                    </span>
+                  </div>
+                  {/* Lighting Mood Switcher */}
+                  <div className="hidden sm:inline-flex items-center gap-1 p-1 rounded-full bg-[#040B14]/82 border border-white/10 backdrop-blur-md">
+                    <Sun className="w-3 h-3 text-[#D4A253] ml-1.5 mr-0.5" />
+                    {(['dawn', 'drydock', 'storm'] as LightingMood[]).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setLightingMood(m)}
+                        className={`px-2 py-0.5 rounded-full font-mono-tech text-[10px] capitalize cursor-pointer transition-colors ${
+                          lightingMood === m
+                            ? 'bg-[#D4A253] text-[#040B14] font-semibold'
+                            : 'text-[#9CB0C9] hover:text-[#F4F1EA]'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Camera Presets & Zoom Buttons */}
-                <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                <div className="flex items-center gap-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar sm:flex-wrap">
                   {(Object.keys(CAMERA_PRESETS) as CameraPreset[]).map((presetKey) => (
                     <button
                       key={presetKey}
                       type="button"
                       onClick={() => applyPreset(presetKey)}
-                      className={`px-2.5 py-1 rounded-full font-mono-tech text-[10px] sm:text-[11px] backdrop-blur-md transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-full font-mono-tech text-[10px] sm:text-[11px] backdrop-blur-md transition-colors cursor-pointer shrink-0 ${
                         activePreset === presetKey
                           ? 'bg-[#D4A253] text-[#040B14] font-semibold'
                           : 'bg-[#040B14]/75 text-[#9CB0C9] border border-white/10 hover:text-[#F4F1EA]'
@@ -767,7 +662,7 @@ export function Yacht3DAssembly({
                   <button
                     type="button"
                     onClick={() => adjustZoom(-2.0)}
-                    className="p-1.5 rounded-full bg-[#040B14]/75 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer"
+                    className="p-1.5 rounded-full bg-[#040B14]/75 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer shrink-0"
                     aria-label="Zoom in 3D yacht"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -775,7 +670,7 @@ export function Yacht3DAssembly({
                   <button
                     type="button"
                     onClick={() => adjustZoom(2.0)}
-                    className="p-1.5 rounded-full bg-[#040B14]/75 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer"
+                    className="p-1.5 rounded-full bg-[#040B14]/75 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer shrink-0"
                     aria-label="Zoom out 3D yacht"
                   >
                     <Minus className="w-3.5 h-3.5" />
@@ -784,13 +679,14 @@ export function Yacht3DAssembly({
               </div>
             </div>
 
-            {/* Docked Bottom Scrubber & Auto-Assemble Studio Bar */}
+            {/* Docked Bottom Studio Bar */}
             <div className="p-4 sm:p-5 bg-[#040B14]/95 border-t border-white/10 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
+                      setExploded(false);
                       if (assembly >= 0.99 && !isAutoPlaying) {
                         assemblyCurrentRef.current = 0.05;
                         setAssembly(0.05);
@@ -806,8 +702,28 @@ export function Yacht3DAssembly({
                     type="button"
                     onClick={() => {
                       setIsAutoPlaying(false);
-                      assemblyCurrentRef.current = 0.18;
-                      setAssembly(0.18);
+                      setExploded((prev) => !prev);
+                      if (assembly < 0.85) {
+                        assemblyCurrentRef.current = 0.86;
+                        setAssembly(0.86);
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs cursor-pointer transition-colors ${
+                      exploded
+                        ? 'bg-[#D4A253]/20 border-[#D4A253] text-[#F0C97E] font-semibold'
+                        : 'bg-[#081424]/90 border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Exploded Blueprint
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAutoPlaying(false);
+                      setExploded(false);
+                      assemblyCurrentRef.current = 0.16;
+                      setAssembly(0.16);
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#081424]/90 border border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA] text-xs cursor-pointer"
                   >
@@ -818,6 +734,7 @@ export function Yacht3DAssembly({
                     type="button"
                     onClick={() => {
                       setIsAutoPlaying(false);
+                      setExploded(false);
                       assemblyCurrentRef.current = 1.0;
                       setAssembly(1.0);
                     }}
@@ -828,7 +745,10 @@ export function Yacht3DAssembly({
                   </button>
                   <button
                     type="button"
-                    onClick={() => applyPreset('hero')}
+                    onClick={() => {
+                      setExploded(false);
+                      applyPreset('hero');
+                    }}
                     className="p-1.5 rounded-full bg-[#081424]/90 border border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA] cursor-pointer"
                     aria-label="Reset camera view"
                   >
@@ -855,7 +775,6 @@ export function Yacht3DAssembly({
                 className="w-full accent-[#D4A253] cursor-pointer h-1.5 rounded-lg bg-[#0E1E33]"
               />
 
-              {/* Milestone Phase Pills */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
                 {ASSEMBLY_STEPS.map((st) => {
                   const done = assembly >= st.threshold;
@@ -865,7 +784,8 @@ export function Yacht3DAssembly({
                       type="button"
                       onClick={() => {
                         setIsAutoPlaying(false);
-                        const val = Math.min(1, st.threshold + 0.08);
+                        setExploded(false);
+                        const val = Math.min(1, st.threshold + 0.06);
                         assemblyCurrentRef.current = val;
                         setAssembly(val);
                       }}
@@ -883,26 +803,27 @@ export function Yacht3DAssembly({
             </div>
           </div>
 
-          {/* Right Column: Live Sponsor Customizer + Yacht Spec Sheet */}
+          {/* Right Column: Sponsor Logo Upload Studio + Spec Card */}
           <div className="lg:col-span-4 flex flex-col gap-5">
-            {/* Live Sponsor Livery Customizer Card */}
-            <div className="rounded-3xl bg-[#081424] border border-[#D4A253]/35 p-6 space-y-4 shadow-xl">
+            {/* Sponsor Livery & Logo Uploader */}
+            <div className="rounded-3xl bg-[#081424] border border-[#D4A253]/35 p-5 sm:p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2 font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#D4A253]">
                   <Paintbrush className="w-3.5 h-3.5" />
                   Live Sponsor Livery
                 </div>
                 <span className="font-mono-tech text-[10px] px-2 py-0.5 rounded-full bg-[#E85D2A]/20 text-[#E85D2A] border border-[#E85D2A]/35">
-                  REAL-TIME 3D
+                  EXTERIOR HULL &amp; SAIL
                 </span>
               </div>
 
+              {/* Brand Wordmark Input */}
               <div>
                 <label
                   htmlFor="sponsor-brand-input"
                   className="block text-xs font-medium text-[#9CB0C9] mb-1.5"
                 >
-                  Paint Your Brand on Hull &amp; Mainsail
+                  Sponsor Brand Name
                 </label>
                 <input
                   id="sponsor-brand-input"
@@ -915,6 +836,170 @@ export function Yacht3DAssembly({
                 />
               </div>
 
+              {/* Drag-and-Drop / File Upload Sponsor Logo */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium text-[#9CB0C9]">Upload Company Logo (PNG / SVG)</span>
+                  {sponsorLogoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => onSponsorLogoChange(null, '')}
+                      className="inline-flex items-center gap-1 text-[11px] text-[#E85D2A] hover:underline cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" /> Clear
+                    </button>
+                  )}
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  id="sponsor-logo-upload"
+                  type="file"
+                  accept="image/png,image/svg+xml,image/webp,image/jpeg"
+                  onChange={handleInputChange}
+                  className="hidden"
+                />
+
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragHover(true);
+                  }}
+                  onDragLeave={() => setDragHover(false)}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
+                  }}
+                  className={`rounded-2xl border border-dashed p-3.5 flex items-center gap-3.5 cursor-pointer transition-colors ${
+                    dragHover
+                      ? 'border-[#F0C97E] bg-[#D4A253]/15'
+                      : 'border-[#D4A253]/40 bg-[#040B14]/80 hover:border-[#F0C97E]'
+                  }`}
+                >
+                  {sponsorLogoDataUrl ? (
+                    <div className="w-12 h-12 rounded-xl bg-[#0E1E33] border border-white/10 p-1.5 flex items-center justify-center shrink-0">
+                      <img
+                        src={sponsorLogoDataUrl}
+                        alt="Uploaded sponsor logo preview"
+                        className="max-w-full max-h-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-12 h-12 rounded-xl bg-[#D4A253]/12 border border-[#D4A253]/30 flex items-center justify-center shrink-0">
+                      <ImagePlus className="w-5 h-5 text-[#D4A253]" />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold text-[#F4F1EA] truncate">
+                      {sponsorLogoDataUrl ? sponsorLogoName || 'Custom Brand Logo' : 'Click or drop logo here'}
+                    </div>
+                    <div className="text-[11px] text-[#9CB0C9] truncate">
+                      {sponsorLogoDataUrl
+                        ? 'Rendered on exterior hull & both sides of mainsail'
+                        : 'Transparent PNG or crisp SVG recommended'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Instant Sample Emblems */}
+                <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                  <span className="font-mono-tech text-[10px] text-[#9CB0C9] mr-1">Try sample:</span>
+                  {SAMPLE_SPONSOR_EMBLEMS.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      onClick={() => {
+                        onBrandNameChange(sample.brandName);
+                        onSponsorLogoChange(sample.dataUrl, `${sample.label} Emblem`);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#040B14] border border-white/10 hover:border-[#D4A253]/60 text-[11px] text-[#F4F1EA] cursor-pointer transition-colors"
+                    >
+                      <img src={sample.dataUrl} alt="" className="w-3.5 h-3.5 object-contain" />
+                      {sample.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Logo Fine-Tuning Controls (visible when logo loaded, or compact) */}
+              {sponsorLogoDataUrl && (
+                <div className="rounded-2xl bg-[#040B14]/75 border border-white/10 p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#9CB0C9]">Logo Scale</span>
+                    <span className="font-mono-tech text-[#F0C97E]">{logoOptions.scale.toFixed(1)}×</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={1.5}
+                    step={0.1}
+                    value={logoOptions.scale}
+                    onChange={(e) =>
+                      onLogoOptionsChange({ ...logoOptions, scale: parseFloat(e.target.value) })
+                    }
+                    className="w-full accent-[#D4A253] h-1.5 cursor-pointer"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                      <span className="block text-[10px] font-mono-tech text-[#9CB0C9] mb-1">HULL FINISH</span>
+                      <div className="flex rounded-lg bg-[#081424] p-0.5 border border-white/10">
+                        {(['original', 'white'] as const).map((tone) => (
+                          <button
+                            key={tone}
+                            type="button"
+                            onClick={() => onLogoOptionsChange({ ...logoOptions, hullTone: tone })}
+                            className={`flex-1 py-1 rounded-md text-[10px] font-semibold capitalize cursor-pointer ${
+                              logoOptions.hullTone === tone
+                                ? 'bg-[#D4A253] text-[#040B14]'
+                                : 'text-[#9CB0C9]'
+                            }`}
+                          >
+                            {tone === 'white' ? 'Mono White' : 'Original'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-mono-tech text-[#9CB0C9] mb-1">SAIL FINISH</span>
+                      <div className="flex rounded-lg bg-[#081424] p-0.5 border border-white/10">
+                        {(['original', 'navy'] as const).map((tone) => (
+                          <button
+                            key={tone}
+                            type="button"
+                            onClick={() => onLogoOptionsChange({ ...logoOptions, sailTone: tone })}
+                            className={`flex-1 py-1 rounded-md text-[10px] font-semibold capitalize cursor-pointer ${
+                              logoOptions.sailTone === tone
+                                ? 'bg-[#D4A253] text-[#040B14]'
+                                : 'text-[#9CB0C9]'
+                            }`}
+                          >
+                            {tone === 'navy' ? 'Navy' : 'Original'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 pt-1 cursor-pointer text-[11px] text-[#9CB0C9]">
+                    <input
+                      type="checkbox"
+                      checked={logoOptions.showNameWithLogo}
+                      onChange={(e) =>
+                        onLogoOptionsChange({ ...logoOptions, showNameWithLogo: e.target.checked })
+                      }
+                      className="accent-[#D4A253]"
+                    />
+                    Show brand text alongside logo
+                  </label>
+                </div>
+              )}
+
+              {/* Hull Color Swatches */}
               <div>
                 <span className="block text-xs font-medium text-[#9CB0C9] mb-2">
                   Hull Topsides Palette · <strong className="text-[#F4F1EA]">{activeSwatch.name}</strong>
@@ -930,7 +1015,9 @@ export function Yacht3DAssembly({
                         title={swatch.name}
                         aria-label={`Select ${swatch.name} hull color`}
                         className={`w-9 h-9 rounded-full border-2 transition-transform cursor-pointer flex items-center justify-center ${
-                          selected ? 'border-[#F0C97E] scale-110 shadow-[0_0_16px_rgba(240,201,126,0.5)]' : 'border-white/20 hover:scale-105'
+                          selected
+                            ? 'border-[#F0C97E] scale-110 shadow-[0_0_16px_rgba(240,201,126,0.5)]'
+                            : 'border-white/20 hover:scale-105'
                         }`}
                         style={{ backgroundColor: swatch.hex }}
                       >
@@ -946,7 +1033,7 @@ export function Yacht3DAssembly({
             </div>
 
             {/* Technical Naval Spec Sheet */}
-            <div className="rounded-3xl bg-[#081424] border border-white/10 p-6 flex-1 flex flex-col justify-between space-y-4">
+            <div className="rounded-3xl bg-[#081424] border border-white/10 p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">
               <div>
                 <div className="font-mono-tech text-[11px] uppercase tracking-[0.16em] text-[#D4A253]">
                   {spec.designer} · {spec.yearDesigned}
@@ -955,7 +1042,7 @@ export function Yacht3DAssembly({
                   {spec.name}
                 </h3>
                 <p className="mt-1 text-xs font-medium text-[#F0C97E]">{spec.heritage}</p>
-                <p className="mt-3 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">{spec.summary}</p>
+                <p className="mt-2.5 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">{spec.summary}</p>
 
                 <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
                   {[

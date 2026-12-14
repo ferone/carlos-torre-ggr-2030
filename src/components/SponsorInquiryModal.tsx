@@ -16,6 +16,7 @@ interface SponsorInquiryModalProps {
   isOpen: boolean;
   initialTier: string;
   brandName: string;
+  sponsorLogoDataUrl?: string | null;
   onBrandNameChange: (val: string) => void;
   onClose: () => void;
 }
@@ -32,6 +33,7 @@ export function SponsorInquiryModal({
   isOpen,
   initialTier,
   brandName,
+  sponsorLogoDataUrl,
   onBrandNameChange,
   onClose,
 }: SponsorInquiryModalProps) {
@@ -118,12 +120,21 @@ export function SponsorInquiryModal({
 
           {/* Live Naming Preview Card */}
           <div className="mt-5 rounded-2xl bg-[#040B14] border border-[#D4A253]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#9CB0C9]">
-                Official Campaign Title Preview
-              </div>
-              <div className="mt-1 font-display text-xl sm:text-2xl text-[#F0C97E]">
-                {effectiveBrand} – Carlos Torre – Golden Globe Race
+            <div className="flex items-center gap-3 min-w-0">
+              {sponsorLogoDataUrl && (
+                <img
+                  src={sponsorLogoDataUrl}
+                  alt="Sponsor emblem"
+                  className="w-10 h-10 object-contain rounded-lg bg-white/10 p-1 shrink-0"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#9CB0C9]">
+                  Official Campaign Title Preview
+                </div>
+                <div className="mt-1 font-display text-xl sm:text-2xl text-[#F0C97E] truncate">
+                  {effectiveBrand} – Carlos Torre – Golden Globe Race
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs text-[#9CB0C9] shrink-0">
