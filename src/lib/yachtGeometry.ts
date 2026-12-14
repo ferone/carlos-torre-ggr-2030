@@ -224,9 +224,19 @@ export function createHullBrandingTexture(
   ctx.fillRect(0, COVE_Y, W, 8);
 
   // 5. Bold Ocean-Racing Title Hull Livery (~40% of hull length = ~4.4m on 36ft yacht)
-  const label = (brandName.trim() || 'YOUR BRAND').toUpperCase().slice(0, 22);
+  const label = (brandName.trim() || 'MINNEHAHA EUSKADI').toUpperCase().slice(0, 24);
   const centerX = W * 0.56;
-  const bandCenterY = Math.round(COVE_Y + (WATERLINE_Y - COVE_Y) * 0.48); // ~155 px
+  const bandCenterY = Math.round(COVE_Y + (WATERLINE_Y - COVE_Y) * 0.42); // clear above boot-top wave shimmer
+
+  const fitHullFont = (text: string, startPx: number, maxWidth: number) => {
+    let size = startPx;
+    while (size > 44) {
+      ctx.font = `800 ${size}px "Plus Jakarta Sans", Arial, sans-serif`;
+      if (ctx.measureText(text).width <= maxWidth) return size;
+      size -= 4;
+    }
+    return size;
+  };
 
   ctx.save();
   ctx.translate(centerX, bandCenterY);
@@ -254,8 +264,9 @@ export function createHullBrandingTexture(
 
     if (options.showNameWithLogo) {
       const totalGap = 32;
-      ctx.font = '800 84px "Plus Jakarta Sans", Arial, sans-serif';
-      const textW = Math.min(640, ctx.measureText(label).width);
+      const fontSize = fitHullFont(label, 84, 650);
+      ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
+      const textW = ctx.measureText(label).width;
       const lockupLeft = -(drawW + totalGap + textW) * 0.5;
 
       ctx.drawImage(logoCanvas, lockupLeft, -drawH * 0.5, drawW, drawH);
@@ -274,7 +285,8 @@ export function createHullBrandingTexture(
     }
   } else {
     ctx.fillStyle = '#F4F1EA';
-    ctx.font = '800 88px "Plus Jakarta Sans", Arial, sans-serif';
+    const fontSize = fitHullFont(label, 88, 760);
+    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 0, -18);
@@ -348,9 +360,19 @@ export function createSailBrandingTexture(
   });
 
   // Sponsor Crest / Logo inside lower-mid belly of the triangular mainsail
-  const label = (brandName.trim() || 'YOUR BRAND').toUpperCase().slice(0, 18);
+  const label = (brandName.trim() || 'MINNEHAHA EUSKADI').toUpperCase().slice(0, 24);
   const cx = 610;
   const cy = 760;
+
+  const fitSailFont = (text: string, startPx: number, maxWidth: number) => {
+    let size = startPx;
+    while (size > 32) {
+      ctx.font = `800 ${size}px "Plus Jakarta Sans", Arial, sans-serif`;
+      if (ctx.measureText(text).width <= maxWidth) return size;
+      size -= 4;
+    }
+    return size;
+  };
 
   ctx.save();
   if (logoImg && logoImg.naturalWidth > 0) {
@@ -376,7 +398,8 @@ export function createSailBrandingTexture(
 
     if (options.showNameWithLogo) {
       ctx.fillStyle = '#081424';
-      ctx.font = '800 58px "Plus Jakarta Sans", Arial, sans-serif';
+      const fontSize = fitSailFont(label, 58, 520);
+      ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, cx, cy + 44);
@@ -386,11 +409,12 @@ export function createSailBrandingTexture(
 
       ctx.fillStyle = '#334155';
       ctx.font = '700 24px "JetBrains Mono", monospace';
-      ctx.fillText('GGR 2030 · ESP-CT', cx, cy + 126);
+      ctx.fillText('GGR 2030 · EUSKADI', cx, cy + 126);
     }
   } else {
     ctx.fillStyle = '#081424';
-    ctx.font = '800 66px "Plus Jakarta Sans", Arial, sans-serif';
+    const fontSize = fitSailFont(label, 66, 540);
+    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, cx, cy - 16);
@@ -400,7 +424,7 @@ export function createSailBrandingTexture(
 
     ctx.fillStyle = '#334155';
     ctx.font = '700 26px "JetBrains Mono", monospace';
-    ctx.fillText('GGR 2030 · ESP-CT', cx, cy + 78);
+    ctx.fillText('GGR 2030 · EUSKADI', cx, cy + 78);
   }
   ctx.restore();
 

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Award, ChevronRight, Layers, Sparkles } from 'lucide-react';
 import { MORPH_STAGES } from '../data/campaignData';
+import { t, UI_COPY, type Lang } from '../lib/i18n';
 
 interface ScrollMorphStageProps {
+  lang: Lang;
   brandName: string;
   sponsorLogoDataUrl?: string | null;
   onSelectBrandClick?: () => void;
@@ -122,6 +124,7 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string) 
 }
 
 export function ScrollMorphStage({
+  lang,
   brandName,
   sponsorLogoDataUrl,
   onSelectBrandClick,
@@ -274,7 +277,6 @@ export function ScrollMorphStage({
       loadedImages[i] = img;
     });
 
-    // Subtle ambient particles (golden shipyard motes -> ocean spray streaks)
     const particles = Array.from({ length: 34 }, (_, idx) => ({
       x: ((idx * 73) % 100) / 100,
       y: ((idx * 37) % 100) / 100,
@@ -393,7 +395,6 @@ export function ScrollMorphStage({
         }
       }
 
-      // Living Ambient Particle Pass
       if (pCanvas && pCtx) {
         const pw = pCanvas.width;
         const ph = pCanvas.height;
@@ -441,9 +442,8 @@ export function ScrollMorphStage({
   }, []);
 
   const currentStage = MORPH_STAGES[activeStageIdx] || MORPH_STAGES[0];
-  const displayBrand = brandName.trim() || 'YOUR BRAND';
+  const displayBrand = brandName.trim() || 'MINNEHAHA EUSKADI';
 
-  // Compute native <img> crossfade fallback indices & blend from stageBlend (0..1)
   const segments = MORPH_STAGES.length - 1;
   const scaled = Math.min(segments, Math.max(0, stageBlend * segments));
   const fallbackIdxA = Math.min(segments - 1, Math.floor(scaled));
@@ -459,14 +459,14 @@ export function ScrollMorphStage({
     >
       {/* Sticky Full-Screen 2.5D WebGL Video-Morph Stage */}
       <div className="sticky top-0 h-screen w-full overflow-hidden">
-        {/* Resilient Native <img> Underlay: immediate first-paint visibility + zero-failure fallback */}
+        {/* Resilient Native <img> Underlay */}
         <div
           className="absolute inset-0 pointer-events-none select-none overflow-hidden"
           aria-hidden={webglReady}
         >
           <img
             src={MORPH_STAGES[fallbackIdxA].image}
-            alt={MORPH_STAGES[fallbackIdxA].title}
+            alt={t(MORPH_STAGES[fallbackIdxA].title, lang)}
             loading="eager"
             fetchPriority={fallbackIdxA === 0 ? 'high' : 'auto'}
             decoding="async"
@@ -476,7 +476,7 @@ export function ScrollMorphStage({
           {fallbackIdxB !== fallbackIdxA && (
             <img
               src={MORPH_STAGES[fallbackIdxB].image}
-              alt={MORPH_STAGES[fallbackIdxB].title}
+              alt={t(MORPH_STAGES[fallbackIdxB].title, lang)}
               loading="eager"
               decoding="async"
               className="absolute inset-0 w-full h-full object-cover object-center will-change-transform"
@@ -488,13 +488,13 @@ export function ScrollMorphStage({
           )}
         </div>
 
-        {/* Hardware-Safe WebGL Shader Canvas (fades in only after verified clean draw) */}
+        {/* Hardware-Safe WebGL Shader Canvas */}
         <canvas
           ref={canvasRef}
           className={`absolute inset-0 w-full h-full block transition-opacity duration-300 ${
             webglReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
-          aria-label={`Interactive yacht build stage: ${currentStage.title}`}
+          aria-label={t(currentStage.title, lang)}
         />
         <canvas
           ref={particleCanvasRef}
@@ -510,12 +510,14 @@ export function ScrollMorphStage({
           <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#040B14]/80 border border-[#D4A253]/35 backdrop-blur-md">
             <Layers className="w-3.5 h-3.5 text-[#D4A253]" />
             <span className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#F0C97E]">
-              2.5D Depth Morph · {currentStage.code}
+              {t(UI_COPY.morph.badgePrefix, lang)} · {currentStage.code}
             </span>
           </div>
 
           <div className="hidden sm:flex items-center gap-3 px-4 py-1.5 rounded-full bg-[#040B14]/80 border border-white/10 backdrop-blur-md">
-            <span className="font-mono-tech text-[11px] text-[#9CB0C9]">{currentStage.nauticalMilestone}</span>
+            <span className="font-mono-tech text-[11px] text-[#9CB0C9]">
+              {t(currentStage.nauticalMilestone, lang)}
+            </span>
             <span className="font-mono-tech text-[11px] text-[#D4A253]">
               {Math.round(stageBlend * 100)}%
             </span>
@@ -526,13 +528,14 @@ export function ScrollMorphStage({
         <div className="hidden md:flex flex-col gap-3 absolute right-6 lg:right-10 top-1/2 -translate-y-1/2 z-20">
           {MORPH_STAGES.map((stage, idx) => {
             const active = idx === activeStageIdx;
+            const stageTitle = t(stage.title, lang);
             return (
               <button
                 key={stage.id}
                 type="button"
                 onClick={() => jumpToStage(idx)}
                 className="group flex items-center justify-end gap-3 cursor-pointer"
-                aria-label={`Jump to stage ${stage.id}: ${stage.title}`}
+                aria-label={`${stage.id}: ${stageTitle}`}
               >
                 <span
                   className={`font-mono-tech text-[11px] tracking-wider px-2.5 py-1 rounded-full backdrop-blur-md transition-opacity duration-150 ${
@@ -541,7 +544,7 @@ export function ScrollMorphStage({
                       : 'bg-[#040B14]/75 text-[#9CB0C9] opacity-0 group-hover:opacity-100 border border-white/10'
                   }`}
                 >
-                  {stage.code.split('/')[0].trim()} · {stage.title}
+                  {stage.code.split('/')[0].trim()} · {stageTitle}
                 </span>
                 <span
                   className={`block rounded-full transition-all duration-200 ${
@@ -561,20 +564,24 @@ export function ScrollMorphStage({
             <div className="max-w-md rounded-3xl bg-[#040B14]/82 border border-[#D4A253]/25 backdrop-blur-xl p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
                 <span className="font-mono-tech text-[10px] sm:text-[11px] tracking-[0.18em] text-[#E85D2A] uppercase font-semibold">
-                  {currentStage.tag}
+                  {t(currentStage.tag, lang)}
                 </span>
                 {!imagesReady && (
                   <span className="font-mono-tech text-[10px] text-[#9CB0C9] animate-pulse">
-                    · Loading HD plates…
+                    {t(UI_COPY.morph.loadingPlates, lang)}
                   </span>
                 )}
               </div>
 
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#F4F1EA] leading-[1.04]">
-                {currentStage.title}
+                {t(currentStage.title, lang)}
               </h2>
-              <p className="mt-1 text-xs sm:text-sm font-medium text-[#F0C97E]">{currentStage.subtitle}</p>
-              <p className="mt-2.5 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">{currentStage.description}</p>
+              <p className="mt-1 text-xs sm:text-sm font-medium text-[#F0C97E]">
+                {t(currentStage.subtitle, lang)}
+              </p>
+              <p className="mt-2.5 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">
+                {t(currentStage.description, lang)}
+              </p>
 
               {/* Dynamic Sponsor Overlay Pill at Stage 4+ */}
               {activeStageIdx >= 3 && (
@@ -599,19 +606,19 @@ export function ScrollMorphStage({
                       onClick={onSelectBrandClick}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D4A253] hover:text-[#F0C97E] cursor-pointer shrink-0"
                     >
-                      Customize in 3D <ChevronRight className="w-3.5 h-3.5" />
+                      {t(UI_COPY.morph.customizeBtn, lang)} <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
               )}
 
               <div className="mt-3.5 flex flex-wrap gap-1.5">
-                {currentStage.specs.map((spec) => (
+                {currentStage.specs.map((specItem, sIdx) => (
                   <span
-                    key={spec}
+                    key={sIdx}
                     className="font-mono-tech text-[10px] px-2.5 py-0.5 rounded-full bg-[#081424] border border-white/10 text-[#F4F1EA]/85"
                   >
-                    {spec}
+                    {t(specItem, lang)}
                   </span>
                 ))}
               </div>
@@ -637,7 +644,7 @@ export function ScrollMorphStage({
               </div>
               <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#9CB0C9]">
                 <Sparkles className="w-3 h-3 text-[#D4A253]" />
-                Move pointer &amp; scroll for 2.5D parallax · Next: 3D Yacht
+                {t(UI_COPY.morph.hint, lang)}
               </span>
             </div>
           </div>

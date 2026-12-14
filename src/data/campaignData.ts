@@ -1,23 +1,25 @@
+import type { LocalizedText } from '../lib/i18n';
+
 export interface MorphStage {
   id: number;
   code: string;
-  tag: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  specs: string[];
+  tag: LocalizedText;
+  title: LocalizedText;
+  subtitle: LocalizedText;
+  description: LocalizedText;
+  specs: LocalizedText[];
   image: string;
-  nauticalMilestone: string;
-  sponsorNote?: string;
+  nauticalMilestone: LocalizedText;
+  sponsorNote?: LocalizedText;
 }
 
 export interface YachtSpec {
   id: 'cape-george-36' | 'endurance-35';
   name: string;
   designer: string;
-  yearDesigned: string;
-  rig: string;
-  heritage: string;
+  yearDesigned: LocalizedText;
+  rig: LocalizedText;
+  heritage: LocalizedText;
   loa: string;
   lwl: string;
   beam: string;
@@ -25,57 +27,84 @@ export interface YachtSpec {
   displacement: string;
   ballast: string;
   sailArea: string;
-  keelType: string;
-  summary: string;
-  strengths: string[];
+  keelType: LocalizedText;
+  summary: LocalizedText;
+  strengths: LocalizedText[];
 }
 
 export interface RouteLeg {
   id: number;
-  name: string;
-  region: string;
+  name: LocalizedText;
+  region: LocalizedText;
   distanceNm: number;
   cumulativeNm: number;
-  estDays: string;
+  estDays: LocalizedText;
   coordinates: string;
   lat: number;
   lon: number;
   videoTimestampSec: number;
-  windSystem: string;
-  seaState: string;
+  windSystem: LocalizedText;
+  seaState: LocalizedText;
   gateType?: 'start' | 'film-gate' | 'waypoint' | 'cape' | 'finish';
-  brief: string;
+  brief: LocalizedText;
 }
 
 export interface SponsorshipBenefit {
   id: string;
-  title: string;
-  subtitle: string;
+  title: LocalizedText;
+  subtitle: LocalizedText;
   icon: string;
-  detail: string;
-  highlight: string;
+  detail: LocalizedText;
+  highlight: LocalizedText;
 }
 
 export interface SupportingTier {
   id: string;
-  name: string;
-  badge: string;
-  allocation: string;
-  summary: string;
-  deliverables: string[];
+  name: LocalizedText;
+  badge: LocalizedText;
+  allocation: LocalizedText;
+  summary: LocalizedText;
+  deliverables: LocalizedText[];
   accent: 'brass' | 'flare' | 'mist';
+}
+
+export interface LineageChapter {
+  id: 'elcano' | 'ugarte' | 'carlos';
+  eraCode: string;
+  years: string;
+  sailor: string;
+  origin: LocalizedText;
+  vessel: string;
+  raceOrExpedition: LocalizedText;
+  navigationStandard: LocalizedText;
+  institutionalBacking: LocalizedText;
+  culturalLegacy: LocalizedText;
+  keyStat: { val: string; label: LocalizedText };
+  headline: LocalizedText;
+  narrative: LocalizedText;
+  image: string;
+  accentHex: string;
+}
+
+export interface MediaGrowthEra {
+  era: string;
+  badge: LocalizedText;
+  prValue: LocalizedText;
+  villageVisitors: LocalizedText;
+  digitalHighlight: LocalizedText;
+  barPct: number;
 }
 
 export const CAMPAIGN_META = {
   skipperName: 'Carlos Torre',
-  nationality: 'Spain',
+  nationality: 'Spain · Euskadi Lineage',
   ageAtStart: 49,
   raceName: 'Golden Globe Race 2030',
   status: '2030: Provisional',
   startPort: "Les Sables-d'Olonne, France",
   startDateIso: '2030-09-08T12:00:00Z',
   startDateLabel: 'September 8, 2030',
-  refitDeadline: 'End of 2027 (Target Refit in Spain)',
+  refitDeadline: 'End of 2027 · Detailed Budget & Hull Refit',
   totalMiles: 30000,
   estimatedDays: '250+',
   ggrProfileUrl: 'https://goldengloberace.com/skippers/carlos-torre/',
@@ -83,435 +112,1311 @@ export const CAMPAIGN_META = {
   youtubeUrl: 'https://www.youtube.com/@carlosgoldenglobe',
 };
 
+export const BASQUE_LINEAGE: LineageChapter[] = [
+  {
+    id: 'elcano',
+    eraCode: '01 · 1519–1522',
+    years: '1519 – 1522',
+    sailor: 'Juan Sebastián Elcano',
+    origin: {
+      es: 'Getaria, Gipuzkoa · Primera Vuelta al Mundo',
+      eu: 'Getaria, Gipuzkoa · Munduko Lehen Bira',
+      en: 'Getaria, Gipuzkoa · First Circumnavigation of Earth',
+    },
+    vessel: 'Nao Victoria',
+    raceOrExpedition: {
+      es: 'Expedición de la Especiería · Retorno por Índico y Buena Esperanza',
+      eu: 'Espezieriarako Espedizioa · Indiako eta Itxaropen Oneko Bidea',
+      en: 'First Global Circumnavigation · Primus Circumdedisti Me',
+    },
+    navigationStandard: {
+      es: 'Astrolabio, ballestilla, ampolleta y cartografía manuscrita',
+      eu: 'Astrolabioa, balestilla, harea-erlojua eta eskuzko kartografia',
+      en: 'Astrolabe, cross-staff, sandglass & dead reckoning',
+    },
+    institutionalBacking: {
+      es: 'Maestranza naval vasca de Getaria y armadores cantábricos',
+      eu: 'Getariako euskal itsasgintza maisuak eta Kantauriko ontzigileak',
+      en: 'Basque shipbuilding mastery from Gipuzkoa & Bizkaia yards',
+    },
+    culturalLegacy: {
+      es: 'Símbolo universal de determinación marítima preservado por Elkano Fundazioa',
+      eu: 'Elkano Fundazioak zaintzen duen itsas determinazioaren ikur unibertsala',
+      en: 'Enduring global seamanship emblem championed by Elkano Fundazioa',
+    },
+    keyStat: {
+      val: '1522',
+      label: { es: 'Primus Circumdedisti Me', eu: 'Munduko Lehen Itzulia', en: 'First Known Circumnavigation' },
+    },
+    headline: {
+      es: 'El Origen de la Estela Oceánica Vasca',
+      eu: 'Euskal Ozeano-Tradizioaren Sorburua',
+      en: 'The Birthplace of Global Circumnavigation',
+    },
+    narrative: {
+      es: 'Hace más de cinco siglos, un marino guipuzcoano asumió el mando de una nao castigada en el Pacífico y completó lo que nadie había logrado: dar la primera vuelta completa al planeta. Aquella cultura de astilleros, acero templado y navegación astronómica definió la identidad marítima de Euskadi para siempre.',
+      eu: 'Duela bost mende baino gehiago, Getariako itsasgizon batek Pazifikoan zigortutako ontziaren lema hartu eta inork inoiz lortu gabekoa bete zuen: planetari lehen bira osoa ematea. Ontziolen eta astronomia-nabigazioaren kultura hark Euskadiren nortasuna markatu zuen.',
+      en: 'Over five centuries ago, the navigator from Getaria took command of a battered carrack across empty oceans and achieved the impossible: the first full circumnavigation of the globe, cementing Basque seamanship into world history.',
+    },
+    image: '/images/art/lineage-elcano-victoria.webp',
+    accentHex: '#D4A253',
+  },
+  {
+    id: 'ugarte',
+    eraCode: '02 · 1992–1993',
+    years: '1992 – 1993',
+    sailor: 'José Luis de Ugarte',
+    origin: {
+      es: 'Las Arenas, Getxo (Bizkaia) · Les Sables-d’Olonne',
+      eu: 'Areeta, Getxo (Bizkaia) · Les Sables-d’Olonne',
+      en: 'Getxo, Bizkaia · Les Sables-d’Olonne Start & Finish',
+    },
+    vessel: 'Euskadi Europa 93 · BBK (Open 60)',
+    raceOrExpedition: {
+      es: 'Vendée Globe 1992–93 (6.º clasificado · 135 días a los 64 años) + Nao Victoria 2004–06',
+      eu: '1992–93ko Vendée Globe (6. postua · 135 egun 64 urterekin) + Nao Victoria 2004–06',
+      en: '1992–93 Vendée Globe (6th place · 135 solo non-stop days at age 64) + Nao Victoria 2004–06',
+    },
+    navigationStandard: {
+      es: 'Monocasco Open 60 de aluminio Finot · Navegación oceánica en solitario sin escalas',
+      eu: 'Finot aluminiozko Open 60a · Bakarkako nabigazioa eskalatzarik eta laguntzarik gabe',
+      en: '60ft Finot aluminum Open 60 · Non-stop unassisted Southern Ocean racing',
+    },
+    institutionalBacking: {
+      es: 'Alianza histórica de Gobierno Vasco (Eusko Jaurlaritza) y BBK',
+      eu: 'Eusko Jaurlaritzaren eta BBKren babes historiko bateratua',
+      en: 'Co-anchored by the Basque Government (Eusko Jaurlaritza) & BBK',
+    },
+    culturalLegacy: {
+      es: 'El barco original permanece expuesto hoy en Itsasmuseum Bilbao; Ugarte capitaneó además la réplica de la Nao Victoria (2004–06)',
+      eu: 'Jatorrizko ontzia Itsasmuseum Bilbaon dago ikusgai; geroago Nao Victoriaren erreplika ere gidatu zuen',
+      en: 'Preserved permanently at Itsasmuseum Bilbao; Ugarte later skippered the Nao Victoria replica around Earth',
+    },
+    keyStat: {
+      val: '135 Días',
+      label: { es: '6.º en la Vendée Globe 92–93', eu: '6.a Vendée Globe 92–93an', en: '6th in 1992–93 Vendée Globe' },
+    },
+    headline: {
+      es: 'Euskadi Europa 93 · BBK: El Hito de los 90',
+      eu: 'Euskadi Europa 93 · BBK: 90eko Hamarkadako Balentria',
+      en: 'Euskadi Europa 93 · BBK: The 1990s Milestone',
+    },
+    narrative: {
+      es: 'En el invierno austral de 1992–93, con 64 años, José Luis de Ugarte llevó el nombre de Euskadi por los tres grandes cabos a bordo del Euskadi Europa 93 BBK. Fue el primer español en completar la Vendée Globe en solitario sin escalas, recibido de forma multitudinaria en la ría de Bilbao. Años después capitaneó la réplica de la Nao Victoria, uniendo en vida propia a Elcano con la vela oceánica moderna.',
+      eu: '1992–93an, 64 urterekin, José Luis de Ugartek Euskadi Europa 93 BBK ontzian hiru lurmutur handiak zeharkatu eta Vendée Globe bakarrik eta eskalatzarik gabe amaitu zuen lehen euskal eta espainiar nabigatzailea izan zen. Bilboko itsasadarrean ongietorri historikoa jaso ondoren, Nao Victoria ontziaren erreplika gidatu zuen munduan zehar.',
+      en: 'Backed jointly by Gobierno Vasco and BBK, 64-year-old Basque sailor José Luis de Ugarte sailed Euskadi Europa 93 BBK from Les Sables-d’Olonne to 6th place in the brutal 1992–93 Vendée Globe. Today his yacht anchors Itsasmuseum Bilbao—and he later captained the Nao Victoria replica, personally bridging Elcano and modern Basque solo ocean sailing.',
+    },
+    image: '/images/art/lineage-ugarte-euskadi93.webp',
+    accentHex: '#157A4B',
+  },
+  {
+    id: 'carlos',
+    eraCode: '03 · 2030',
+    years: '2026 – 2030',
+    sailor: 'Carlos Torre',
+    origin: {
+      es: 'Les Sables-d’Olonne · Mismo puerto que Ugarte',
+      eu: 'Les Sables-d’Olonne · Ugarteren kai bera',
+      en: 'Les Sables-d’Olonne · Exact Same Port as Ugarte',
+    },
+    vessel: 'Minnehaha Euskadi (Cape George 36 / Endurance 35)',
+    raceOrExpedition: {
+      es: 'Golden Globe Race 2030 · 30.000 NM en solitario sin escalas',
+      eu: 'Golden Globe Race 2030 · 30.000 NM bakarrik eskalatzarik gabe',
+      en: '2030 Golden Globe Race · 30,000 NM Solo Non-Stop Return to 1968',
+    },
+    navigationStandard: {
+      es: 'Casco diseñado pre-1988 · Tecnología estricta de 1968 (sextante, cartas de papel, veleta)',
+      eu: '1988 aurreko kroskoa · 1968ko teknologia hutsa (sestantea, paperezko kartak, haize-orratza)',
+      en: 'Pre-1988 hull design · Strictly 1968-era technology (sextant, paper charts, windvane)',
+    },
+    institutionalBacking: {
+      es: 'Propuesta abierta de Alianza Euskadi · Gobierno Vasco y co-patronato vasco',
+      eu: 'Euskadi Aliantza Irekia · Eusko Jaurlaritza eta euskal ko-babesleak',
+      en: 'Proposed Basque Government Flagship & Co-Anchor Public-Private Alliance',
+    },
+    culturalLegacy: {
+      es: 'Devolver el pabellón de Euskadi a Les Sables-d’Olonne y al calendario oceánico mundial rumbo a 2030',
+      eu: 'Euskadiko izena Les Sables-d’Olonnera eta munduko ozeano-egutegira itzultzea 2030ean',
+      en: 'Returning the Euskadi banner to Les Sables-d’Olonne in 2030 with 5 years of global storytelling',
+    },
+    keyStat: {
+      val: '2030',
+      label: { es: 'Regreso al Océano Puro de 1968', eu: '1968ko Ozeano Garbira Itzultzea', en: 'Return to 1968 Pure Seamanship' },
+    },
+    headline: {
+      es: 'Minnehaha Euskadi: El Tercer Capítulo',
+      eu: 'Minnehaha Euskadi: Hirugarren Kapitulua',
+      en: 'Minnehaha Euskadi: The Third Chapter',
+    },
+    narrative: {
+      es: 'Frente a la electrónica satelital actual, la Golden Globe Race exige regresar al año original de 1968 a bordo de cascos clásicos anteriores a 1988. Si Carlos adquiere el campeón Cape George 36 Minnehaha (vencedor de la edición 2022–23), respetar su nombre histórico sumando Euskadi —Minnehaha Euskadi— reactiva con enorme elegancia y eficiencia presupuestaria la llama encendida en 1993.',
+      eu: 'Gaur egungo satelite-elektronikaren aurrean, Golden Globe Racek 1968ko arau garbietara itzultzea eskatzen du, 1988 aurreko diseinuko krosko klasikoetan. 2022–23ko garaile izandako Cape George 36 Minnehaha ontzia eskuratuz gero, bere izen historikoa errespetatu eta Euskadi gehituz —Minnehaha Euskadi—, 1993ko sugarra berpizten da.',
+      en: 'Unlike modern satellite-routed foils, the Golden Globe Race locks onboard technology back to 1968 inside pre-1988 full-keel yachts. Pairing a proven hull like champion Cape George 36 Minnehaha with Euskadi—Minnehaha Euskadi—honors maritime tradition while reigniting the 1993 spark for a global audience.',
+    },
+    image: '/images/sequence/stage-6.webp',
+    accentHex: '#9B1B30',
+  },
+];
+
+export const MEDIA_GROWTH_ERAS: MediaGrowthEra[] = [
+  {
+    era: '2018',
+    badge: { es: 'El Renacimiento Retro', eu: 'Hasiera Modernoa', en: '50th Anniversary Revival' },
+    prValue: {
+      es: '$185M en Valor PR',
+      eu: '$185M PR Balioan',
+      en: '$185M PR Value',
+    },
+    villageVisitors: {
+      es: '120.000 visitantes en la Villa',
+      eu: '120.000 bisitari Irteera Hirian',
+      en: '120,000 Start Village Visitors',
+    },
+    digitalHighlight: {
+      es: '45M de alcance en Facebook y fenómeno documental internacional en 100+ países.',
+      eu: '45M irismena Facebooken eta nazioarteko oihartzuna 100+ herrialdetan.',
+      en: '45M Facebook users reached; re-established retro solo circumnavigation worldwide.',
+    },
+    barPct: 58,
+  },
+  {
+    era: '2022–23',
+    badge: { es: 'Salto Auditado (+30% Meltwater)', eu: 'Hazkunde Egiaztatua (+%30)', en: 'Verified Surge (+30% Meltwater)' },
+    prValue: {
+      es: '€213M en Valor PR',
+      eu: '€213M PR Balioan',
+      en: '€213M PR Value',
+    },
+    villageVisitors: {
+      es: '240.000 visitantes (×2 vs 2018)',
+      eu: '240.000 bisitari (×2 2018an)',
+      en: '240,000 Visitors (2× vs 2018)',
+    },
+    digitalHighlight: {
+      es: '19M páginas vistas web · 1,2M usuarios en el tracker YB (65K app) · 5,2M impresiones en X · 3,2M+ en YouTube · Victoria histórica de Kirsten Neuschäfer en el Cape George 36 Minnehaha.',
+      eu: '19M web-ikuspegi · 1,2M bisitari YB trackerrean (65K app) · 5,2M X-inpresio · 3,2M+ YouTuben · Kirsten Neuschäferren garaipen historikoa Minnehaha ontzian.',
+      en: '19M site page views · 1.2M Live Tracker visits (65K app users) · 5.2M X impressions · 3.2M+ YouTube views · Kirsten Neuschäfer wins aboard Cape George 36 Minnehaha.',
+    },
+    barPct: 82,
+  },
+  {
+    era: '2026 → 2030',
+    badge: { es: 'Edición 2026 en Curso · Auge Online', eu: '2026koa Martxan · Gorakada Digitala', en: '2026 Live Edition · Online Surge' },
+    prValue: {
+      es: '“GGR Window” 24/7 + Tracker',
+      eu: '“GGR Window” 24/7 + Trackerra',
+      en: '“GGR Window” 24/7 + Tracker',
+    },
+    villageVisitors: {
+      es: 'Horizonte en directo desde Les Sables',
+      eu: 'Les Sablesetik zuzeneko jarraipena',
+      en: 'Les Sables-d’Olonne Live Horizon',
+    },
+    digitalHighlight: {
+      es: 'Desde el 6 de septiembre de 2026 la regata estrena “GGR Window” —ventana unidireccional en directo desde a bordo sin romper las reglas analógicas—, disparando la audiencia digital justo en la ventana de preparación de 2030.',
+      eu: '2026ko irailaren 6tik aurrera “GGR Window” zuzeneko ontzi-barneko leihoa estreinatu da arau analogikoak hautsi gabe, jarraipen digitala biderkatuz 2030erako bidean.',
+      en: 'Launched Sept 6, 2026 with the world-first “GGR Window” one-way onboard telemetry stream—driving record digital engagement right as Carlos’s 2026–2030 cycle begins.',
+    },
+    barPct: 100,
+  },
+];
+
 export const MORPH_STAGES: MorphStage[] = [
   {
     id: 1,
     code: '01 / 06',
-    tag: 'STAGE 01 · HULL & BALLAST',
-    title: 'Hand-Laid Bluewater Backbone',
-    subtitle: 'Full-keel structural integrity forged for the Southern Ocean',
-    description:
-      'Every Golden Globe yacht begins as a pre-1988, heavy-displacement full-keel monohull (32–36 ft). Reinforced laminate schedules, internal lead ballast, and watertight collision bulkheads form the survival capsule before a single deck plank is laid.',
-    specs: ['Full Long Keel', 'Hand-Laid Fiberglass', '45%+ Ballast Ratio', 'Pre-1988 Design Rule'],
+    tag: { es: 'FASE 01 · CASCO Y QUILLA', eu: '01. FASEA · KROSKOA ETA GILA', en: 'STAGE 01 · HULL & BALLAST' },
+    title: {
+      es: 'Arquitectura Anterior a 1988',
+      eu: '1988 Aurreko Arkitektura Klasikoa',
+      en: 'Pre-1988 Full-Keel Backbone',
+    },
+    subtitle: {
+      es: 'Diseño estructural previo a 1988 forjado para los Mares del Sur',
+      eu: 'Hego Ozeanoetarako prestatutako 1988 aurreko diseinu sendotua',
+      en: 'Pre-1988 displacement integrity forged for the Southern Ocean',
+    },
+    description: {
+      es: 'El reglamento GGR exige que el diseño del casco sea anterior a 1988 y cuente con quilla corrida completa (32–36 pies): laminado macizo, lastre interno de plomo y mamparos estancos antes de equipar ni un solo cable.',
+      eu: 'GGR araudiak 1988 aurreko gila luzeko krosko klasikoak eskatzen ditu (32–36 oin): eskuzko laminatu sendoa, berun-lasta integratua eta konpartimentu estankoak.',
+      en: 'Every Golden Globe yacht begins with a pre-1988 heavy-displacement full-keel design (32–36 ft). Reinforced laminate, internal lead ballast, and collision bulkheads form the survival capsule.',
+    },
+    specs: [
+      { es: 'Diseño Casco Pre-1988', eu: '1988 Aurreko Diseinua', en: 'Pre-1988 Hull Design' },
+      { es: 'Quilla Corrida Completa', eu: 'Gila Luze Osoa', en: 'Full Long Keel' },
+      { es: '+40% Relación Lastre', eu: '%40+ Lasta Proportzioa', en: '40%+ Ballast Ratio' },
+      { es: 'Timón Protegido en Skeg', eu: 'Lemari Eutsitako Gila', en: 'Keel-Hung Rudder' },
+    ],
     image: '/images/sequence/stage-1.webp',
-    nauticalMilestone: '00,000 NM · Refit Cradle',
+    nauticalMilestone: {
+      es: '00.000 NM · Base de Carenado',
+      eu: '00.000 NM · Ontziolako Oinarria',
+      en: '00,000 NM · Refit Cradle',
+    },
   },
   {
     id: 2,
     code: '02 / 06',
-    tag: 'STAGE 02 · DECK & COACHROOF',
-    title: 'Storm-Sealed Offshore Deck',
-    subtitle: 'Teak sanctuary, bronze ports & self-draining deep cockpit',
-    description:
-      'A low-profile cabin coachroof sheds boarding Southern Ocean crests while heavy bronze deadlights, reinforced storm hatches, and high cockpit coamings keep water out during 50-knot knockdowns.',
-    specs: ['Teak Side Decks', 'Bronze Storm Ports', 'Self-Draining Cockpit', '360° Bow Pulpit'],
+    tag: { es: 'FASE 02 · CUBIERTA Y CABINA', eu: '02. FASEA · BIZKARRA ETA KABINA', en: 'STAGE 02 · DECK & COACHROOF' },
+    title: {
+      es: 'Cubierta Oceánica Estanca',
+      eu: 'Itsaso Zakarrerako Bizkar Estankoa',
+      en: 'Storm-Sealed Offshore Deck',
+    },
+    subtitle: {
+      es: 'Bañera profunda autodrenante, teca y portillos de bronce',
+      eu: 'Bainera sakon autodrenagarria eta brontzezko leiho sendotuak',
+      en: 'Deep self-draining cockpit & bronze storm deadlights',
+    },
+    description: {
+      es: 'Una caseta baja desaloja las olas rompientes de los 50 Aulladores mientras las tapas de tormenta en bronce y brazolas altas protegen al patrón en tumbadas de 50 nudos sin electrónica que falle.',
+      eu: 'Kabina baxuak Hego Ozeanoko olatuak kanporatzen ditu, eta brontzezko itxitura trinkoek patroia babesten dute 50 korapiloko ekaitzetan.',
+      en: 'A low-profile coachroof sheds boarding Southern Ocean crests while heavy bronze deadlights and high coamings keep the cockpit dry in 50-knot knockdowns.',
+    },
+    specs: [
+      { es: 'Bañera Autodrenante', eu: 'Bainera Autodrenagarria', en: 'Self-Draining Cockpit' },
+      { es: 'Portillos de Bronce', eu: 'Brontzezko Portilloak', en: 'Bronze Storm Ports' },
+      { es: 'Cubierta de Teca', eu: 'Teka Egurrezko Bizkarra', en: 'Teak Side Decks' },
+      { es: 'Mamparo de Colisión', eu: 'Talka-Manpara Estankoa', en: '360° Bow Pulpit' },
+    ],
     image: '/images/sequence/stage-2.webp',
-    nauticalMilestone: '00,000 NM · Deck Joinery',
+    nauticalMilestone: {
+      es: '00.000 NM · Carpintería y Cubierta',
+      eu: '00.000 NM · Bizkarreko Lana',
+      en: '00,000 NM · Deck Joinery',
+    },
   },
   {
     id: 3,
     code: '03 / 06',
-    tag: 'STAGE 03 · RIG & WINDVANE',
-    title: 'Ocean Cutter Rig & Mechanical Crew',
-    subtitle: 'Overbuilt spars and zero-electricity windvane self-steering',
-    description:
-      'Electronic autopilots are banned. A heavy-gauge keel-stepped mast with double spreaders, oversized stainless standing rigging, wooden bowsprit, and stern-mounted hydrovane windvane become Carlos’s tireless 24/7 helmsman.',
-    specs: ['Keel-Stepped Spar', 'Double Spreaders', 'Mechanical Windvane', 'Oversized Shrouds'],
+    tag: { es: 'FASE 03 · APAREJO Y VELETA 1968', eu: '03. FASEA · APAREJUA ETA 1968KO VELETA', en: 'STAGE 03 · 1968 RIG & WINDVANE' },
+    title: {
+      es: 'Tecnología Pura de 1968',
+      eu: '1968ko Teknologia Mekaniko Hutsa',
+      en: 'Pure 1968 Mechanical Engineering',
+    },
+    subtitle: {
+      es: 'Cero pilotos eléctricos · Veleta de viento y jarcia sobredimensionada',
+      eu: 'Piloto elektrikorik gabe · Haize-veleta eta jarcia indartua',
+      en: 'No electric autopilots · Mechanical windvane & cutter spars',
+    },
+    description: {
+      es: 'Mientras el barco puede ser un diseño previo a 1988, la tecnología a bordo se retrotrae estrictamente a 1968: sin GPS ni piloto automático eléctrico. Una veleta mecánica de popa gobierna el rumbo las 24 horas usando únicamente la fuerza del viento.',
+      eu: 'Kroskoa 1988 aurrekoa izan daiteke, baina ontzi barruko teknologia guztia 1968ko lasterketaren arauetara mugatzen da: ez GPSrik, ez piloto elektrikorik. Popako haize-veleta mekanikoa da 24 orduko lemazaina.',
+      en: 'While hull design may date up to 1988, onboard technology obeys the original 1968 race: electric autopilots and GPS are banned. An oversized keel-stepped mast and mechanical windvane steer 24/7 by wind power alone.',
+    },
+    specs: [
+      { es: 'Regla Tecnológica 1968', eu: '1968ko Teknologia Araua', en: '1968 Tech Standard' },
+      { es: 'Veleta Mecánica 24/7', eu: 'Haize-Veleta Mekanikoa', en: 'Mechanical Windvane' },
+      { es: 'Palo Pasante a Quilla', eu: 'Gilatik Pasatako Masta', en: 'Keel-Stepped Spar' },
+      { es: 'Botalón Oceánico', eu: 'Ozeano Botaloia', en: 'Offshore Bowsprit' },
+    ],
     image: '/images/sequence/stage-3.webp',
-    nauticalMilestone: '00,000 NM · Rigging & Gear',
+    nauticalMilestone: {
+      es: '00.000 NM · Jarcia y Gobierno 1968',
+      eu: '00.000 NM · 1968ko Jarcia',
+      en: '00,000 NM · 1968 Gear & Rig',
+    },
   },
   {
     id: 4,
     code: '04 / 06',
-    tag: 'STAGE 04 · SPONSOR LIVERY & SAILS',
-    title: 'Identity on Hull & Mainsail',
-    subtitle: 'A moving ocean billboard across 250+ solo days at sea',
-    description:
-      'Painted hull topsides and crisp heavy-weather Dacron cutter sails transform the vessel into the Title Partner’s flagship. Every film-gate arrival, satellite update, and storm photograph carries your brand name around the globe.',
-    specs: ['Hull Naming Rights', 'Mainsail Title Crest', 'Heavy Dacron Cutter', 'Co-Skipper Media'],
+    tag: { es: 'FASE 04 · PABELLÓN EUSKADI', eu: '04. FASEA · EUSKADI PABELLOIA', en: 'STAGE 04 · EUSKADI LIVERY & SAILS' },
+    title: {
+      es: 'Minnehaha Euskadi en Casco y Mayor',
+      eu: 'Minnehaha Euskadi Krosko eta Belan',
+      en: 'Identity on Hull & Mainsail',
+    },
+    subtitle: {
+      es: 'Respeto al nombre original y proyección global durante 250+ días',
+      eu: 'Jatorrizko izenarekiko errespetua eta 250+ eguneko oihartzuna',
+      en: 'Respecting champion hull provenance across 250+ solo ocean days',
+    },
+    description: {
+      es: 'Si el barco elegido conserva su nombre histórico ganador —como Minnehaha Euskadi, en continuidad directa con Euskadi Europa 93 BBK—, cada puerta fotográfica y toma aérea de la regata proyecta el nombre de Euskadi alrededor del mundo.',
+      eu: 'Hautatutako ontziak bere izen historikoa mantentzen badu —Minnehaha Euskadi gisa, Euskadi Europa 93 BBKren jarraipen zuzen bezala—, mundu osoko prentsak Euskadiren irudia jasoko du.',
+      en: 'Painted topsides and crisp Dacron sails carry Minnehaha Euskadi—preserving vessel heritage while turning every film-gate arrival and Southern Ocean photograph into an emblem of Euskadi.',
+    },
+    specs: [
+      { es: 'Pabellón Minnehaha Euskadi', eu: 'Minnehaha Euskadi Izena', en: 'Minnehaha Euskadi Hull' },
+      { es: 'Emblema en Vela Mayor', eu: 'Ikurra Bela Nagusian', en: 'Mainsail Emblem' },
+      { es: 'Dacron Oceánico Pesado', eu: 'Ozeano Dacron Sendoa', en: 'Heavy Dacron Cutter' },
+      { es: 'Serie Documental', eu: 'Dokumental Saila', en: 'Co-Skipper Series' },
+    ],
     image: '/images/sequence/stage-4.webp',
-    nauticalMilestone: '00,000 NM · Commissioning',
-    sponsorNote: 'Live Sponsor Livery Preview Active',
+    nauticalMilestone: {
+      es: '00.000 NM · Abanderamiento Euskadi',
+      eu: '00.000 NM · Euskadi Bedeinkapena',
+      en: '00,000 NM · Commissioning',
+    },
+    sponsorNote: {
+      es: 'Vista previa viva en Casco Exterior',
+      eu: 'Zuzeneko aurrebista Kanpoko Kroskoan',
+      en: 'Live Exterior Livery Preview Active',
+    },
   },
   {
     id: 5,
     code: '05 / 06',
-    tag: 'STAGE 05 · ATLANTIC DEPARTURE',
-    title: "Setting Sail From Les Sables-d'Olonne",
-    subtitle: 'Leaving civilization behind on September 8, 2030',
-    description:
-      'Crossing the starting line in Biscay, Carlos transitions from two years of meticulous Spanish refit to pure analog seamanship—charting trade winds south past the Canaries toward the Roaring Forties with no GPS plotter.',
-    specs: ["Les Sables-d'Olonne", 'Sextant & Chronometer', 'SSB Weather Fax', 'Zero Outside Help'],
+    tag: { es: 'FASE 05 · SALIDA EN LES SABLES', eu: '05. FASEA · LES SABLES-D’OLONNE', en: 'STAGE 05 · ATLANTIC DEPARTURE' },
+    title: {
+      es: 'Zarpando del Mismo Puerto que Ugarte',
+      eu: 'Ugarteren Kai Beretik Itsasoratzen',
+      en: "Setting Sail From Les Sables-d'Olonne",
+    },
+    subtitle: {
+      es: '8 de septiembre de 2030 · Sextante, cronómetro y cartas de papel',
+      eu: '2030eko irailak 8 · Sestantea, kronometroa eta paperezko kartak',
+      en: 'September 8, 2030 · Pure 1968 celestial navigation',
+    },
+    description: {
+      es: 'Cruzando la bocana de Les Sables-d’Olonne —el mismo puerto francés desde el que José Luis de Ugarte zarpó en 1992—, Carlos Torre pone rumbo sur hacia los alisios y los Cuarenta Rugientes sin GPS ni asistencia externa.',
+      eu: 'José Luis de Ugarte 1992an abiatu zen portu beretik —Les Sables-d’Olonne—, Carlos Torrek hegoalderantz hartzen du alisioen eta Berrogei Orrokolarien bila, GPSik eta kanpoko laguntzarik gabe.',
+      en: 'Crossing the Les Sables-d’Olonne start channel—the exact harbor where José Luis de Ugarte launched Euskadi Europa 93 BBK—Carlos transitions to sextants, paper charts, and zero outside assistance.',
+    },
+    specs: [
+      { es: "Les Sables-d'Olonne", eu: "Les Sables-d'Olonne", en: "Les Sables-d'Olonne" },
+      { es: 'Sextante y Cronómetro 1968', eu: '1968ko Sestantea', en: '1968 Sextant & Watch' },
+      { es: 'Parte Meteorológico SSB', eu: 'SSB Irrati Bidezko Eguraldia', en: 'SSB Weather Fax' },
+      { es: 'Cero Asistencia Externa', eu: 'Kanpo Laguntza Zero', en: 'Zero Outside Help' },
+    ],
     image: '/images/sequence/stage-5.webp',
-    nauticalMilestone: '03,400 NM · Atlantic Trades',
+    nauticalMilestone: {
+      es: '03.400 NM · Alisios del Atlántico',
+      eu: '03.400 NM · Atlantikoko Alisioak',
+      en: '03,400 NM · Atlantic Trades',
+    },
   },
   {
     id: 6,
     code: '06 / 06',
-    tag: 'STAGE 06 · CAPE HORN & BEYOND',
-    title: 'Roaring Forties to Cape Horn',
-    subtitle: 'Pure human endurance in the planet’s fiercest latitudes',
-    description:
-      'Twenty-six thousand miles down-track, reefed down beneath storm skies and escorted only by wandering albatross, the yacht drives through mountainous Southern Ocean swells past the three great capes before turning north for home.',
-    specs: ['55°58′S Cape Horn', '60-Knot Squalls', '2,688 km From Land', 'Non-Stop Finish'],
+    tag: { es: 'FASE 06 · CABO DE HORNOS', eu: '06. FASEA · HORNOS LURMUTURRA', en: 'STAGE 06 · CAPE HORN & BEYOND' },
+    title: {
+      es: 'Del Océano Austral al Regreso a Casa',
+      eu: 'Hego Ozeanotik Etxerako Bidera',
+      en: 'Roaring Forties to Cape Horn',
+    },
+    subtitle: {
+      es: 'Resistencia humana pura en la estela de Elcano y Ugarte',
+      eu: 'Giza erresistentzia hutsa Elkanoren eta Ugarteren estelan',
+      en: 'Pure human endurance carrying Euskadi around all three capes',
+    },
+    description: {
+      es: 'Con 23.000 millas en la estela, rizos de capa y escoltado solo por albatros errantes, el velero dobla el Cabo de Hornos rumbo al Atlántico norte para cerrar el círculo cinco siglos después de Elcano.',
+      eu: '23.000 milia atzean utzita eta albatrosen laguntzarekin bakarrik, belaontziak Hornos lurmuturra igarotzen du Ipar Atlantikorantz, Elkanok hasitako zirkulua berriro itxiz.',
+      en: 'Twenty-three thousand miles down-track, reefed down beneath storm skies and escorted only by wandering albatross, the yacht drives past Cape Horn before turning north for home.',
+    },
+    specs: [
+      { es: '55°58′S Cabo de Hornos', eu: '55°58′S Hornos Lurmuturra', en: '55°58′S Cape Horn' },
+      { es: 'Rachas de 60+ Nudos', eu: '60+ Korapiloko Ufadak', en: '60-Knot Squalls' },
+      { es: '2.688 km de Tierra', eu: 'Lurretik 2.688 km-ra', en: '2,688 km From Land' },
+      { es: 'Meta Sin Escalas', eu: 'Helmuga Eskalatzarik Gabe', en: 'Non-Stop Finish' },
+    ],
     image: '/images/sequence/stage-6.webp',
-    nauticalMilestone: '22,900 NM · Cape Horn',
+    nauticalMilestone: {
+      es: '22.900 NM · Cabo de Hornos',
+      eu: '22.900 NM · Hornos Lurmuturra',
+      en: '22,900 NM · Cape Horn',
+    },
   },
 ];
 
 export const YACHT_SPECS: Record<YachtSpec['id'], YachtSpec> = {
   'cape-george-36': {
     id: 'cape-george-36',
-    name: 'Cape George 36 Cutter',
-    designer: 'Cecil Proctor / William Atkin Lines',
-    yearDesigned: '1976 (Pre-1988 GGR Legal)',
-    rig: 'Heavy-Displacement Cutter',
-    heritage: '2022–23 Golden Globe Race Winning Design (Minnehaha)',
+    name: 'Cape George 36 (ej. Minnehaha Euskadi)',
+    designer: 'Ed Monk / William Atkin Lines · Cape George Marine',
+    yearDesigned: {
+      es: 'Diseño Pre-1988 (Casco 1988 Campeón GGR)',
+      eu: '1988 Aurreko Diseinua (GGR Irabazlea)',
+      en: 'Pre-1988 Design Rule (1988 Winning Hull Heritage)',
+    },
+    rig: {
+      es: 'Cúter de Desplazamiento Pesado',
+      eu: 'Desplazamendu Handiko Kuterra',
+      en: 'Heavy-Displacement Ocean Cutter',
+    },
+    heritage: {
+      es: 'Diseño ganador de la GGR 2022–23 (Minnehaha · Kirsten Neuschäfer)',
+      eu: '2022–23ko GGR lasterketako ontzi garailea (Minnehaha)',
+      en: '2022–23 Golden Globe Race Winning Class (Minnehaha · Langan Refit)',
+    },
     loa: '36 ft 0 in (10.97 m)',
     lwl: '31 ft 2 in (9.50 m)',
-    beam: '11 ft 4 in (3.45 m)',
-    draft: '5 ft 6 in (1.68 m)',
-    displacement: '23,000 lbs (10,433 kg)',
-    ballast: '9,000 lbs Lead (39.1%)',
-    sailArea: '785 sq ft (72.9 m²)',
-    keelType: 'Full Long Keel · Cutaway Forefoot',
-    summary:
-      'Inspired by legendary North Sea pilot cutters, the Cape George 36 tracks like it is on rails in monstrous following seas. Kirsten Neuschäfer proved its unmatched Southern Ocean speed and survivability by winning the 2022–23 GGR aboard a CG36.',
+    beam: '10 ft 6 in (3.20 m)',
+    draft: '5 ft 0 in (1.52 m)',
+    displacement: '23,500 lbs (10,660 kg)',
+    ballast: '10,500 lbs Plomo (44.6%)',
+    sailArea: '780 sq ft (72.5 m²)',
+    keelType: {
+      es: 'Quilla Corrida Completa · Timón en Borde de Salida',
+      eu: 'Gila Luze Osoa · Lema Babestua',
+      en: 'Full Long Keel · Rudder on Trailing Edge',
+    },
+    summary: {
+      es: 'Ejemplo de barco objetivo: el Cape George 36 demostró su supremacía en el Océano Austral al ganar la GGR 2022–23 con Kirsten Neuschäfer a bordo de Minnehaha (refit estructural Langan Design). Conservar su nombre ganador —Minnehaha Euskadi— honra la tradición marinera y multiplica el gancho mediático.',
+      eu: 'Ontzi helburuaren adibidea: Cape George 36ak bere nagusitasuna frogatu zuen Hego Ozeanoan 2022–23ko GGRa irabazita Minnehaha ontziarekin. Bere jatorrizko izena mantentzeak —Minnehaha Euskadi— itsas tradizioa errespetatzen du eta Euskadi Europa 93 BBK oroimena berpizten du.',
+      en: 'Benchmark acquisition candidate: Kirsten Neuschäfer proved the Cape George 36’s dominance by winning the 2022–23 GGR aboard Minnehaha. Pairing that legendary hull name with Euskadi—Minnehaha Euskadi—respects deep-sea etiquette while echoing Euskadi Europa 93 BBK.',
+    },
     strengths: [
-      'Proven 2022–23 GGR champion hull geometry',
-      'Deep, dry ocean cockpit built for storm survival',
-      'Balanced cutter sail plan easy for a solo skipper to reef',
+      {
+        es: 'Geometría campeona en la última Golden Globe Race (Minnehaha)',
+        eu: 'Azken Golden Globe Raceko krosko txapeldunaren geometria',
+        en: 'Proven 2022–23 GGR champion hull & Langan-validated rig loads',
+      },
+      {
+        es: 'Respeto al nombre original en casco: “Minnehaha Euskadi”',
+        eu: 'Kroskoaren jatorrizko izenarekiko errespetua: “Minnehaha Euskadi”',
+        en: 'Honors historic hull naming tradition via “Minnehaha Euskadi”',
+      },
+      {
+        es: 'Bañera oceánica honda y segura para 250+ días bajo tecnología 1968',
+        eu: 'Bainera sakon eta lehorra 1968ko teknologiarekin 250+ egunez nabigatzeko',
+        en: 'Deep, dry cockpit engineered for 250+ days under 1968-only systems',
+      },
     ],
   },
   'endurance-35': {
     id: 'endurance-35',
     name: 'Endurance 35 Ketch / Cutter',
     designer: 'Peter Ibold',
-    yearDesigned: '1971 (Pre-1988 GGR Legal)',
-    rig: 'Ocean Cruising Ketch / Cutter',
-    heritage: 'Renowned bluewater expedition hull engineered for high-latitude passagemaking',
+    yearDesigned: {
+      es: 'Diseño de 1971 (Cumple Regla Pre-1988)',
+      eu: '1971ko Diseinua (1988 Aurreko Araua)',
+      en: '1971 Design (Pre-1988 GGR Legal)',
+    },
+    rig: {
+      es: 'Queche / Cúter de Expedición Oceánica',
+      eu: 'Ozeano Espedizioko Ketch / Kuterra',
+      en: 'Ocean Cruising Ketch / Cutter',
+    },
+    heritage: {
+      es: 'Clásico de Peter Ibold muy accesible en astilleros cantábricos y europeos para refit',
+      eu: 'Peter Ibolden klasikoa, Kantauriko eta Europako ontzioletan refita egiteko aproposa',
+      en: 'Peter Ibold classic ideal for heavy structural refit in Basque or Spanish yards',
+    },
     loa: '35 ft 0 in (10.67 m)',
     lwl: '27 ft 4 in (8.33 m)',
     beam: '11 ft 0 in (3.35 m)',
     draft: '5 ft 2 in (1.57 m)',
     displacement: '19,800 lbs (8,981 kg)',
-    ballast: '7,600 lbs Encapsulated (38.4%)',
+    ballast: '7,600 lbs Encapsulado (38.4%)',
     sailArea: '740 sq ft (68.7 m²)',
-    keelType: 'Full Heavy-Displacement Bluewater Keel',
-    summary:
-      'Designed by Peter Ibold specifically for extended ocean passages, the Endurance 35 features a classic canoe/transom heritage, generous provisioning volume for 250+ days of solo stores, and a split ketch sail plan that balances effortlessly under storm canvas.',
+    keelType: {
+      es: 'Quilla Corrida de Desplazamiento Pesado',
+      eu: 'Desplazamendu Handiko Gila Luzea',
+      en: 'Full Heavy-Displacement Bluewater Keel',
+    },
+    summary: {
+      es: 'Si el presupuesto auditado aconseja adquirir una unidad europea para refit integral local, el Endurance 35 de Peter Ibold ofrece gran capacidad de estiba para 250 días de víveres, equilibrio en queche bajo veleta de viento de 1968 y ejecución directa en astilleros vascos o del norte peninsular.',
+      eu: 'Aurrekontu zehatzak Europako unitate bat bertako ontziolan berritzea gomendatzen badu, Peter Ibolden Endurance 35ak 250 eguneko hornidurarentzako bolumena eta euskal ontzioletan bertan refit industriala garatzeko aukera bikaina eskaintzen ditu.',
+      en: 'Should the detailed campaign budget favor a local yard build, Peter Ibold’s Endurance 35 provides vast 250-day provisioning volume, balanced ketch handling under a 1968 windvane, and direct refit execution in Basque/Iberian boatyards.',
+    },
     strengths: [
-      'Split ketch rig delivers rock-solid directional balance under windvane',
-      'Generous stowage capacity for 250+ days of non-stop provisions & water',
-      'Available across European yards for Carlos’s planned 2027 refit in Spain',
+      {
+        es: 'Aparejo repartido ideal para gobierno con veleta mecánica de 1968',
+        eu: '1968ko haize-veletarekin oreka bikaina ematen duen apareju banatua',
+        en: 'Split ketch rig delivers rock-solid balance under 1968 windvane',
+      },
+      {
+        es: 'Generosa capacidad de estiba para víveres y repuestos en 30.000 millas',
+        eu: '250+ eguneko hornidura eta ordezko piezentzako edukiera zabala',
+        en: 'Generous stowage volume for 250+ days of solo stores & spare rigging',
+      },
+      {
+        es: 'Viabilidad directa de refit y transferencia técnica en astilleros de Euskadi',
+        eu: 'Euskadiko ontzioletan bertan refita eta berrikuntza gauzatzeko egokitasuna',
+        en: 'Strong European availability for turnkey refit in Basque maritime yards',
+      },
     ],
   },
 };
 
 export const HULL_SWATCHES = [
-  { id: 'abyssal-navy', name: 'Abyssal Navy', hex: '#0B1D36', cove: '#D4A253' },
-  { id: 'crimson-heritage', name: 'GGR Heritage Crimson', hex: '#68161E', cove: '#F0C97E' },
-  { id: 'racing-green', name: 'British Racing Green', hex: '#0D3327', cove: '#D4A253' },
-  { id: 'carbon-obsidian', name: 'Storm Obsidian', hex: '#141920', cove: '#E85D2A' },
-  { id: 'atlantic-slate', name: 'Atlantic Slate', hex: '#1D334A', cove: '#F4F1EA' },
+  {
+    id: 'cantabrian-navy',
+    name: { es: 'Azul Cantábrico', eu: 'Kantauri Urdina', en: 'Cantabrian Navy' },
+    hex: '#0B1D36',
+    cove: '#D4A253',
+  },
+  {
+    id: 'euskadi-crimson',
+    name: { es: 'Carmesí Euskadi', eu: 'Euskadi Gorria', en: 'Euskadi Heritage Crimson' },
+    hex: '#6E1420',
+    cove: '#F0C97E',
+  },
+  {
+    id: 'basque-emerald',
+    name: { es: 'Verde Roble Vasco', eu: 'Berde Ozeanikoa', en: 'Basque Emerald' },
+    hex: '#0D3327',
+    cove: '#D4A253',
+  },
+  {
+    id: 'carbon-obsidian',
+    name: { es: 'Obsidiana Austral', eu: 'Hegoaldeko Beltza', en: 'Storm Obsidian' },
+    hex: '#141920',
+    cove: '#E85D2A',
+  },
+  {
+    id: 'atlantic-slate',
+    name: { es: 'Pizarra Vizcaína', eu: 'Bizkaiko Arbela', en: 'Atlantic Slate' },
+    hex: '#1D334A',
+    cove: '#F4F1EA',
+  },
 ] as const;
 
 export const ROUTE_LEGS: RouteLeg[] = [
   {
     id: 1,
-    name: "Les Sables-d'Olonne → Canary Islands",
-    region: 'Bay of Biscay & North Atlantic',
+    name: {
+      es: "Les Sables-d'Olonne → Islas Canarias",
+      eu: "Les Sables-d'Olonne → Kanariar Uharteak",
+      en: "Les Sables-d'Olonne → Canary Islands",
+    },
+    region: {
+      es: 'Golfo de Vizcaya y Atlántico Norte (Puerto de Ugarte 92–93)',
+      eu: 'Bizkaiko Golkoa eta Ipar Atlantikoa (Ugartek erabilitako portua)',
+      en: 'Bay of Biscay & North Atlantic (Ugarte 92–93 Heritage Channel)',
+    },
     distanceNm: 1400,
     cumulativeNm: 1400,
-    estDays: 'Days 1 – 14',
+    estDays: { es: 'Días 1 – 14', eu: '1 – 14. Egunak', en: 'Days 1 – 14' },
     coordinates: '46°29′N 01°47′W → 28°08′N 15°25′W',
     lat: 46.5,
     lon: -1.8,
     videoTimestampSec: 1.5,
-    windSystem: 'Autumn Biscay Gales → Portuguese Trades',
-    seaState: 'Steep Continental Shelf Swell',
+    windSystem: {
+      es: 'Borrascas de Vizcaya → Alisios Portugueses',
+      eu: 'Bizkaiko denboraleak → Portugalgo alisioak',
+      en: 'Autumn Biscay Gales → Portuguese Trades',
+    },
+    seaState: {
+      es: 'Mar gruesa de plataforma continental',
+      eu: 'Plataforma kontinentaleko olatu gogorrak',
+      en: 'Steep Continental Shelf Swell',
+    },
     gateType: 'start',
-    brief:
-      "Departing the famed Vendée channel on September 8, 2030, skippers shake down rigging through Biscay before hooking the northerly Portuguese trades toward Lanzarote.",
+    brief: {
+      es: 'Salida el 8 de septiembre de 2030 desde el mítico canal de Les Sables-d’Olonne, el mismo puerto de salida y llegada de José Luis de Ugarte en el Euskadi Europa 93 BBK.',
+      eu: '2030eko irailaren 8an abiatuko da Les Sables-d’Olonneko kanaletik, José Luis de Ugartek 1992an Euskadi Europa 93 BBK ontzian erabilitako kai beretik.',
+      en: 'Departing Les Sables-d’Olonne on September 8, 2030—the exact Vendée channel where José Luis de Ugarte started and finished the 1992–93 Vendée Globe.',
+    },
   },
   {
     id: 2,
-    name: 'Doldrums & South Atlantic Gyre',
-    region: 'Equatorial Atlantic → Roaring Forties Entry',
+    name: {
+      es: 'Calmas Ecuatoriales y Giro del Atlántico Sur',
+      eu: 'Ekuatoreko Barealdia eta Hego Atlantikoa',
+      en: 'Doldrums & South Atlantic Gyre',
+    },
+    region: {
+      es: 'Atlántico Ecuatorial → Entrada a los Cuarenta Rugientes',
+      eu: 'Ekuatorea → Berrogei Orrokolarien Sarrera',
+      en: 'Equatorial Atlantic → Roaring Forties Entry',
+    },
     distanceNm: 6200,
     cumulativeNm: 7600,
-    estDays: 'Days 15 – 68',
+    estDays: { es: 'Días 15 – 68', eu: '15 – 68. Egunak', en: 'Days 15 – 68' },
     coordinates: '05°00′N 27°00′W → 34°21′S 18°28′E',
     lat: -18.0,
     lon: -28.0,
     videoTimestampSec: 6.2,
-    windSystem: 'ITCZ Calms → SE Trades → Westerlies',
-    seaState: 'Long South Atlantic Rollers',
+    windSystem: {
+      es: 'Calmas ZCIT → Alisios del SE → Oestes',
+      eu: 'ZCIT barealdiak → HE alisioak → Mendebaldeko haizeak',
+      en: 'ITCZ Calms → SE Trades → Westerlies',
+    },
+    seaState: {
+      es: 'Largas marejadas del Atlántico Sur',
+      eu: 'Hego Atlantikoko olatu luzeak',
+      en: 'Long South Atlantic Rollers',
+    },
     gateType: 'waypoint',
-    brief:
-      'Sailing a wide western arc near Brazil to escape the St. Helena High, Carlos crosses the Equator into the Southern Hemisphere and turns east into the 40s.',
+    brief: {
+      es: 'Con cálculos astronómicos de sextante (tecnología 1968) para rodear el anticiclón de Santa Elena hacia Brasil antes de caer al sur y virar al este.',
+      eu: '1968ko sestante-kalkulu hutsez Santa Helenako antizikloia Brasil alderantz inguratu eta hego-ekialderantz jotzeko.',
+      en: 'Pure 1968 celestial plotting around the St. Helena High off Brazil before crossing the Equator into the Southern Ocean westerlies.',
+    },
   },
   {
     id: 3,
-    name: 'Cape Town & Cape of Good Hope Gate',
-    region: 'South Africa Film Drop Gate',
+    name: {
+      es: 'Puerta de Ciudad del Cabo y Buena Esperanza',
+      eu: 'Lurmutur Hiria eta Itxaropen Onaren Atea',
+      en: 'Cape Town & Cape of Good Hope Gate',
+    },
+    region: {
+      es: 'Puerta de Entrega de Película en Sudáfrica',
+      eu: 'Hegoafrikako Zinema-Bilketako Atea',
+      en: 'South Africa Film Drop Gate',
+    },
     distanceNm: 2600,
     cumulativeNm: 10200,
-    estDays: 'Days 68 – 86',
+    estDays: { es: 'Días 68 – 86', eu: '68 – 86. Egunak', en: 'Days 68 – 86' },
     coordinates: '33°55′S 18°25′E',
     lat: -34.0,
     lon: 18.4,
     videoTimestampSec: 9.5,
-    windSystem: 'Cape Doctor SE Gales & Agulhas Current',
-    seaState: 'Notorious Steep Rogue-Wave Shelf',
+    windSystem: {
+      es: 'Temporales SE “Cape Doctor” y Corriente de Agulhas',
+      eu: 'Cape Doctor denboraleak eta Agulhasko korrontea',
+      en: 'Cape Doctor SE Gales & Agulhas Current',
+    },
+    seaState: {
+      es: 'Zona crítica de olas cruzadas y rompientes',
+      eu: 'Olatu gurutzatu arriskutsuen eremua',
+      en: 'Notorious Steep Rogue-Wave Shelf',
+    },
     gateType: 'film-gate',
-    brief:
-      'Confirmed 2030 GGR Film Drop Gate: skippers pause 90 minutes without touching the boat or receiving supplies, handing over 16mm/digital film cans and sponsor story logs.',
+    brief: {
+      es: 'Cita de 90 minutos sin contacto físico ni suministros: entrega de carretes fílmicos, crónicas visuales de Euskadi y entrevistas por radio HF.',
+      eu: 'Kontakturik eta hornidurarik gabeko 90 minutuko geldialdia: Euskadirako film-materiala eta HF irrati bidezko kronikak jasotzeko.',
+      en: 'Non-contact 90-minute media gate where launches collect 16mm/digital film cans and audio logs showcasing Minnehaha Euskadi under Southern Ocean sail.',
+    },
   },
   {
     id: 4,
-    name: 'Indian Ocean Roaring Forties',
-    region: 'Kerguelen & Southern Ocean Corridor',
+    name: {
+      es: 'Océano Índico · Cuarenta Rugientes',
+      eu: 'Indiako Ozeanoa · Berrogei Orrokolariak',
+      en: 'Indian Ocean Roaring Forties',
+    },
+    region: {
+      es: 'Corredor de Kerguelen y Océano Austral',
+      eu: 'Kerguelen Korridorea eta Hego Ozeanoa',
+      en: 'Kerguelen & Southern Ocean Corridor',
+    },
     distanceNm: 5900,
     cumulativeNm: 16100,
-    estDays: 'Days 87 – 125',
+    estDays: { es: 'Días 87 – 125', eu: '87 – 125. Egunak', en: 'Days 87 – 125' },
     coordinates: '44°00′S 40°E → 43°30′S 146°E',
     lat: -45.0,
     lon: 85.0,
     videoTimestampSec: 13.4,
-    windSystem: 'Unbroken Circumpolar Low-Pressure Trains',
-    seaState: '8–12 m Breaking Ocean Waves',
+    windSystem: {
+      es: 'Trenes ininterrumpidos de borrascas circumpolares',
+      eu: 'Borraska zirkumpolarren etengabeko segida',
+      en: 'Unbroken Circumpolar Low-Pressure Trains',
+    },
+    seaState: {
+      es: 'Olas rompientes de 8 a 12 metros por la aleta',
+      eu: '8–12 metroko olatu haustunak atzetik',
+      en: '8–12 m Breaking Ocean Waves',
+    },
     gateType: 'waypoint',
-    brief:
-      'Over 5,000 miles of relentless following gales along the northern edge of the Ice Exclusion Zone. Windvane tuning and storm-sail discipline define survival here.',
+    brief: {
+      es: 'Casi 6.000 millas bordeando la zona de exclusión de hielos. Aquí la robustez de los cascos anteriores a 1988 y la veleta de 1968 deciden la supervivencia.',
+      eu: 'Ia 6.000 milia izotz-eremuaren ertzetik. Hemen 1988 aurreko kroskoaren sendotasunak eta 1968ko haize-veletak erabakitzen dute segurtasuna.',
+      en: 'Nearly 6,000 miles of following gales along the Ice Exclusion Zone where pre-1988 hull integrity and 1968 mechanical windvane discipline decide everything.',
+    },
   },
   {
     id: 5,
-    name: 'Hobart / Storm Bay Film Gate',
-    region: 'Tasmania Checkpoint',
+    name: {
+      es: 'Puerta de Hobart / Storm Bay',
+      eu: 'Hobart / Storm Bayeko Atea',
+      en: 'Hobart / Storm Bay Film Gate',
+    },
+    region: {
+      es: 'Punto de Control en Tasmania',
+      eu: 'Tasmaniako Kontrol Puntua',
+      en: 'Tasmania Checkpoint',
+    },
     distanceNm: 1200,
     cumulativeNm: 17300,
-    estDays: 'Days 125 – 134',
+    estDays: { es: 'Días 125 – 134', eu: '125 – 134. Egunak', en: 'Days 125 – 134' },
     coordinates: '42°53′S 147°19′E',
     lat: -42.9,
     lon: 147.3,
     videoTimestampSec: 16.5,
-    windSystem: 'Bass Strait Squalls & Tasman Fronts',
-    seaState: 'Confused Cross-Seas',
+    windSystem: {
+      es: 'Chubascos del Estrecho de Bass y frentes del Mar de Tasmania',
+      eu: 'Bass itsasarteko zaparradak eta Tasmaniako fronteak',
+      en: 'Bass Strait Squalls & Tasman Fronts',
+    },
+    seaState: {
+      es: 'Mar cruzada y confusa de costa',
+      eu: 'Kostaldeko itsaso nahasia',
+      en: 'Confused Cross-Seas',
+    },
     gateType: 'film-gate',
-    brief:
-      'Second major southern hemisphere rendezvous gate. Media launches approach within hailing distance to collect Carlos’s Southern Ocean diaries and deliver family letters.',
+    brief: {
+      es: 'Segunda gran puerta multimedia del hemisferio sur, donde se recogen los diarios del Índico y se renueva la narrativa internacional de la campaña.',
+      eu: 'Hego hemisferioko bigarren komunikazio-atea, Indiako ozeanoko egunkariak jaso eta nazioarteko jarraipena elikatzeko.',
+      en: 'Second southern film gate collecting Indian Ocean survival diaries and driving mid-race international broadcast engagement.',
+    },
   },
   {
     id: 6,
-    name: 'Point Nemo & Cape Horn',
-    region: 'Furious Fifties · South Pacific to Tierra del Fuego',
+    name: {
+      es: 'Punto Nemo y Cabo de Hornos',
+      eu: 'Nemo Puntua eta Hornos Lurmuturra',
+      en: 'Point Nemo & Cape Horn',
+    },
+    region: {
+      es: 'Cincuenta Aulladores · Pacífico Sur a Tierra del Fuego',
+      eu: 'Berrogeita Hamar Ulukariak · Hego Pazifikotik Suaren Lurraldera',
+      en: 'Furious Fifties · South Pacific to Tierra del Fuego',
+    },
     distanceNm: 5600,
     cumulativeNm: 22900,
-    estDays: 'Days 135 – 186',
+    estDays: { es: 'Días 135 – 186', eu: '135 – 186. Egunak', en: 'Days 135 – 186' },
     coordinates: '48°52′S 123°23′W → 55°58′S 67°17′W',
     lat: -55.9,
     lon: -67.3,
     videoTimestampSec: 21.0,
-    windSystem: '50–65 kt Storm-Force Westerlies',
-    seaState: '15 m Mountainous Cape Horn Breakers',
+    windSystem: {
+      es: 'Temporales de 50–65 nudos del Oeste',
+      eu: 'Mendebaldeko 50–65 korapiloko ekaitzak',
+      en: '50–65 kt Storm-Force Westerlies',
+    },
+    seaState: {
+      es: 'Olas gigantescas de 15 m sobre el talud de Hornos',
+      eu: '15 metroko olatu erraldoiak Hornosko ezpondan',
+      en: '15 m Mountainous Cape Horn Breakers',
+    },
     gateType: 'cape',
-    brief:
-      'Passing Point Nemo—2,688 km from the nearest human—before rounding Cape Horn, the Mount Everest of solo sailing, where Pacific swells compress violently across the shelf.',
+    brief: {
+      es: 'Paso por el Punto Nemo (2.688 km del ser humano más cercano) antes de doblar el Cabo de Hornos en la estela de Elcano y José Luis de Ugarte.',
+      eu: 'Nemo Puntutik igaro (gertueneko gizakitik 2.688 km-ra) Hornos lurmuturra igaro aurretik, Elkano eta Ugarteren bide berean.',
+      en: 'Passing Point Nemo (2,688 km from the nearest human) before rounding Cape Horn—where Magallanes-Elcano, Ugarte, and GGR converge.',
+    },
   },
   {
     id: 7,
-    name: 'Atlantic Ascent & Les Sables Finish',
-    region: 'Falklands → Azores → Biscay Return',
+    name: {
+      es: 'Remontada Atlántica y Meta en Les Sables',
+      eu: 'Atlantikoko Igoera eta Les Sableseko Helmuga',
+      en: 'Atlantic Ascent & Les Sables Finish',
+    },
+    region: {
+      es: 'Malvinas → Azores → Regreso al Golfo de Vizcaya',
+      eu: 'Malvinak → Azoreak → Bizkaiko Golkora Itzulera',
+      en: 'Falklands → Azores → Biscay Return',
+    },
     distanceNm: 7100,
     cumulativeNm: 30000,
-    estDays: 'Days 187 – 250+',
+    estDays: { es: 'Días 187 – 250+', eu: '187 – 250+ Egunak', en: 'Days 187 – 250+' },
     coordinates: '51°41′S 57°51′W → 46°29′N 01°47′W',
     lat: 16.0,
     lon: -33.0,
     videoTimestampSec: 26.2,
-    windSystem: 'Pampero Winds → Trade Winds → Biscay Home',
-    seaState: 'Tropical Heat to Spring Atlantic Swells',
+    windSystem: {
+      es: 'Pampero → Alisios → Golfo de Vizcaya',
+      eu: 'Pampero → Alisioak → Bizkaiko Golkoa',
+      en: 'Pampero Winds → Trade Winds → Biscay Home',
+    },
+    seaState: {
+      es: 'De las calmas tropicales al mar de fondo primaveral',
+      eu: 'Barealdi tropikaletatik udaberriko itsas zabalera',
+      en: 'Tropical Heat to Spring Atlantic Swells',
+    },
     gateType: 'finish',
-    brief:
-      'Seven thousand miles north through every ocean climate once more. Fatigue and barnacle drag challenge boat and skipper before the emotional return up the Les Sables channel.',
+    brief: {
+      es: 'Siete mil millas finales de regreso por el Atlántico hasta cruzar la meta en Les Sables-d’Olonne y proyectar la llegada triunfal a aguas de Euskadi.',
+      eu: 'Azken zazpi mila miliak Les Sables-d’Olonneko helmugaraino, Euskadiko kostaldeko harrera historikoari begira.',
+      en: 'Seven thousand miles north through every ocean climate to cross the Les Sables finish line and sail triumphantly home to Basque waters.',
+    },
   },
 ];
 
-export const TECH_RULES = [
+export const TECH_RULES: Array<{
+  eraTag: LocalizedText;
+  category: LocalizedText;
+  allowed: LocalizedText;
+  banned: LocalizedText;
+}> = [
   {
-    category: 'Navigation',
-    allowed: 'Brass marine sextant, paper ocean charts, Nautical Almanac, mechanical chronometer',
-    banned: 'GPS chartplotters, digital waypoints, electronic chart displays',
+    eraTag: { es: 'TECNOLOGÍA 1968', eu: '1968KO TEKNOLOGIA', en: '1968 TECH RULE' },
+    category: { es: 'Navegación Astronómica', eu: 'Astronomia Nabigazioa', en: 'Navigation' },
+    allowed: {
+      es: 'Sextante marino de latón, cartas náuticas en papel, Almanaque Náutico y cronómetro mecánico (estándar 1968)',
+      eu: 'Brontzezko sestantea, paperezko kartak, almanaka nautikoa eta kronometro mekanikoa (1968ko araua)',
+      en: 'Brass marine sextant, paper ocean charts, Nautical Almanac & mechanical chronometer (1968 spec)',
+    },
+    banned: {
+      es: 'Plotters GPS, cartas electrónicas digitales, apps de posicionamiento o tecnología posterior a 1968',
+      eu: 'GPS ploterrak, karta digitalak edo 1968 osteko nabigazio elektroniko guztia',
+      en: 'GPS chartplotters, digital waypoints, electronic chart displays or 1980s digital nav',
+    },
   },
   {
-    category: 'Steering',
-    allowed: 'Mechanical windvane self-steering & hand-trimmed sheets',
-    banned: 'Electric autopilots, hydraulic actuators, digital heading sensors',
+    eraTag: { es: 'TECNOLOGÍA 1968', eu: '1968KO TEKNOLOGIA', en: '1968 TECH RULE' },
+    category: { es: 'Gobierno y Timón', eu: 'Lemaren Gobernua', en: 'Steering' },
+    allowed: {
+      es: 'Veleta mecánica de viento (Hydrovane / servo-péndulo) y trimado manual de escotas sin electricidad',
+      eu: 'Haize-veleta mekanikoa (Hydrovane / pendulua) eta eskuzko trimatua elektrizitaterik gabe',
+      en: 'Pure mechanical windvane self-steering & hand-trimmed sheets (zero electricity)',
+    },
+    banned: {
+      es: 'Pilotos automáticos eléctricos o electrónicos, actuadores hidráulicos o sensores digitales de rumbo',
+      eu: 'Piloto automatiko elektrikoak, aktuatzaile hidraulikoak eta norabide-sentsore digitalak',
+      en: 'Electric autopilots, hydraulic actuators, or digital fluxgate heading sensors',
+    },
   },
   {
-    category: 'Communications',
-    allowed: 'HF/SSB voice radio, weather fax, sealed emergency satellite tracker (GGR HQ only)',
-    banned: 'Starlink/internet broadband, routing software, GRIB weather downloads',
+    eraTag: { es: 'TECNOLOGÍA 1968', eu: '1968KO TEKNOLOGIA', en: '1968 TECH RULE' },
+    category: { es: 'Comunicaciones y Clima', eu: 'Komunikazioak', en: 'Communications' },
+    allowed: {
+      es: 'Radio de voz HF/SSB, partes meteorológicos por radiofax de voz/audio y baliza de emergencia precintada por GGR HQ',
+      eu: 'HF/SSB ahots-irratia, audio bidezko eguraldi parteak eta GGRak zigilatutako segurtasun-baliza',
+      en: 'HF/SSB voice radio, weather fax, cassette logs & sealed HQ-only emergency tracker',
+    },
+    banned: {
+      es: 'Internet Starlink, software de routing meteorológico o descarga de ficheros GRIB',
+      eu: 'Starlink internet bidezko konexioa, eguraldi routing softwarea edo GRIB artxiboak',
+      en: 'Starlink/internet broadband, weather routing software, or GRIB downloads',
+    },
   },
   {
-    category: 'Vessel Design',
-    allowed: 'Pre-1988 full-keel production fiberglass hulls, 32–36 ft LOA',
-    banned: 'Carbon foils, canting keels, lightweight modern racing hulls',
+    eraTag: { es: 'DISEÑO PRE-1988', eu: '1988 AURREKO DISEINUA', en: 'PRE-1988 HULL RULE' },
+    category: { es: 'Arquitectura del Barco', eu: 'Ontziaren Arkitektura', en: 'Vessel Design' },
+    allowed: {
+      es: 'Cascos de serie en fibra anteriores a 1988, quilla corrida completa y 32–36 pies de eslora (ej. Cape George 36 Minnehaha / Endurance 35)',
+      eu: '1988 aurreko diseinuko serieko beira-zuntzezko kroskoak, gila luze osoa eta 32–36 oin (adib. Cape George 36 / Endurance 35)',
+      en: 'Pre-1988 full-keel production fiberglass designs, 32–36 ft LOA (e.g. Cape George 36 Minnehaha / Endurance 35)',
+    },
+    banned: {
+      es: 'Foils de carbono, quillas pivotantes, cascos ligeros de regata moderna o planeadores IMOCA',
+      eu: 'Karbonozko foilak, gila kulunkariak edo IMOCA motako ontzi arin modernoak',
+      en: 'Carbon foils, canting keels, lightweight modern hulls or twin rudders',
+    },
   },
 ];
 
-export const SKIPPER_TIMELINE = [
+export const SKIPPER_TIMELINE: Array<{
+  period: string;
+  title: LocalizedText;
+  detail: LocalizedText;
+}> = [
   {
     period: '2012 – 2017',
-    title: 'Five Years Aboard Gaia (1969 Dufour Arpège 30)',
-    detail:
-      'Lived aboard full-time, sailing single-handed throughout the Lesser Antilles and completing a solo Atlantic crossing in 2014 before Hurricane Irma destroyed Gaia in the BVI in 2017.',
+    title: {
+      es: 'Cinco Años a Bordo de Gaia (1969)',
+      eu: 'Bost Urte Gaia Ontzian (1969)',
+      en: 'Five Years Aboard Gaia (1969 Dufour)',
+    },
+    detail: {
+      es: 'Vida a bordo continua navegando en solitario por las Antillas Menores y completando su primer cruce atlántico en solitario en 2014 antes de que el huracán Irma destruyera Gaia en 2017.',
+      eu: 'Antilla Txikietan zehar etengabe nabigatzen eta 2014an Atlantikoa bakarrik zeharkatzen, Irma urakanak 2017an ontzia suntsitu aurretik.',
+      en: 'Full-time liveaboard single-handing across the Lesser Antilles and completing a solo 2014 Atlantic crossing prior to Hurricane Irma.',
+    },
   },
   {
     period: '2017',
-    title: '2,000 NM Hobie Cat 15 with Bamboo Mast',
-    detail:
-      'Sailed double-handed from Saint Maarten to Nassau aboard a beach catamaran fitted with a bamboo mast and traditional crab-claw sail—pure ingenuity on the open ocean.',
+    title: {
+      es: '2.000 NM en Hobie Cat 15 con Palo de Bambú',
+      eu: '2.000 NM Hobie Cat 15ean Banbu-Mastarekin',
+      en: '2,000 NM Hobie Cat 15 with Bamboo Mast',
+    },
+    detail: {
+      es: 'Travesía oceánica desde Saint Maarten hasta Nassau en un catamarán de playa armado con mástil de bambú y vela tradicional: ingenio puro en mar abierto.',
+      eu: 'Saint Maartenetik Nassaura banbu-mastarekin eta ohiko belarekin egindako zeharkaldia: ozeanoko asmamena egoera zailetan.',
+      en: 'Sailed from Saint Maarten to Nassau aboard a beach catamaran rigged with a bamboo mast and crab-claw sail.',
+    },
   },
   {
     period: '2018 – 2024',
-    title: 'Pacific Deliveries, Myanmar & Arctic Svalbard',
-    detail:
-      'Skippered a catamaran from Grenada to Brisbane via Panama and the Pacific islands, ran charters in Myanmar’s Mergui Archipelago, and served as first mate aboard expedition yacht Qilak across Norway, Svalbard & multiple Barents Sea crossings.',
+    title: {
+      es: 'Pacífico, Myanmar y Ártico de Svalbard',
+      eu: 'Pazifikoa, Myanmar eta Svalbard Artikoa',
+      en: 'Pacific Deliveries, Myanmar & Arctic Svalbard',
+    },
+    detail: {
+      es: 'Entregas transoceánicas de Granada a Brisbane vía Panamá, chárter en el archipiélago de Mergui y primer oficial del velero de expedición Qilak por Noruega, Svalbard y el Mar de Barents.',
+      eu: 'Grenadatik Brisbanera Pazifikoan zehar, Myanmarren charter lanak eta Qilak espedizio-ontziko lehen ofiziala Svalbard eta Barentseko itsasoan.',
+      en: 'Skippered trans-Pacific deliveries from Grenada to Brisbane and served as first mate aboard expedition yacht Qilak across Norway, Svalbard & Barents Sea.',
+    },
   },
   {
     period: '2026 – 2027',
-    title: 'Yacht Acquisition & Spanish Refit',
-    detail:
-      'Source an approved Endurance 35 or Cape George 36, complete heavy-weather structural & windvane refit in Spain before the end of 2027, and launch Title Partner Co-Skipper media.',
+    title: {
+      es: 'Presupuesto Detallado, Web Personal y Refit',
+      eu: 'Aurrekontu Xehatua, Web Pertsonala eta Refita',
+      en: 'Audited Budget, Story Engine & Hull Refit',
+    },
+    detail: {
+      es: 'Fase inmediata actual: elaboración del presupuesto completo partida por partida, lanzamiento de la web personal de crónicas y redes sociales, adquisición del barco (ej. Minnehaha / Endurance 35) y refit 1968 antes de fin de 2027.',
+      eu: 'Uneko berehalako fasea: partida guztien aurrekontu zehatza, kontakizun web pertsonala eta sare sozialak martxan jartzea, ontzia eskuratzea eta 1968ko araura egokitzea 2027 amaierarako.',
+      en: 'Current active stage: finalizing the line-by-line audited budget, launching Carlos’s personal adventure hub & social channels, acquiring the hull (e.g. Minnehaha / Endurance 35), and completing the 1968-spec refit by late 2027.',
+    },
   },
   {
     period: '2028 – 2030',
-    title: 'Qualifying Miles & September 8, 2030 Start',
-    detail:
-      'Solo ocean sea trials, corporate leadership engagements, VIP hospitality build-up, and crossing the Les Sables-d’Olonne start line on the 30,000-mile circumnavigation.',
+    title: {
+      es: 'Calificación Oceánica y Salida 08/09/2030',
+      eu: 'Ozeano Frogaldiak eta 2030/09/08ko Irteera',
+      en: 'Qualifying Miles & September 8, 2030 Start',
+    },
+    detail: {
+      es: 'Pruebas de mar en el Cantábrico, encuentros culturales en Euskadi (Itsasmuseum, Elkano Fundazioa, ikastolas) y salida oficial de las 30.000 millas en Les Sables-d’Olonne.',
+      eu: 'Kantauriko itsas probak, Euskadiko kultur ekitaldiak (Itsasmuseum, Elkano Fundazioa, ikastolak) eta Les Sables-d’Olonneko irteera ofiziala.',
+      en: 'Bay of Biscay sea trials, Basque cultural & school activations, VIP hospitality, and crossing the Les Sables-d’Olonne start line.',
+    },
   },
 ];
 
 export const ODYSSEY_BENEFITS: SponsorshipBenefit[] = [
   {
     id: 'campaign-naming',
-    title: 'Campaign Naming Rights',
-    subtitle: '"[Brand] – Carlos Torre – Golden Globe Race"',
+    title: {
+      es: 'Denominación Oficial y Estela Euskadi',
+      eu: 'Kanpainaren Izen Ofiziala: Euskadi',
+      en: 'Official Basque Campaign Naming',
+    },
+    subtitle: {
+      es: '“Minnehaha Euskadi – Carlos Torre – Golden Globe Race”',
+      eu: '“Minnehaha Euskadi – Carlos Torre – Golden Globe Race”',
+      en: '“Minnehaha Euskadi – Carlos Torre – Golden Globe Race”',
+    },
     icon: 'Award',
-    highlight: 'Global Leaderboard & Official Press Identity',
-    detail:
-      'Your brand becomes the primary title across all official Golden Globe Race communications, live tracking maps, press releases, and global podium broadcasts.',
+    highlight: {
+      es: 'Presencia en Clasificación Mundial y Prensa Internacional',
+      eu: 'GGR Munduko Sailkapenean eta Nazioarteko Prentsan',
+      en: 'Global GGR Leaderboard & International Broadcast Identity',
+    },
+    detail: {
+      es: 'La marca Euskadi encabeza los partes oficiales de la GGR, mapas de seguimiento YB en vivo y despachos en más de 100 países —renovando el eco global de Euskadi Europa 93 BBK.',
+      eu: 'Euskadi izenak gidatzen ditu GGRko sailkapen ofizialak, YB jarraipen mapak eta 100 herrialde baino gehiagotako albisteak.',
+      en: 'Euskadi leads official race leaderboards, live Yellowbrick tracker feeds, and international press across 100+ nations—reviving Euskadi Europa 93 BBK.',
+    },
   },
   {
     id: 'boat-naming',
-    title: 'Boat Naming & Sail Rights',
-    subtitle: 'Hull Topsides + Full Mainsail Crest',
+    title: {
+      es: 'Pabellón Respetuoso en Casco y Mayor',
+      eu: 'Krosko eta Bela Nagusiko Ikusgarritasuna',
+      en: 'Hull & Mainsail Naming Tradition',
+    },
+    subtitle: {
+      es: 'Fórmula Minnehaha Euskadi en ambos costados y vela mayor',
+      eu: 'Minnehaha Euskadi formula bi alboetan eta bela nagusian',
+      en: 'Minnehaha Euskadi emblazoned on topsides & Dacron main',
+    },
     icon: 'Sailboat',
-    highlight: '250+ Days Moving Ocean Billboard',
-    detail:
-      'Whether Carlos selects the Cape George 36 or Endurance 35, your brand name commands the hull and main canvas—captured in every film-gate drone shoot and Southern Ocean wave frame.',
+    highlight: {
+      es: 'Embajador Flotante 250+ Días en los Tres Océanos',
+      eu: '250+ Eguneko Enbaxadore Mugikorra Hiru Ozeanoetan',
+      en: '250+ Days Moving Diplomatic Billboard Across 3 Oceans',
+    },
+    detail: {
+      es: 'Al combinar el nombre histórico del casco ganador con Euskadi, el velero se convierte en un icono visual instantáneo en Ciudad del Cabo, Hobart, Cabo de Hornos y Les Sables.',
+      eu: 'Ontzi irabazlearen izen historikoa Euskadirekin elkartzean, ikur bisual indartsua bihurtzen da Lurmutur Hirian, Hobarten eta Hornosen.',
+      en: 'Combining a winning hull’s historic name with Euskadi ensures respect for maritime heritage while maximizing photography impact across Cape Town, Hobart & Cape Horn.',
+    },
   },
   {
-    id: 'co-skipper-series',
-    title: '"Co-Skipper" Content Series',
-    subtitle: 'Multi-Year High-Production Documentary Engine',
-    icon: 'Film',
-    highlight: 'Refit Diaries · Fireside Chats · Monthly Sat Updates',
-    detail:
-      'Raw, authentic storytelling built for your channels: Spanish boatyard refit episodes, pre-departure Fireside Chats with Carlos, and monthly satellite-linked ocean dispatches.',
-  },
-  {
-    id: 'vip-hospitality',
-    title: 'Ultimate VIP Hospitality',
-    subtitle: "Les Sables-d'Olonne Start & Finish Line Access",
+    id: 'cultural-trilogy',
+    title: {
+      es: 'Relato Cultural Elcano · Ugarte · 2030',
+      eu: 'Elkano · Ugarte · 2030 Kultur Kontakizuna',
+      en: 'Elcano · Ugarte · 2030 Cultural Trilogy',
+    },
+    subtitle: {
+      es: 'Puente vivo con Itsasmuseum Bilbao y Elkano Fundazioa',
+      eu: 'Zubia Itsasmuseum Bilbao eta Elkano Fundazioarekin',
+      en: 'Living Bridge With Itsasmuseum Bilbao & Elkano Fundazioa',
+    },
     icon: 'Compass',
-    highlight: 'Exclusive Skipper’s Dinner & Private Hospitality',
-    detail:
-      'Host executives and key clients inside private Les Sables-d’Olonne dockside spaces, attend the intimate pre-departure Skipper’s Dinner, and celebrate in your dedicated finish-line lounge.',
+    highlight: {
+      es: 'Legado Documental e Historiografía Marítima Vasca',
+      eu: 'Euskal Itsasondarearen Dokumental eta Artxiboa',
+      en: 'Museum Exhibitions & Centennial Basque Maritime Archive',
+    },
+    detail: {
+      es: 'Exposiciones itinerantes entre Getaria, Getxo, Donostia, Pasaia y Bilbao conectando físicamente el Euskadi Europa 93 BBK con la expedición 2030 y la gesta de Elcano.',
+      eu: 'Getaria, Getxo, Donostia, Pasaia eta Bilbo lotuko dituzten erakusketak, Euskadi Europa 93 BBK eta 2030eko erronka uztartuz.',
+      en: 'Joint exhibitions linking Getaria, Bilbao’s Itsasmuseum (home of Euskadi Europa 93 BBK), Pasaia, and Les Sables-d’Olonne in one continuous narrative.',
+    },
   },
   {
-    id: 'thought-leadership',
-    title: 'Corporate & Thought Leadership',
-    subtitle: 'Executive Keynotes & Team Resilience Workshops',
-    icon: 'Mic',
-    highlight: 'Pre-Race & Post-Race Annual Speaking Slate',
-    detail:
-      'Carlos translates solo navigation, extreme risk preparation, and 250-day mental endurance into unforgettable corporate leadership talks before departure and after landfall.',
+    id: 'co-skipper-media',
+    title: {
+      es: 'Motor Mediático Multi-Año y “GGR Window”',
+      eu: 'Urte Anitzeko Dokumental eta Sare Motorra',
+      en: 'Multi-Year Content Engine & “GGR Window”',
+    },
+    subtitle: {
+      es: 'Web de aventuras de Carlos + diarios de refit + directos',
+      eu: 'Carlosen abentura-weba + refit egunerokoa + zuzeneko konexioak',
+      en: 'Personal Chronicle Hub + Refit Diaries + Monthly Sat Feeds',
+    },
+    icon: 'Film',
+    highlight: {
+      es: 'Audiencia GGR en Máximos Históricos Rumbo a 2030',
+      eu: 'GGR Audientzia Inoizko Gorenean 2030erantz',
+      en: 'Booming Audience Verified by Meltwater & 2026 Live Surge',
+    },
+    detail: {
+      es: 'Desde la web personal previa y vídeos de preparación hasta entregas de cine 16mm en puertas oceánicas y visibilidad internacional en español, euskera e inglés.',
+      eu: 'Aurretiazko web pertsonaletik eta prestaketa bideoetatik ozeano-ateetako 16mm-ko entrega zinematografikoetaraino, hiru hizkuntzatan.',
+      en: 'Trilingual media pipeline (ES/EU/EN) running from pre-refit stories through 16mm/digital film drops at Cape Town and Hobart.',
+    },
   },
   {
-    id: 'product-validation',
-    title: 'Product Integration & Testing',
-    subtitle: 'Extreme Real-World R&D Validation',
+    id: 'basque-economy',
+    title: {
+      es: 'Diplomacia Basque Country e Industria Naval',
+      eu: 'Basque Country Diplomazia eta Itsas Industria',
+      en: 'Basque Country Diplomacy & Marine Yards',
+    },
+    subtitle: {
+      es: 'Refit en astilleros cantábricos y proyección internacional',
+      eu: 'Euskal ontzioletako lana eta nazioarteko turismo-sustapena',
+      en: 'Local Yard Execution & Global Destination Positioning',
+    },
     icon: 'ShieldCheck',
-    highlight: 'Tested in 60-Knot Southern Ocean Conditions',
-    detail:
-      'Outdoor apparel, technical hardware, marine tools, or nutrition products are integrated directly into Carlos’s mandatory kit and stress-tested at Point Nemo and Cape Horn.',
+    highlight: {
+      es: 'Retorno Directo al Clúster Marítimo y Turismo de Calidad',
+      eu: 'Itsas Klusterrerako eta Kalitatezko Turismoarako Itzulera',
+      en: 'Direct Economic Return to Basque Maritime Engineering',
+    },
+    detail: {
+      es: 'Priorizar ingeniería, velería, carpintería de ribera y equipamiento técnico dentro del ecosistema industrial vasco para que cada euro del refit refuerce tejido productivo propio.',
+      eu: 'Euskal ontzigintza, belagintza eta ingeniaritza lehenestea refit prozesuan, inbertsioaren zatirik handiena bertan geratzeko.',
+      en: 'Anchoring refit craftsmanship, sailmaking, rigging engineering, and expedition provisions inside the Basque maritime ecosystem.',
+    },
   },
   {
-    id: 'legacy-philanthropy',
-    title: 'Legacy & Ocean Philanthropy',
-    subtitle: 'Purpose-Driven School & Charity Activation',
+    id: 'hospitality-start',
+    title: {
+      es: 'Hospitalidad VIP en Les Sables-d’Olonne y Llegada',
+      eu: 'VIP Harrera Les Sables-d’Olonnen eta Euskadin',
+      en: 'Les Sables-d’Olonne Diplomatic & Finish Hospitality',
+    },
+    subtitle: {
+      es: 'Mismo escenario francés donde brilló Ugarte hace 37 años',
+      eu: 'Duela 37 urte Ugartek distira egin zuen toki bera',
+      en: 'Start Line Delegation (240K+ Visitors) & Basque Welcome',
+    },
+    icon: 'Mic',
+    highlight: {
+      es: 'Cumbre Empresarial y Cultural en la Villa de Salida',
+      eu: 'Erakunde eta Enpresa Ordezkaritza Irteera Herrian',
+      en: 'Executive & Diplomatic Hosting at Race Village + Return',
+    },
+    detail: {
+      es: 'Espacio de representación institucional y encuentros comerciales en la Villa GGR (240.000 visitantes en 2022–23), culminando con la escala triunfal en puertos vascos en 2031.',
+      eu: 'Ordezkaritza-gunea GGR irteera herrian (240.000 bisitari) eta 2031ko Euskadiko portuetako harrera instituzionala.',
+      en: 'Institutional hosting at the 240,000-visitor Race Village alongside Basque business delegations, culminating in a homecoming tour across Basque ports.',
+    },
+  },
+  {
+    id: 'ikastolas-youth',
+    title: {
+      es: 'Programa Educativo en Ikastolas y Eskolak',
+      eu: 'Ikastola eta Eskola Sareko Hezkuntza Programa',
+      en: 'Youth STEM & Ocean Education (Ikastolak)',
+    },
+    subtitle: {
+      es: 'Astronomía náutica, ciencia climática y valores en euskera',
+      eu: 'Itsas astronomia, zientzia eta euskal balioak ikasgeletan',
+      en: 'Celestial Math, Ocean Ecology & analog Grit in Classrooms',
+    },
     icon: 'HeartHandshake',
-    highlight: 'Youth Maritime Education & CSR Alignment',
-    detail:
-      'Co-design educational outreach connecting schools and charitable partners directly to Carlos’s analog voyage, elevating your corporate social responsibility narrative worldwide.',
+    highlight: {
+      es: 'Conexión Radio SSB y Material Didáctico Trilingüe',
+      eu: 'Irrati Konexioak eta Material Didaktiko Hirueleduna',
+      en: 'Classroom SSB Connects & Trilingual Educational Kits',
+    },
+    detail: {
+      es: 'Unidades didácticas sobre Elcano, Ugarte, física de las mareas y cálculo con sextante para centros escolares de Bizkaia, Gipuzkoa y Álava durante todo el curso 2030–31.',
+      eu: 'Elkano, Ugarte, mareen fisika eta sestante bidezko kalkulua Bizkaiko, Gipuzkoako eta Arabako ikastetxeetan 2030–31 ikasturtean zehar.',
+      en: 'Hands-on curriculum modules on Elcano, Ugarte, ocean meteorology, and sextant geometry for schools across Bizkaia, Gipuzkoa, and Araba.',
+    },
   },
 ];
 
 export const SUPPORTING_TIERS: SupportingTier[] = [
   {
-    id: 'team-partner',
-    name: 'Team Partner',
-    badge: 'STRATEGIC PORTFOLIO',
-    allocation: '€35,000 – €75,000 Package',
-    summary:
-      'Prominent supporting branding on the hull aft quarters, official crew kit, digital campaign hub, and invited hospitality access at Les Sables-d’Olonne.',
+    id: 'co-anchor-bbk',
+    name: {
+      es: 'Co-Patrono “Modelo BBK”',
+      eu: 'Ko-Babesle “BBK Eredua”',
+      en: 'Co-Anchor Partner (“BBK Model”)',
+    },
+    badge: {
+      es: 'ALIANZA HISTÓRICA 1993',
+      eu: '1993KO ALIANTZA BERRITUA',
+      en: 'RENEWED 1993 ALLIANCE',
+    },
+    allocation: {
+      es: '€50,000 – €95,000 · Co-Denominación',
+      eu: '€50.000 – €95.000 · Ko-Izena',
+      en: '€50,000 – €95,000 · Co-Naming',
+    },
+    summary: {
+      es: 'Al igual que BBK acompañó al Gobierno Vasco en el Euskadi Europa 93 BBK, una fundación, entidad financiera o grupo tractor vasco comparte protagonismo en casco y relato.',
+      eu: '1993an BBK-k Eusko Jaurlaritzarekin egin bezala, euskal fundazio edo talde industrial batek protagonismoa partekatzen du kroskoan eta kontakizunean.',
+      en: 'Echoing how BBK co-anchored Euskadi Europa 93 BBK alongside Gobierno Vasco, one flagship Basque foundation or industrial group shares hull and media billing.',
+    },
     deliverables: [
-      'Secondary hull branding & crew foul-weather kit placement',
-      'Co-branded digital campaign stories & film-gate mentions',
-      'VIP launch passes & skipper meet-and-greet access',
-      'Full commercial licensing of refit & ocean photography',
+      {
+        es: 'Presencia co-titular en aletas del casco y traje oceánico del patrón',
+        eu: 'Kroskoaren atzealdean eta patroiaren ekipoan baterako presentzia',
+        en: 'Co-headline placement on aft hull quarters & skipper ocean foulies',
+      },
+      {
+        es: 'Ciclo conjunto de conferencias y actos en Itsasmuseum Bilbao / Donostia',
+        eu: 'Hitzaldi eta ekitaldi zikloa Itsasmuseum Bilbaon eta Donostian',
+        en: 'Executive speaking & civic events across Bilbao, Donostia & Vitoria-Gasteiz',
+      },
+      {
+        es: 'Derechos completos de archivo documental en 16mm y fotografía austral',
+        eu: '16mm-ko dokumental-artxibo eta ozeano-argazkien eskubide osoak',
+        en: 'Full commercial licensing of Southern Ocean photography & refit films',
+      },
+      {
+        es: 'Delegación VIP privada en Les Sables-d’Olonne (salida y llegada)',
+        eu: 'VIP ordezkaritza pribatua Les Sables-d’Olonneko irteera eta helmugan',
+        en: 'Private VIP hospitality delegation at Les Sables start & finish',
+      },
     ],
     accent: 'brass',
   },
   {
-    id: 'official-supplier',
-    name: 'Official Supplier',
-    badge: 'CATEGORY EXCLUSIVITY',
-    allocation: 'Equipment, Sails, Safety or Provisions + Activation',
-    summary:
-      'Exclusive category ownership for brands supplying essential expedition hardware—Dacron sails, windvane systems, safety rafts, foul-weather gear, or freeze-dried nutrition.',
+    id: 'basque-cluster-supplier',
+    name: {
+      es: 'Proveedor Oficial Clúster Naval Vasco',
+      eu: 'Euskal Itsas Klusterraren Hornitzailea',
+      en: 'Basque Cluster Official Supplier',
+    },
+    badge: {
+      es: 'EXCLUSIVIDAD DE CATEGORÍA',
+      eu: 'KATEGORIA ESKLUSIBOA',
+      en: 'CATEGORY EXCLUSIVITY',
+    },
+    allocation: {
+      es: 'Equipamiento Técnico / Suministros + Activación',
+      eu: 'Ekipamendu Teknikoa / Hornidura + Aktibazioa',
+      en: 'Equipment, Sails, Gear or Nutrition + Activation',
+    },
+    summary: {
+      es: 'Exclusividad sectorial para empresas de ingeniería marítima, velería, ropa térmica, herramientas, óptica o alimentación liofilizada probada en condiciones límite de 1968.',
+      eu: 'Esklusibotasuna itsas ingeniaritza, arropa tekniko, erreminta edo elikagai-enpresentzat, 1968ko baldintza gogorrenetan probatua.',
+      en: 'Sector exclusivity for Basque or international brands supplying foul-weather gear, Dacron sails, mechanical hardware, tools, or expedition nutrition.',
+    },
     deliverables: [
-      '"Official Supplier to Carlos Torre GGR 2030" category exclusivity',
-      'Product-in-action documentary footage from the Southern Ocean',
-      'Technical case-study validation from 30,000 solo miles',
-      'Logo placement across website, race media kit & boat deck hatch',
+      {
+        es: 'Sello “Proveedor Técnico Oficial Minnehaha Euskadi GGR 2030”',
+        eu: '“Minnehaha Euskadi GGR 2030 Hornitzaile Ofiziala” zigilua',
+        en: 'Exclusive “Official Supplier to Minnehaha Euskadi GGR 2030” category lock',
+      },
+      {
+        es: 'Validación extrema R&D documentada a 60 nudos en Cabo de Hornos',
+        eu: '60 korapiloko haizeetan frogatutako I+G baliozkotze dokumentala',
+        en: 'Documented R&D durability proof recorded through Point Nemo & Cape Horn',
+      },
+      {
+        es: 'Integración en la web personal de Carlos Torre y capítulos de refit',
+        eu: 'Carlosen web pertsonalean eta refit bideoetan agerpen teknikoa',
+        en: 'Feature case studies in Carlos’s adventure site & YouTube refit episodes',
+      },
+      {
+        es: 'Emblema en escotilla de cubierta y kit técnico oficial',
+        eu: 'Emblema ontziko eskotilan eta ekipamendu ofizialean',
+        en: 'Logo placement on deck hatch & partner technical dossier',
+      },
     ],
     accent: 'flare',
   },
   {
-    id: 'preferred-supplier',
-    name: 'Preferred Supplier',
-    badge: 'DIGITAL & SUPPORTER ACCESS',
-    allocation: '€5,000 – €15,000 / Services',
-    summary:
-      'Accessible entry-level commercial partnership offering direct association with Carlos’s campaign across digital media, newsletters, and supporter merchandise.',
+    id: 'cultural-institutional-partner',
+    name: {
+      es: 'Socio Cultural / Ayuntamientos y Clubes',
+      eu: 'Kultur Bazkidea / Udalak eta Klubak',
+      en: 'Cultural, Municipal & Maritime Club Partner',
+    },
+    badge: {
+      es: 'RED TERRITORIAL EUSKADI',
+      eu: 'LURRALDE SAREA EUSKADI',
+      en: 'BASQUE NETWORK TIER',
+    },
+    allocation: {
+      es: '€5,000 – €20,000 / Convenio Institucional',
+      eu: '€5.000 – €20.000 / Erakunde Hitzarmena',
+      en: '€5,000 – €20,000 / Institutional Accord',
+    },
+    summary: {
+      es: 'Diseñado para puertos históricos, ayuntamientos costeros, clubes náuticos y entidades culturales que deseen formar parte oficial de la gesta y acoger al barco tras el refit.',
+      eu: 'Portu historiko, kostaldeko udal, klub nautiko eta kultur elkarteentzat pentsatua, zeharkaldian eta aurkezpenetan parte hartzeko.',
+      en: 'Designed for coastal municipalities, maritime museums, yacht clubs, and cultural institutions hosting sea-trial stopovers and community events.',
+    },
     deliverables: [
-      'Brand crest on official campaign website & partner roster',
-      'Recognition across supporter apparel & refit progress updates',
-      'Quarterly campaign briefing & social tag amplification',
-      'Invitation to pre-departure virtual Fireside Chat',
+      {
+        es: 'Escudo en el muro oficial de aliados, mapa de ruta y crónicas sociales',
+        eu: 'Aliatuen horma ofizialean, mapan eta kronika sozialetan presentzia',
+        en: 'Institutional crest across website, route briefs & supporter communications',
+      },
+      {
+        es: 'Encuentro con el patrón y jornada de puertas abiertas antes de partir',
+        eu: 'Patroiarekin topaketa eta ate irekiak itsasoratu aurretik',
+        en: 'Dedicated skipper appearance & local boat stopover reception',
+      },
+      {
+        es: 'Acceso trimestral al avance del presupuesto auditado y calendario de refit',
+        eu: 'Hiruhileko txosten zehatzak aurrekontuaz eta refit egutegiaz',
+        en: 'Quarterly campaign audit briefings & Fireside Chat invitations',
+      },
+      {
+        es: 'Conexión educativa exclusiva para escuelas locales del municipio',
+        eu: 'Herriko ikastetxeentzako hezkuntza-konexio zuzena',
+        en: 'Local school curriculum activation linking town & Southern Ocean',
+      },
     ],
     accent: 'mist',
   },
 ];
 
-export const NAUTICAL_MILE_MILESTONES = [
-  { nm: 25, eur: 250, unlocks: 'Paper Ocean Charts & Nautical Almanac Set' },
-  { nm: 100, eur: 1000, unlocks: 'Heavy-Duty Storm Hatch & Bronze Deadlight Refit' },
-  { nm: 250, eur: 2500, unlocks: 'Custom Mechanical Windvane Self-Steering Spare Kit' },
-  { nm: 500, eur: 5000, unlocks: 'Triple-Stitched Heavy-Weather Ocean Mainsail Panel' },
-  { nm: 1000, eur: 10000, unlocks: 'Full Offshore Safety, Liferaft & EPIRB Commissioning' },
+export const NAUTICAL_MILE_MILESTONES: Array<{
+  nm: number;
+  eur: number;
+  unlocks: LocalizedText;
+}> = [
+  {
+    nm: 25,
+    eur: 250,
+    unlocks: {
+      es: 'Juego de Cartas Oceánicas de Papel y Almanaque Náutico (Regla 1968)',
+      eu: 'Paperezko Ozeano-Kartak eta Almanaka Nautikoa (1968ko Araua)',
+      en: 'Paper Ocean Charts & Nautical Almanac Set (1968 Standard)',
+    },
+  },
+  {
+    nm: 100,
+    eur: 1000,
+    unlocks: {
+      es: 'Escotilla de Tormenta y Portillos Estancos en Bronce',
+      eu: 'Ekaitzerako Eskotila eta Brontzezko Portillo Estankoak',
+      en: 'Heavy-Duty Storm Hatch & Bronze Deadlight Refit',
+    },
+  },
+  {
+    nm: 250,
+    eur: 2500,
+    unlocks: {
+      es: 'Kit de Repuesto para Veleta Mecánica de Viento 1968',
+      eu: '1968ko Haize-Veleta Mekanikoarentzako Ordezko Kit Osoa',
+      en: '1968 Mechanical Windvane Self-Steering Spare Kit',
+    },
+  },
+  {
+    nm: 500,
+    eur: 5000,
+    unlocks: {
+      es: 'Paño Reforzado de Vela Mayor Oceánica con Emblema Euskadi',
+      eu: 'Ozeano Bela Nagusiko Oihal Indartua Euskadi Ikurrarekin',
+      en: 'Triple-Stitched Heavy-Weather Ocean Mainsail Panel',
+    },
+  },
+  {
+    nm: 1000,
+    eur: 10000,
+    unlocks: {
+      es: 'Balsa Salvavidas Oceánica, Radiobaliza Precintada y Seguridad Total',
+      eu: 'Salbamendu Baltsa Ozeanikoa eta Segurtasun Ziurtagiri Osoa',
+      en: 'Full Offshore Safety, Liferaft & Sealed Emergency Commissioning',
+    },
+  },
 ];

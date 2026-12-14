@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CAMPAIGN_META, ODYSSEY_BENEFITS, SUPPORTING_TIERS } from './data/campaignData';
+import { t, UI_COPY, type Lang } from './lib/i18n';
+import { SAMPLE_SPONSOR_EMBLEMS } from './lib/sponsorEmblems';
 import { DEFAULT_LOGO_OPTIONS, type LogoRenderOptions } from './lib/yachtGeometry';
+import { BasqueLineageSection } from './components/BasqueLineageSection';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { MediaImpactSection } from './components/MediaImpactSection';
@@ -13,17 +16,24 @@ import { SponsorshipSection } from './components/SponsorshipSection';
 import { Yacht3DAssembly } from './components/Yacht3DAssembly';
 
 export default function App() {
-  const [brandName, setBrandName] = useState('YOUR BRAND');
-  const [sponsorLogoDataUrl, setSponsorLogoDataUrl] = useState<string | null>(null);
-  const [sponsorLogoName, setSponsorLogoName] = useState('');
+  const [lang, setLang] = useState<Lang>('es');
+  const [brandName, setBrandName] = useState(SAMPLE_SPONSOR_EMBLEMS[0].brandName);
+  const [sponsorLogoDataUrl, setSponsorLogoDataUrl] = useState<string | null>(
+    SAMPLE_SPONSOR_EMBLEMS[0].dataUrl
+  );
+  const [sponsorLogoName, setSponsorLogoName] = useState(SAMPLE_SPONSOR_EMBLEMS[0].label);
   const [logoOptions, setLogoOptions] = useState<LogoRenderOptions>(DEFAULT_LOGO_OPTIONS);
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState(
-    'Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)'
-  );
+  const [selectedTier, setSelectedTier] = useState('');
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const openSponsorModal = (tierName?: string) => {
-    if (tierName) setSelectedTier(tierName);
+    setSelectedTier(
+      tierName || `${t(UI_COPY.sponsorship.flagshipTitle, lang)} (€150k–€250k+)`
+    );
     setModalOpen(true);
   };
 
@@ -39,29 +49,32 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#040B14] text-[#F4F1EA]">
       <Navbar
+        lang={lang}
+        onLangChange={setLang}
         brandName={brandName}
         sponsorLogoDataUrl={sponsorLogoDataUrl}
-        onSponsorClick={() =>
-          openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
-        }
+        onSponsorClick={() => openSponsorModal()}
       />
 
       <main>
         <HeroSection
+          lang={lang}
           brandName={brandName}
           sponsorLogoDataUrl={sponsorLogoDataUrl}
-          onSponsorClick={() =>
-            openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
-          }
+          onSponsorClick={() => openSponsorModal()}
         />
 
+        <BasqueLineageSection lang={lang} />
+
         <ScrollMorphStage
+          lang={lang}
           brandName={brandName}
           sponsorLogoDataUrl={sponsorLogoDataUrl}
           onSelectBrandClick={scrollTo3D}
         />
 
         <Yacht3DAssembly
+          lang={lang}
           brandName={brandName}
           onBrandNameChange={setBrandName}
           sponsorLogoDataUrl={sponsorLogoDataUrl}
@@ -69,18 +82,17 @@ export default function App() {
           onSponsorLogoChange={handleSponsorLogoChange}
           logoOptions={logoOptions}
           onLogoOptionsChange={setLogoOptions}
-          onSponsorClick={() =>
-            openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
-          }
+          onSponsorClick={() => openSponsorModal()}
         />
 
-        <RaceCourseSection />
+        <RaceCourseSection lang={lang} />
 
-        <SkipperSection />
+        <SkipperSection lang={lang} />
 
-        <MediaImpactSection />
+        <MediaImpactSection lang={lang} />
 
         <SponsorshipSection
+          lang={lang}
           brandName={brandName}
           onBrandNameChange={setBrandName}
           sponsorLogoDataUrl={sponsorLogoDataUrl}
@@ -89,9 +101,10 @@ export default function App() {
         />
       </main>
 
-      <Footer brandName={brandName} />
+      <Footer lang={lang} brandName={brandName} />
 
       <SponsorInquiryModal
+        lang={lang}
         isOpen={modalOpen}
         initialTier={selectedTier}
         brandName={brandName}
@@ -105,14 +118,13 @@ export default function App() {
         <div className="border-b border-slate-300 pb-3 flex items-center justify-between gap-4">
           <div>
             <div className="text-xs uppercase tracking-widest text-slate-600">
-              Golden Globe Race 2030 · Executive Sponsorship Brief
+              Golden Globe Race 2030 · Euskadi Institutional Pitch · 1522 · 1993 · 2030
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mt-1">
-              {(brandName.trim() || 'YOUR BRAND').toUpperCase()} – {CAMPAIGN_META.skipperName} – Golden Globe Race
+              {(brandName.trim() || 'MINNEHAHA EUSKADI').toUpperCase()} – {CAMPAIGN_META.skipperName} – GGR 2030
             </h1>
             <p className="text-sm text-slate-700 mt-1">
-              30,000 Nautical Miles · Solo, Non-Stop, Pre-1988 Technology · Start: {CAMPAIGN_META.startDateLabel} (
-              {CAMPAIGN_META.startPort})
+              30,000 NM · Solo, Non-Stop · Pre-1988 Hull Design · 1968 Technology Only · Start: {CAMPAIGN_META.startDateLabel} ({CAMPAIGN_META.startPort})
             </p>
           </div>
           {sponsorLogoDataUrl && (
@@ -126,33 +138,33 @@ export default function App() {
 
         <div className="grid grid-cols-2 gap-4 text-xs text-slate-800">
           <div>
-            <h2 className="font-bold text-sm mb-1">The Odyssey Partner (Exclusive Title)</h2>
+            <h2 className="font-bold text-sm mb-1">Basque Continuity &amp; Alianza Euskadi Odyssey</h2>
             <p>
-              Investment: €150,000 – €250,000+ (plus mandatory GGR Sponsor Supplement AU$14,000 / AU$22,000 late).
-              Target Yacht: Cape George 36 or Endurance 35 (2027 Spanish Refit).
+              Elcano (1522 Nao Victoria) → José Luis de Ugarte (1992–93 Euskadi Europa 93 BBK, Gobierno Vasco + BBK,
+              Itsasmuseum Bilbao) → Carlos Torre (2030 Minnehaha Euskadi). Target: Cape George 36 (e.g. Minnehaha) or Endurance 35.
             </p>
             <ul className="list-disc pl-4 mt-2 space-y-1">
               {ODYSSEY_BENEFITS.map((b) => (
                 <li key={b.id}>
-                  <strong>{b.title}:</strong> {b.subtitle}
+                  <strong>{t(b.title, lang)}:</strong> {t(b.subtitle, lang)}
                 </li>
               ))}
             </ul>
           </div>
           <div>
-            <h2 className="font-bold text-sm mb-1">Supporting Tiers &amp; Media Proof</h2>
+            <h2 className="font-bold text-sm mb-1">Audited Growth, Pre-1988/1968 Rules &amp; Tiers</h2>
             <p>
-              2018 Golden Globe Race PR Value: $185M · 45M Facebook users reached · 250+ solo ocean days.
+              PR Value: €213M in 2022–23 (+30% vs 2018&apos;s $185M), 240,000 Les Sables visitors, 19M web views, plus 2026 live GGR Window surge. Budget: €150,000 – €250,000+ (+ AU$14k / AU$22k GGR fee).
             </p>
             <ul className="list-disc pl-4 mt-2 space-y-1">
-              {SUPPORTING_TIERS.map((t) => (
-                <li key={t.id}>
-                  <strong>{t.name}:</strong> {t.allocation}
+              {SUPPORTING_TIERS.map((tier) => (
+                <li key={tier.id}>
+                  <strong>{t(tier.name, lang)}:</strong> {t(tier.allocation, lang)}
                 </li>
               ))}
             </ul>
             <p className="mt-3">
-              Skipper: Carlos Torre (Spain, 43,500 NM ocean / 10,000 NM solo). Links: {CAMPAIGN_META.ggrProfileUrl}
+              Skipper: Carlos Torre (43,500 NM ocean / 10,000 NM solo). Official Profile: {CAMPAIGN_META.ggrProfileUrl}
             </p>
           </div>
         </div>

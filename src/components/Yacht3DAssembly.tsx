@@ -12,12 +12,14 @@ import {
   Plus,
   RotateCcw,
   Sailboat,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
   Wind,
 } from 'lucide-react';
 import { HULL_SWATCHES, YACHT_SPECS } from '../data/campaignData';
+import { t, UI_COPY, type Lang, type LocalizedText } from '../lib/i18n';
 import { SAMPLE_SPONSOR_EMBLEMS } from '../lib/sponsorEmblems';
 import {
   buildComplexYacht,
@@ -31,6 +33,7 @@ import {
 } from '../lib/yachtGeometry';
 
 interface Yacht3DAssemblyProps {
+  lang: Lang;
   brandName: string;
   onBrandNameChange: (name: string) => void;
   sponsorLogoDataUrl: string | null;
@@ -46,26 +49,69 @@ type LightingMood = 'dawn' | 'drydock' | 'storm';
 
 const CAMERA_PRESETS: Record<
   CameraPreset,
-  { label: string; theta: number; phi: number; radius: number; targetY: number; targetX: number }
+  { label: LocalizedText; theta: number; phi: number; radius: number; targetY: number; targetX: number }
 > = {
-  hero: { label: '3/4 Hero', theta: 0.68, phi: 1.24, radius: 22.0, targetX: 0.2, targetY: 4.15 },
-  hullLogo: { label: 'Hull Logo', theta: 0.08, phi: 1.42, radius: 8.8, targetX: 0.65, targetY: 0.45 },
-  portSide: { label: 'Port Exterior', theta: 2.96, phi: 1.28, radius: 18.5, targetX: 0.2, targetY: 3.6 },
-  sailCrest: { label: 'Sail Crest', theta: 0.06, phi: 1.32, radius: 15.5, targetX: -0.4, targetY: 5.2 },
-  stern: { label: 'Windvane Stern', theta: -0.95, phi: 1.25, radius: 14.5, targetX: -2.2, targetY: 2.2 },
-  bow: { label: 'Bow & Rig', theta: 1.15, phi: 1.26, radius: 16.5, targetX: 1.6, targetY: 3.4 },
+  hero: {
+    label: { es: 'Héroe 3/4', eu: '3/4 Ikuspegia', en: '3/4 Hero' },
+    theta: 0.68,
+    phi: 1.24,
+    radius: 22.0,
+    targetX: 0.2,
+    targetY: 4.15,
+  },
+  hullLogo: {
+    label: { es: 'Nombre en Casco', eu: 'Izena Kroskoan', en: 'Hull Logo' },
+    theta: 0.08,
+    phi: 1.42,
+    radius: 8.8,
+    targetX: 0.65,
+    targetY: 0.45,
+  },
+  portSide: {
+    label: { es: 'Babor Exterior', eu: 'Ababor Kanpoa', en: 'Port Exterior' },
+    theta: 2.96,
+    phi: 1.28,
+    radius: 18.5,
+    targetX: 0.2,
+    targetY: 3.6,
+  },
+  sailCrest: {
+    label: { es: 'Vela Mayor', eu: 'Bela Nagusia', en: 'Sail Crest' },
+    theta: 0.06,
+    phi: 1.32,
+    radius: 15.5,
+    targetX: -0.4,
+    targetY: 5.2,
+  },
+  stern: {
+    label: { es: 'Veleta Popa', eu: 'Popa eta Veleta', en: 'Windvane Stern' },
+    theta: -0.95,
+    phi: 1.25,
+    radius: 14.5,
+    targetX: -2.2,
+    targetY: 2.2,
+  },
+  bow: {
+    label: { es: 'Proa y Botalón', eu: 'Branka eta Botaloia', en: 'Bow & Rig' },
+    theta: 1.15,
+    phi: 1.26,
+    radius: 16.5,
+    targetX: 1.6,
+    targetY: 3.4,
+  },
 };
 
-const ASSEMBLY_STEPS = [
-  { threshold: 0.05, label: '01 · Hull & Liner' },
-  { threshold: 0.28, label: '02 · Teak & Coachroof' },
-  { threshold: 0.44, label: '03 · Deck Hardware' },
-  { threshold: 0.56, label: '04 · Windvane & Prop' },
-  { threshold: 0.72, label: '05 · Spars & Rigging' },
-  { threshold: 0.90, label: '06 · Ocean Sea Trial' },
+const ASSEMBLY_STEPS: Array<{ threshold: number; label: LocalizedText }> = [
+  { threshold: 0.05, label: { es: '01 · Casco Pre-88', eu: '01 · 88 Aurreko Kroskoa', en: '01 · Pre-88 Hull' } },
+  { threshold: 0.28, label: { es: '02 · Teca y Caseta', eu: '02 · Teka eta Kabina', en: '02 · Teak & Coachroof' } },
+  { threshold: 0.44, label: { es: '03 · Maniobra', eu: '03 · Maniobra', en: '03 · Deck Hardware' } },
+  { threshold: 0.56, label: { es: '04 · Veleta 1968', eu: '04 · 1968 Veleta', en: '04 · 1968 Windvane' } },
+  { threshold: 0.72, label: { es: '05 · Palo y Jarcia', eu: '05 · Masta eta Jarcia', en: '05 · Spars & Rigging' } },
+  { threshold: 0.90, label: { es: '06 · Rumbo Oceánico', eu: '06 · Ozeanorantz', en: '06 · Ocean Sea Trial' } },
 ];
 
 export function Yacht3DAssembly({
+  lang,
   brandName,
   onBrandNameChange,
   sponsorLogoDataUrl,
@@ -89,7 +135,6 @@ export function Yacht3DAssembly({
   const [loadedLogoImg, setLoadedLogoImg] = useState<HTMLImageElement | null>(null);
   const [dragHover, setDragHover] = useState(false);
 
-  // Refs synced cleanly inside Three.js rAF loop
   const assemblyTargetRef = useRef(1.0);
   const assemblyCurrentRef = useRef(0.16);
   const explodedRef = useRef(false);
@@ -110,7 +155,6 @@ export function Yacht3DAssembly({
   const activeSwatch = HULL_SWATCHES.find((s) => s.id === selectedSwatchId) || HULL_SWATCHES[0];
   const spec = YACHT_SPECS[selectedModel];
 
-  // Decode uploaded / selected DataURL into HTMLImageElement for hi-DPI CanvasTexture rendering
   useEffect(() => {
     if (!sponsorLogoDataUrl) {
       setLoadedLogoImg(null);
@@ -127,7 +171,6 @@ export function Yacht3DAssembly({
     };
   }, [sponsorLogoDataUrl]);
 
-  // First-view auto-assembly trigger
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -149,7 +192,6 @@ export function Yacht3DAssembly({
     return () => obs.disconnect();
   }, []);
 
-  // Auto-assemble loop
   useEffect(() => {
     if (!isAutoPlaying) return;
     let startVal = assemblyCurrentRef.current;
@@ -184,7 +226,6 @@ export function Yacht3DAssembly({
     explodedRef.current = exploded;
   }, [exploded]);
 
-  // Hot-update Exterior Hull & Sail CanvasTextures whenever brand, logo, options, or hull color changes
   useEffect(() => {
     const built = builtRef.current;
     if (!built) return;
@@ -213,7 +254,6 @@ export function Yacht3DAssembly({
     oldSailMap?.dispose();
   }, [brandName, activeSwatch, loadedLogoImg, logoOptions]);
 
-  // Live Lighting Mood switching without scene teardown
   useEffect(() => {
     const lights = sceneLightingRef.current;
     if (!lights) return;
@@ -247,7 +287,6 @@ export function Yacht3DAssembly({
     }
   }, [lightingMood]);
 
-  // Build Three.js Scene per yacht model
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -300,7 +339,6 @@ export function Yacht3DAssembly({
     scene.add(hemi, sun, rim, fill);
     sceneLightingRef.current = { hemi, sun, rim, fill };
 
-    // Drydock Blueprint Grid Floor
     const blueprintGrid = new THREE.GridHelper(34, 34, '#D4A253', '#132B49');
     blueprintGrid.position.y = -1.75;
     const gridMats = Array.isArray(blueprintGrid.material)
@@ -312,7 +350,6 @@ export function Yacht3DAssembly({
     });
     scene.add(blueprintGrid);
 
-    // Custom GLSL Gerstner Ocean + Whitewater Bow Wake Shader
     const oceanGeom = new THREE.PlaneGeometry(92, 92, 72, 72);
     oceanGeom.rotateX(-Math.PI / 2);
     const oceanShaderMat = createOceanShaderMaterial();
@@ -343,7 +380,6 @@ export function Yacht3DAssembly({
       built.sailsGroup
     );
 
-    // Drag-to-orbit pointer controls (NO scroll-wheel capture!)
     let isDragging = false;
     let prevX = 0;
     let prevY = 0;
@@ -391,8 +427,8 @@ export function Yacht3DAssembly({
     window.addEventListener('resize', handleResize);
 
     const phaseEase = (val: number, start: number, end: number) => {
-      const t = THREE.MathUtils.clamp((val - start) / (end - start), 0, 1);
-      return 1 - Math.pow(1 - t, 3);
+      const tNorm = THREE.MathUtils.clamp((val - start) / (end - start), 0, 1);
+      return 1 - Math.pow(1 - tNorm, 3);
     };
 
     let rafId = 0;
@@ -412,7 +448,6 @@ export function Yacht3DAssembly({
       explodedFactorRef.current += ((explodedRef.current ? 1 : 0) - explodedFactorRef.current) * damp;
       const exp = explodedFactorRef.current;
 
-      // Choreographed multi-layer assembly + Exploded Blueprint vertical/radial separation
       const hullP = phaseEase(p, 0.0, 0.22);
       built.hullGroup.visible = hullP > 0.01;
       built.hullGroup.position.y = (1 - hullP) * -1.2 - exp * 1.9;
@@ -444,7 +479,6 @@ export function Yacht3DAssembly({
       built.sailsGroup.position.z = exp * 2.1;
       built.sailsGroup.scale.set(1, Math.max(0.02, sailsP), Math.max(0.05, sailsP));
 
-      // Sea Launch & Ocean Swell Phase (hidden cleanly when Exploded Blueprint is toggled!)
       const seaP = phaseEase(p, 0.88, 1.0) * (1 - exp);
       gridMats.forEach((m) => {
         m.opacity = 0.35 * (1 - seaP);
@@ -456,7 +490,6 @@ export function Yacht3DAssembly({
       oceanMesh.position.y = THREE.MathUtils.lerp(-3.4, -0.18, seaP);
       oceanMesh.visible = seaP > 0.01;
 
-      // Living wind-filled sail cloth breathing oscillation when underway
       if (seaP > 0.08) {
         for (const item of built.sailAnimateables) {
           const posAttr = item.mesh.geometry.attributes.position as THREE.BufferAttribute;
@@ -473,12 +506,10 @@ export function Yacht3DAssembly({
         }
       }
 
-      // Gentle 4.5 deg sailing heel & buoyancy float so exterior hull logo sits high above wave crests
       yachtGroup.rotation.x = THREE.MathUtils.lerp(0, 0.075 + Math.sin(elapsed * 0.85) * 0.02, seaP);
       yachtGroup.rotation.z = THREE.MathUtils.lerp(0, Math.sin(elapsed * 0.68) * 0.018, seaP);
       yachtGroup.position.y = THREE.MathUtils.lerp(0, 0.14 + Math.sin(elapsed * 1.15) * 0.07, seaP);
 
-      // Delta-time independent orbit interpolation (smooth at both 120fps and software WebGL)
       orbitCurrentRef.current.theta += (orbitTargetRef.current.theta - orbitCurrentRef.current.theta) * damp;
       orbitCurrentRef.current.phi += (orbitTargetRef.current.phi - orbitCurrentRef.current.phi) * damp;
       orbitCurrentRef.current.radius += (orbitTargetRef.current.radius - orbitCurrentRef.current.radius) * damp;
@@ -561,12 +592,12 @@ export function Yacht3DAssembly({
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 font-mono-tech text-xs tracking-[0.2em] uppercase text-[#D4A253] mb-3">
               <Sailboat className="w-4 h-4" />
-              Interactive 3D Naval Architecture Studio
+              {t(UI_COPY.studio3d.eyebrow, lang)}
             </div>
             <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold text-[#F4F1EA] leading-[1.05]">
-              Upload Your Brand Logo.
+              {t(UI_COPY.studio3d.headline1, lang)}
               <br />
-              <span className="italic text-[#F0C97E]">See It Sail Around the World.</span>
+              <span className="italic text-[#F0C97E]">{t(UI_COPY.studio3d.headline2, lang)}</span>
             </h2>
           </div>
 
@@ -585,7 +616,7 @@ export function Yacht3DAssembly({
                       : 'text-[#9CB0C9] hover:text-[#F4F1EA]'
                   }`}
                 >
-                  {modelId === 'cape-george-36' ? 'Cape George 36 Cutter' : 'Endurance 35 Ketch'}
+                  {t(UI_COPY.studio3d.modelLabels[modelId], lang)}
                 </button>
               );
             })}
@@ -604,7 +635,7 @@ export function Yacht3DAssembly({
                     alt="Fitted ocean yacht preview"
                     className="max-h-72 rounded-2xl object-cover mb-4 border border-white/10"
                   />
-                  <p className="text-sm text-[#9CB0C9]">Interactive WebGL context unavailable on this device.</p>
+                  <p className="text-sm text-[#9CB0C9]">WebGL 3D</p>
                 </div>
               ) : (
                 <div
@@ -620,10 +651,9 @@ export function Yacht3DAssembly({
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#040B14]/82 border border-white/10 backdrop-blur-md">
                     <Compass className="w-3.5 h-3.5 text-[#D4A253]" />
                     <span className="font-mono-tech text-[10px] sm:text-[11px] text-[#F4F1EA]">
-                      {spec.name} · Drag to Orbit
+                      {spec.name} · {t(UI_COPY.studio3d.dragOrbit, lang)}
                     </span>
                   </div>
-                  {/* Lighting Mood Switcher */}
                   <div className="hidden sm:inline-flex items-center gap-1 p-1 rounded-full bg-[#040B14]/82 border border-white/10 backdrop-blur-md">
                     <Sun className="w-3 h-3 text-[#D4A253] ml-1.5 mr-0.5" />
                     {(['dawn', 'drydock', 'storm'] as LightingMood[]).map((m) => (
@@ -649,6 +679,7 @@ export function Yacht3DAssembly({
                     <button
                       key={presetKey}
                       type="button"
+                      data-preset={presetKey}
                       onClick={() => applyPreset(presetKey)}
                       className={`px-2.5 py-1 rounded-full font-mono-tech text-[10px] sm:text-[11px] backdrop-blur-md transition-colors cursor-pointer shrink-0 ${
                         activePreset === presetKey
@@ -656,7 +687,7 @@ export function Yacht3DAssembly({
                           : 'bg-[#040B14]/75 text-[#9CB0C9] border border-white/10 hover:text-[#F4F1EA]'
                       }`}
                     >
-                      {CAMERA_PRESETS[presetKey].label}
+                      {t(CAMERA_PRESETS[presetKey].label, lang)}
                     </button>
                   ))}
                   <button
@@ -696,7 +727,7 @@ export function Yacht3DAssembly({
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#D4A253] text-[#040B14] font-semibold text-xs hover:bg-[#F0C97E] transition-colors cursor-pointer"
                   >
                     {isAutoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                    {isAutoPlaying ? 'Pause' : 'Auto-Assemble'}
+                    {isAutoPlaying ? t(UI_COPY.studio3d.pause, lang) : t(UI_COPY.studio3d.autoAssemble, lang)}
                   </button>
                   <button
                     type="button"
@@ -715,7 +746,7 @@ export function Yacht3DAssembly({
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    Exploded Blueprint
+                    {t(UI_COPY.studio3d.exploded, lang)}
                   </button>
                   <button
                     type="button"
@@ -728,7 +759,7 @@ export function Yacht3DAssembly({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#081424]/90 border border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA] text-xs cursor-pointer"
                   >
                     <Layers className="w-3.5 h-3.5" />
-                    Bare Hull
+                    {t(UI_COPY.studio3d.bareHull, lang)}
                   </button>
                   <button
                     type="button"
@@ -741,7 +772,7 @@ export function Yacht3DAssembly({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#081424]/90 border border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA] text-xs cursor-pointer"
                   >
                     <Wind className="w-3.5 h-3.5 text-[#E85D2A]" />
-                    Ready to Sail
+                    {t(UI_COPY.studio3d.readyToSail, lang)}
                   </button>
                   <button
                     type="button"
@@ -757,7 +788,7 @@ export function Yacht3DAssembly({
                 </div>
 
                 <span className="font-mono-tech text-xs text-[#F0C97E]">
-                  ASSEMBLY: {Math.round(assembly * 100)}%
+                  {t(UI_COPY.studio3d.assemblyPct, lang)} {Math.round(assembly * 100)}%
                 </span>
               </div>
 
@@ -776,11 +807,11 @@ export function Yacht3DAssembly({
               />
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
-                {ASSEMBLY_STEPS.map((st) => {
+                {ASSEMBLY_STEPS.map((st, idx) => {
                   const done = assembly >= st.threshold;
                   return (
                     <button
-                      key={st.label}
+                      key={idx}
                       type="button"
                       onClick={() => {
                         setIsAutoPlaying(false);
@@ -795,58 +826,73 @@ export function Yacht3DAssembly({
                           : 'bg-[#081424]/65 border-white/5 text-[#9CB0C9]/70'
                       }`}
                     >
-                      {st.label}
+                      {t(st.label, lang)}
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Maritime Heritage Naming Explanation Card ("Minnehaha Euskadi") */}
+              <div className="mt-2 rounded-2xl bg-[#081424]/90 border border-[#157A4B]/40 p-4 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#157A4B]/18 border border-[#157A4B]/45 flex items-center justify-center shrink-0 mt-0.5">
+                  <ShieldCheck className="w-4 h-4 text-[#4ADE80]" />
+                </div>
+                <div className="space-y-1">
+                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#4ADE80]">
+                    {t(UI_COPY.studio3d.provenanceBox.badge, lang)}
+                  </div>
+                  <div className="font-display text-xl font-semibold text-[#F4F1EA]">
+                    {t(UI_COPY.studio3d.provenanceBox.title, lang)}
+                  </div>
+                  <p className="text-xs text-[#9CB0C9] leading-relaxed">
+                    {t(UI_COPY.studio3d.provenanceBox.copy, lang)}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
           {/* Right Column: Sponsor Logo Upload Studio + Spec Card */}
           <div className="lg:col-span-4 flex flex-col gap-5">
-            {/* Sponsor Livery & Logo Uploader */}
             <div className="rounded-3xl bg-[#081424] border border-[#D4A253]/35 p-5 sm:p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2 font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#D4A253]">
                   <Paintbrush className="w-3.5 h-3.5" />
-                  Live Sponsor Livery
+                  {t(UI_COPY.studio3d.liveLiveryTitle, lang)}
                 </div>
                 <span className="font-mono-tech text-[10px] px-2 py-0.5 rounded-full bg-[#E85D2A]/20 text-[#E85D2A] border border-[#E85D2A]/35">
-                  EXTERIOR HULL &amp; SAIL
+                  {t(UI_COPY.studio3d.exteriorBadge, lang)}
                 </span>
               </div>
 
-              {/* Brand Wordmark Input */}
               <div>
                 <label
                   htmlFor="sponsor-brand-input"
                   className="block text-xs font-medium text-[#9CB0C9] mb-1.5"
                 >
-                  Sponsor Brand Name
+                  {t(UI_COPY.studio3d.brandInputLabel, lang)}
                 </label>
                 <input
                   id="sponsor-brand-input"
                   type="text"
-                  maxLength={22}
+                  maxLength={24}
                   value={brandName}
                   onChange={(e) => onBrandNameChange(e.target.value)}
-                  placeholder="Enter Sponsor Name"
+                  placeholder="MINNEHAHA EUSKADI"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-[#D4A253]/35 text-sm font-semibold tracking-wider text-[#F4F1EA] uppercase focus:outline-none focus:border-[#F0C97E]"
                 />
               </div>
 
-              {/* Drag-and-Drop / File Upload Sponsor Logo */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-medium text-[#9CB0C9]">Upload Company Logo (PNG / SVG)</span>
+                  <span className="text-xs font-medium text-[#9CB0C9]">{t(UI_COPY.studio3d.uploadLabel, lang)}</span>
                   {sponsorLogoDataUrl && (
                     <button
                       type="button"
                       onClick={() => onSponsorLogoChange(null, '')}
                       className="inline-flex items-center gap-1 text-[11px] text-[#E85D2A] hover:underline cursor-pointer"
                     >
-                      <Trash2 className="w-3 h-3" /> Clear
+                      <Trash2 className="w-3 h-3" /> {t(UI_COPY.studio3d.clear, lang)}
                     </button>
                   )}
                 </div>
@@ -895,28 +941,34 @@ export function Yacht3DAssembly({
 
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-[#F4F1EA] truncate">
-                      {sponsorLogoDataUrl ? sponsorLogoName || 'Custom Brand Logo' : 'Click or drop logo here'}
+                      {sponsorLogoDataUrl ? sponsorLogoName : t(UI_COPY.studio3d.dropDefault, lang)}
                     </div>
                     <div className="text-[11px] text-[#9CB0C9] truncate">
                       {sponsorLogoDataUrl
-                        ? 'Rendered on exterior hull & both sides of mainsail'
-                        : 'Transparent PNG or crisp SVG recommended'}
+                        ? t(UI_COPY.studio3d.dropSubActive, lang)
+                        : t(UI_COPY.studio3d.dropSubDefault, lang)}
                     </div>
                   </div>
                 </div>
 
-                {/* Instant Sample Emblems */}
+                {/* Basque Concept & Partner Emblems */}
                 <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
-                  <span className="font-mono-tech text-[10px] text-[#9CB0C9] mr-1">Try sample:</span>
+                  <span className="font-mono-tech text-[10px] text-[#9CB0C9] mr-1">
+                    {t(UI_COPY.studio3d.trySample, lang)}
+                  </span>
                   {SAMPLE_SPONSOR_EMBLEMS.map((sample) => (
                     <button
                       key={sample.id}
                       type="button"
                       onClick={() => {
                         onBrandNameChange(sample.brandName);
-                        onSponsorLogoChange(sample.dataUrl, `${sample.label} Emblem`);
+                        onSponsorLogoChange(sample.dataUrl, sample.label);
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#040B14] border border-white/10 hover:border-[#D4A253]/60 text-[11px] text-[#F4F1EA] cursor-pointer transition-colors"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] cursor-pointer transition-colors ${
+                        brandName === sample.brandName
+                          ? 'bg-[#D4A253]/20 border-[#D4A253] text-[#F0C97E]'
+                          : 'bg-[#040B14] border-white/10 hover:border-[#D4A253]/60 text-[#F4F1EA]'
+                      }`}
                     >
                       <img src={sample.dataUrl} alt="" className="w-3.5 h-3.5 object-contain" />
                       {sample.label}
@@ -925,11 +977,10 @@ export function Yacht3DAssembly({
                 </div>
               </div>
 
-              {/* Logo Fine-Tuning Controls (visible when logo loaded, or compact) */}
               {sponsorLogoDataUrl && (
                 <div className="rounded-2xl bg-[#040B14]/75 border border-white/10 p-3.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#9CB0C9]">Logo Scale</span>
+                    <span className="text-[#9CB0C9]">{t(UI_COPY.studio3d.logoScale, lang)}</span>
                     <span className="font-mono-tech text-[#F0C97E]">{logoOptions.scale.toFixed(1)}×</span>
                   </div>
                   <input
@@ -946,7 +997,9 @@ export function Yacht3DAssembly({
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <div>
-                      <span className="block text-[10px] font-mono-tech text-[#9CB0C9] mb-1">HULL FINISH</span>
+                      <span className="block text-[10px] font-mono-tech text-[#9CB0C9] mb-1">
+                        {t(UI_COPY.studio3d.hullFinish, lang)}
+                      </span>
                       <div className="flex rounded-lg bg-[#081424] p-0.5 border border-white/10">
                         {(['original', 'white'] as const).map((tone) => (
                           <button
@@ -959,13 +1012,15 @@ export function Yacht3DAssembly({
                                 : 'text-[#9CB0C9]'
                             }`}
                           >
-                            {tone === 'white' ? 'Mono White' : 'Original'}
+                            {tone === 'white' ? 'White' : 'Original'}
                           </button>
                         ))}
                       </div>
                     </div>
                     <div>
-                      <span className="block text-[10px] font-mono-tech text-[#9CB0C9] mb-1">SAIL FINISH</span>
+                      <span className="block text-[10px] font-mono-tech text-[#9CB0C9] mb-1">
+                        {t(UI_COPY.studio3d.sailFinish, lang)}
+                      </span>
                       <div className="flex rounded-lg bg-[#081424] p-0.5 border border-white/10">
                         {(['original', 'navy'] as const).map((tone) => (
                           <button
@@ -994,26 +1049,27 @@ export function Yacht3DAssembly({
                       }
                       className="accent-[#D4A253]"
                     />
-                    Show brand text alongside logo
+                    {t(UI_COPY.studio3d.showTextToggle, lang)}
                   </label>
                 </div>
               )}
 
-              {/* Hull Color Swatches */}
               <div>
                 <span className="block text-xs font-medium text-[#9CB0C9] mb-2">
-                  Hull Topsides Palette · <strong className="text-[#F4F1EA]">{activeSwatch.name}</strong>
+                  {t(UI_COPY.studio3d.paletteLabel, lang)} ·{' '}
+                  <strong className="text-[#F4F1EA]">{t(activeSwatch.name, lang)}</strong>
                 </span>
                 <div className="flex items-center gap-2.5">
                   {HULL_SWATCHES.map((swatch) => {
                     const selected = swatch.id === selectedSwatchId;
+                    const swatchLabel = t(swatch.name, lang);
                     return (
                       <button
                         key={swatch.id}
                         type="button"
                         onClick={() => setSelectedSwatchId(swatch.id)}
-                        title={swatch.name}
-                        aria-label={`Select ${swatch.name} hull color`}
+                        title={swatchLabel}
+                        aria-label={swatchLabel}
                         className={`w-9 h-9 rounded-full border-2 transition-transform cursor-pointer flex items-center justify-center ${
                           selected
                             ? 'border-[#F0C97E] scale-110 shadow-[0_0_16px_rgba(240,201,126,0.5)]'
@@ -1036,23 +1092,25 @@ export function Yacht3DAssembly({
             <div className="rounded-3xl bg-[#081424] border border-white/10 p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">
               <div>
                 <div className="font-mono-tech text-[11px] uppercase tracking-[0.16em] text-[#D4A253]">
-                  {spec.designer} · {spec.yearDesigned}
+                  {spec.designer} · {t(spec.yearDesigned, lang)}
                 </div>
                 <h3 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-[#F4F1EA]">
                   {spec.name}
                 </h3>
-                <p className="mt-1 text-xs font-medium text-[#F0C97E]">{spec.heritage}</p>
-                <p className="mt-2.5 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">{spec.summary}</p>
+                <p className="mt-1 text-xs font-medium text-[#F0C97E]">{t(spec.heritage, lang)}</p>
+                <p className="mt-2.5 text-xs sm:text-sm text-[#9CB0C9] leading-relaxed">{t(spec.summary, lang)}</p>
 
                 <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-                  {[
-                    ['LOA', spec.loa],
-                    ['Displacement', spec.displacement],
-                    ['Ballast', spec.ballast],
-                    ['Sail Area', spec.sailArea],
-                  ].map(([k, v]) => (
-                    <div key={k} className="rounded-xl bg-[#040B14]/70 border border-white/5 px-3 py-2">
-                      <div className="font-mono-tech text-[10px] text-[#9CB0C9]">{k}</div>
+                  {(
+                    [
+                      [{ es: 'Eslora (LOA)', eu: 'Luzera (LOA)', en: 'LOA' }, spec.loa],
+                      [{ es: 'Desplazamiento', eu: 'Desplazamendua', en: 'Displacement' }, spec.displacement],
+                      [{ es: 'Lastre', eu: 'Lasta', en: 'Ballast' }, spec.ballast],
+                      [{ es: 'Sup. Vélica', eu: 'Bela Azalera', en: 'Sail Area' }, spec.sailArea],
+                    ] as const
+                  ).map(([lbl, v]) => (
+                    <div key={lbl.en} className="rounded-xl bg-[#040B14]/70 border border-white/5 px-3 py-2">
+                      <div className="font-mono-tech text-[10px] text-[#9CB0C9]">{t(lbl, lang)}</div>
                       <div className="mt-0.5 font-semibold text-[#F4F1EA]">{v}</div>
                     </div>
                   ))}
@@ -1065,7 +1123,7 @@ export function Yacht3DAssembly({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#D4A253] to-[#C08935] text-[#040B14] font-semibold text-sm hover:from-[#F0C97E] hover:to-[#D4A253] transition-all cursor-pointer"
               >
                 <Anchor className="w-4 h-4" />
-                Claim Naming Rights on This Yacht
+                {t(UI_COPY.studio3d.claimBtn, lang)}
               </button>
             </div>
           </div>

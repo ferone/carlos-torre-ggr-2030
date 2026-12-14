@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { feature } from 'topojson-client';
 import worldLand from 'world-atlas/land-110m.json';
 import {
+  Anchor,
   Compass,
   Maximize2,
   Navigation,
@@ -12,6 +13,11 @@ import {
   Waves,
 } from 'lucide-react';
 import { ROUTE_LEGS, TECH_RULES, type RouteLeg } from '../data/campaignData';
+import { t, UI_COPY, type Lang } from '../lib/i18n';
+
+interface RaceCourseSectionProps {
+  lang: Lang;
+}
 
 const SVG_W = 1000;
 const SVG_H = 500;
@@ -62,7 +68,6 @@ function ringToSvgPaths(coords: number[][]): string[] {
   return paths;
 }
 
-// Smooth maritime waypoints matching the video course
 const SVG_ROUTE_COORDS: [number, number][] = [
   [-1.8, 46.5],
   [-8.5, 43.2],
@@ -117,7 +122,7 @@ function buildRouteSvgSegments(): string[] {
   return segs;
 }
 
-export function RaceCourseSection() {
+export function RaceCourseSection({ lang }: RaceCourseSectionProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const videoCardRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -157,7 +162,6 @@ export function RaceCourseSection() {
 
   const routeSegments = useMemo(() => buildRouteSvgSegments(), []);
 
-  // Auto-play muted video cleanly when scrolled into viewport
   useEffect(() => {
     const card = videoCardRef.current;
     const vid = videoRef.current;
@@ -209,33 +213,39 @@ export function RaceCourseSection() {
 
   return (
     <section id="race-course" className="relative py-20 sm:py-28 bg-[#060F1C] border-t border-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 font-mono-tech text-xs tracking-[0.2em] uppercase text-[#D4A253] mb-3">
               <Navigation className="w-4 h-4" />
-              30,000 Nautical Miles · Non-Stop East-About
+              {t(UI_COPY.route.eyebrow, lang)}
             </div>
             <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold text-[#F4F1EA] leading-[1.05]">
-              The Race Course &amp;
+              {t(UI_COPY.route.headline1, lang)}
               <br />
-              <span className="italic text-[#F0C97E]">The Great Southern Capes</span>
+              <span className="italic text-[#F0C97E]">{t(UI_COPY.route.headline2, lang)}</span>
             </h2>
           </div>
 
           <div className="grid grid-cols-3 gap-3 sm:gap-4 shrink-0">
-            {[
-              { val: '250+ Days', lbl: 'Estimated Voyage' },
-              { val: '3 Capes', lbl: 'Good Hope · Leeuwin · Horn' },
-              { val: '90 Min', lbl: 'No-Contact Film Gates' },
-            ].map((stat) => (
-              <div key={stat.lbl} className="rounded-2xl bg-[#081424] border border-white/10 px-4 py-3">
+            {UI_COPY.route.stats.map((stat) => (
+              <div key={stat.val} className="rounded-2xl bg-[#081424] border border-white/10 px-4 py-3">
                 <div className="font-display text-xl sm:text-2xl font-semibold text-[#F0C97E]">{stat.val}</div>
-                <div className="text-[11px] text-[#9CB0C9]">{stat.lbl}</div>
+                <div className="text-[11px] text-[#9CB0C9]">{t(stat, lang)}</div>
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Shared Port Continuity Callout */}
+        <div className="rounded-2xl bg-[#081424] border border-[#D4A253]/35 px-5 py-4 flex items-center gap-3.5">
+          <div className="w-9 h-9 rounded-xl bg-[#D4A253]/15 border border-[#D4A253]/40 flex items-center justify-center shrink-0">
+            <Anchor className="w-4 h-4 text-[#F0C97E]" />
+          </div>
+          <p className="text-xs sm:text-sm text-[#F4F1EA]/90 leading-relaxed">
+            {t(UI_COPY.route.lesSablesStrip, lang)}
+          </p>
         </div>
 
         {/* HD Animated Race Course Video Player */}
@@ -270,10 +280,10 @@ export function RaceCourseSection() {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#D4A253] text-[#040B14] font-semibold text-xs sm:text-sm hover:bg-[#F0C97E] transition-colors cursor-pointer"
                 >
                   {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                  {isPlaying ? 'Pause Course Film' : 'Play Course Film'}
+                  {isPlaying ? t(UI_COPY.route.pauseFilm, lang) : t(UI_COPY.route.playFilm, lang)}
                 </button>
                 <span className="font-mono-tech text-xs text-[#9CB0C9] hidden sm:inline">
-                  28s HD Telemetry Loop · Natural Earth Coastlines
+                  {t(UI_COPY.route.telemetryNote, lang)}
                 </span>
               </div>
 
@@ -283,11 +293,10 @@ export function RaceCourseSection() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/15 text-xs text-[#9CB0C9] hover:text-[#F4F1EA] hover:border-[#D4A253] transition-colors cursor-pointer"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
-                Fullscreen
+                {t(UI_COPY.route.fullscreen, lang)}
               </button>
             </div>
 
-            {/* Scrubber Bar */}
             <input
               type="range"
               min={0}
@@ -306,7 +315,6 @@ export function RaceCourseSection() {
               className="w-full accent-[#D4A253] h-1.5 cursor-pointer bg-[#0E1E33] rounded-lg"
             />
 
-            {/* Chapter Jump Chips */}
             <div className="flex flex-wrap gap-2">
               {ROUTE_LEGS.map((leg) => (
                 <button
@@ -319,7 +327,7 @@ export function RaceCourseSection() {
                       : 'bg-[#040B14]/60 border-white/10 text-[#9CB0C9] hover:text-[#F4F1EA]'
                   }`}
                 >
-                  0{leg.id} · {leg.name.split('→')[0].trim()}
+                  0{leg.id} · {t(leg.name, lang).split('→')[0].trim()}
                 </button>
               ))}
             </div>
@@ -331,16 +339,16 @@ export function RaceCourseSection() {
           <div className="lg:col-span-7 rounded-3xl bg-[#040B14] border border-white/10 p-4 sm:p-6 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2 mb-3">
               <span className="font-mono-tech text-xs uppercase tracking-[0.16em] text-[#D4A253]">
-                Interactive Route Map · Click Any Waypoint
+                {t(UI_COPY.route.mapTitle, lang)}
               </span>
-              <span className="font-mono-tech text-[11px] text-[#9CB0C9]">Antarctica Kept to Port</span>
+              <span className="font-mono-tech text-[11px] text-[#9CB0C9]">
+                {t(UI_COPY.route.antarcticaRule, lang)}
+              </span>
             </div>
 
             <div className="relative w-full overflow-hidden rounded-2xl bg-[#061222] border border-white/5">
               <svg viewBox={`0 0 ${SVG_W} ${SVG_H}`} className="w-full h-auto block" role="img" aria-label="Interactive Golden Globe Race course map">
-                {/* Roaring Forties Band */}
                 <rect x={0} y={((72 + 40) / 144) * SVG_H} width={SVG_W} height={(18 / 144) * SVG_H} fill="rgba(232,93,42,0.08)" />
-                {/* Equator */}
                 <line
                   x1={0}
                   y1={SVG_H / 2}
@@ -349,11 +357,9 @@ export function RaceCourseSection() {
                   stroke="rgba(212,162,83,0.22)"
                   strokeDasharray="4 4"
                 />
-                {/* Landmasses */}
                 {landPaths.map((d, i) => (
                   <path key={i} d={d} fill="#112339" stroke="rgba(212,162,83,0.42)" strokeWidth={0.7} />
                 ))}
-                {/* Sailing Track */}
                 {routeSegments.map((d, i) => (
                   <path
                     key={i}
@@ -365,7 +371,6 @@ export function RaceCourseSection() {
                     strokeLinejoin="round"
                   />
                 ))}
-                {/* Interactive Waypoint Pins */}
                 {ROUTE_LEGS.map((leg) => {
                   const [px, py] = projectPoint(leg.lon, leg.lat);
                   const selected = leg.id === activeLeg.id;
@@ -401,42 +406,41 @@ export function RaceCourseSection() {
             </div>
           </div>
 
-          {/* Active Leg Telemetry Briefing Card */}
           <div className="lg:col-span-5 rounded-3xl bg-[#081424] border border-[#D4A253]/30 p-6 sm:p-7 flex flex-col justify-between space-y-5">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#E85D2A] font-semibold">
-                  Leg 0{activeLeg.id} · {activeLeg.estDays}
+                  0{activeLeg.id} · {t(activeLeg.estDays, lang)}
                 </span>
                 <span className="font-mono-tech text-[11px] text-[#9CB0C9]">
-                  {activeLeg.cumulativeNm.toLocaleString('en-US')} NM Cumulative
+                  {activeLeg.cumulativeNm.toLocaleString('en-US')} {t(UI_COPY.route.cumulative, lang)}
                 </span>
               </div>
 
               <h3 className="mt-2 font-display text-3xl font-semibold text-[#F4F1EA] leading-tight">
-                {activeLeg.name}
+                {t(activeLeg.name, lang)}
               </h3>
-              <p className="mt-1 text-xs font-medium text-[#F0C97E]">{activeLeg.region}</p>
-              <p className="mt-4 text-sm text-[#9CB0C9] leading-relaxed">{activeLeg.brief}</p>
+              <p className="mt-1 text-xs font-medium text-[#F0C97E]">{t(activeLeg.region, lang)}</p>
+              <p className="mt-4 text-sm text-[#9CB0C9] leading-relaxed">{t(activeLeg.brief, lang)}</p>
 
               <div className="mt-5 space-y-2.5 text-xs">
                 <div className="rounded-xl bg-[#040B14]/75 border border-white/5 px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <span className="font-mono-tech text-[#9CB0C9] inline-flex items-center gap-1.5">
-                    <Compass className="w-3.5 h-3.5 text-[#D4A253]" /> Coordinates
+                    <Compass className="w-3.5 h-3.5 text-[#D4A253]" /> {t(UI_COPY.route.coordinates, lang)}
                   </span>
                   <span className="font-mono-tech text-[#F4F1EA]">{activeLeg.coordinates}</span>
                 </div>
                 <div className="rounded-xl bg-[#040B14]/75 border border-white/5 px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <span className="font-mono-tech text-[#9CB0C9] inline-flex items-center gap-1.5">
-                    <Waves className="w-3.5 h-3.5 text-[#D4A253]" /> Wind System
+                    <Waves className="w-3.5 h-3.5 text-[#D4A253]" /> {t(UI_COPY.route.windSystem, lang)}
                   </span>
-                  <span className="text-[#F4F1EA] text-right">{activeLeg.windSystem}</span>
+                  <span className="text-[#F4F1EA] text-right">{t(activeLeg.windSystem, lang)}</span>
                 </div>
                 <div className="rounded-xl bg-[#040B14]/75 border border-white/5 px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <span className="font-mono-tech text-[#9CB0C9] inline-flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5 text-[#E85D2A]" /> Sea State
+                    <ShieldAlert className="w-3.5 h-3.5 text-[#E85D2A]" /> {t(UI_COPY.route.seaState, lang)}
                   </span>
-                  <span className="text-[#F4F1EA] text-right">{activeLeg.seaState}</span>
+                  <span className="text-[#F4F1EA] text-right">{t(activeLeg.seaState, lang)}</span>
                 </div>
               </div>
             </div>
@@ -450,7 +454,7 @@ export function RaceCourseSection() {
                 }}
                 className="text-xs font-mono-tech text-[#9CB0C9] hover:text-[#F0C97E] cursor-pointer"
               >
-                ← Prev Sector
+                {t(UI_COPY.route.prevSector, lang)}
               </button>
               <button
                 type="button"
@@ -460,13 +464,13 @@ export function RaceCourseSection() {
                 }}
                 className="text-xs font-mono-tech text-[#D4A253] hover:text-[#F0C97E] font-semibold cursor-pointer"
               >
-                Next Sector →
+                {t(UI_COPY.route.nextSector, lang)}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Pre-1988 Technology Only Deck + Chartroom Key Visual */}
+        {/* Dual-Era GGR Rules: Pre-1988 Hull Design + Strictly 1968 Technology Only */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch rounded-3xl overflow-hidden bg-[#081424] border border-[#D4A253]/25">
           <div className="lg:col-span-5 relative min-h-[280px]">
             <img
@@ -475,9 +479,9 @@ export function RaceCourseSection() {
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#081424] hidden lg:block" />
-            <div className="absolute bottom-4 left-4 px-3 py-1.5 rounded-full bg-[#040B14]/85 border border-[#D4A253]/40 backdrop-blur-md">
+            <div className="absolute bottom-4 left-4 px-3 py-1.5 rounded-full bg-[#040B14]/88 border border-[#D4A253]/45 backdrop-blur-md">
               <span className="font-mono-tech text-[11px] text-[#F0C97E]">
-                Strictly Analog · Zero GPS Plotters
+                {t(UI_COPY.route.rulesBadge, lang)}
               </span>
             </div>
           </div>
@@ -486,31 +490,37 @@ export function RaceCourseSection() {
             <div>
               <div className="inline-flex items-center gap-2 font-mono-tech text-xs uppercase tracking-[0.18em] text-[#D4A253]">
                 <Radio className="w-4 h-4" />
-                The Golden Globe Rules · Retro Challenge
+                {t(UI_COPY.route.rulesEyebrow, lang)}
               </div>
               <h3 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#F4F1EA]">
-                Pre-1988 Technology Only
+                {t(UI_COPY.route.rulesHeadline, lang)}
               </h3>
-              <p className="mt-2 text-sm text-[#9CB0C9]">
-                What takes a modern IMOCA foil racer 70 days takes a GGR skipper 250+ days of pure seamanship—celestial
-                sights, cassette tapes, paper charts, and self-reliance without outside weather routing.
+              <p className="mt-2 text-sm text-[#9CB0C9] leading-relaxed">
+                {t(UI_COPY.route.rulesSubtitle, lang)}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {TECH_RULES.map((rule) => (
+              {TECH_RULES.map((rule, idx) => (
                 <div
-                  key={rule.category}
+                  key={idx}
                   className="rounded-2xl bg-[#040B14]/75 border border-white/10 p-4 space-y-1.5"
                 >
-                  <div className="font-mono-tech text-[11px] uppercase tracking-wider text-[#F0C97E] font-semibold">
-                    {rule.category}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-mono-tech text-[11px] uppercase tracking-wider text-[#F0C97E] font-semibold">
+                      {t(rule.category, lang)}
+                    </div>
+                    <span className="font-mono-tech text-[9px] px-2 py-0.5 rounded-full bg-[#D4A253]/15 border border-[#D4A253]/35 text-[#D4A253]">
+                      {t(rule.eraTag, lang)}
+                    </span>
                   </div>
                   <p className="text-xs text-[#F4F1EA]/90 leading-snug">
-                    <span className="text-[#D4A253] font-semibold">Allowed:</span> {rule.allowed}
+                    <span className="text-[#D4A253] font-semibold">{t(UI_COPY.route.allowed, lang)}</span>{' '}
+                    {t(rule.allowed, lang)}
                   </p>
                   <p className="text-[11px] text-[#9CB0C9] leading-snug">
-                    <span className="text-[#E85D2A] font-semibold">Banned:</span> {rule.banned}
+                    <span className="text-[#E85D2A] font-semibold">{t(UI_COPY.route.banned, lang)}</span>{' '}
+                    {t(rule.banned, lang)}
                   </p>
                 </div>
               ))}

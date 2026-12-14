@@ -11,37 +11,58 @@ import {
   Youtube,
 } from 'lucide-react';
 import { CAMPAIGN_META, SKIPPER_TIMELINE } from '../data/campaignData';
+import { t, UI_COPY, type Lang, type LocalizedText } from '../lib/i18n';
+
+interface SkipperSectionProps {
+  lang: Lang;
+}
 
 interface SkipperPhoto {
   src: string;
   alt: string;
-  caption: string;
+  caption: LocalizedText;
 }
 
 const SKIPPER_PHOTOS: SkipperPhoto[] = [
   {
     src: '/images/carlos/carlos-helm.jpg',
     alt: 'Carlos Torre at the helm in offshore lifejacket',
-    caption: 'Carlos Torre at the wheel — 43,500+ NM ocean & passage experience',
+    caption: {
+      es: 'Carlos Torre al timón — 43.500+ millas oceánicas y travesías de altura',
+      eu: 'Carlos Torre leman — 43.500+ ozeano-milia eta zeharkaldiak',
+      en: 'Carlos Torre at the wheel — 43,500+ NM ocean & passage experience',
+    },
   },
   {
     src: '/images/carlos/carlos-fjord.jpg',
     alt: 'Carlos Torre in Arctic Svalbard fjords',
-    caption: 'High-latitude Svalbard & Norwegian fjord expeditions',
+    caption: {
+      es: 'Expediciones en altas latitudes por Svalbard y los fiordos noruegos',
+      eu: 'Latitude altuetako espedizioak Svalbard eta Norvegiako fiordoetan',
+      en: 'High-latitude Svalbard & Norwegian fjord expeditions',
+    },
   },
   {
     src: '/images/carlos/carlos-tiller.jpg',
     alt: 'Carlos Torre sailing offshore with wooden tiller',
-    caption: 'Traditional wooden tiller seamanship in open ocean swells',
+    caption: {
+      es: 'Navegación tradicional con caña de madera en mar abierto',
+      eu: 'Ohiko egurrezko lemarekin itsas zabalean nabigatzen',
+      en: 'Traditional wooden tiller seamanship in open ocean swells',
+    },
   },
   {
     src: '/images/carlos/carlos-arctic-lookout.jpg',
     alt: 'Carlos Torre scanning pack ice with binoculars aboard Arctic expedition yacht',
-    caption: 'First mate aboard Qilak scanning sea ice across the Barents Sea',
+    caption: {
+      es: 'Primer oficial en el velero polar Qilak vigilando hielo en el Mar de Barents',
+      eu: 'Lehen ofiziala Qilak espedizio-ontzian Barentseko izotza zaintzen',
+      en: 'First mate aboard Qilak scanning sea ice across the Barents Sea',
+    },
   },
 ];
 
-export function SkipperSection() {
+export function SkipperSection({ lang }: SkipperSectionProps) {
   const [lightboxPhoto, setLightboxPhoto] = useState<SkipperPhoto | null>(null);
 
   useEffect(() => {
@@ -75,8 +96,8 @@ export function SkipperSection() {
                 <Expand className="w-3.5 h-3.5 text-[#F0C97E]" />
               </div>
               <div className="absolute bottom-4 left-4 right-4">
-                <div className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#F0C97E]">
-                  Spain · Age {CAMPAIGN_META.ageAtStart} at Race Start
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#F0C97E]">
+                  {t(UI_COPY.skipper.badgePhoto, lang)}
                 </div>
                 <div className="font-display text-2xl font-semibold text-[#F4F1EA]">
                   {CAMPAIGN_META.skipperName}
@@ -131,7 +152,7 @@ export function SkipperSection() {
               </div>
               <div className="absolute bottom-3.5 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono-tech text-[11px] text-[#F4F1EA]">
-                  Arctic &amp; Barents Sea Expeditions · First Mate aboard Qilak
+                  {t(UI_COPY.skipper.qilakCaption, lang)}
                 </span>
                 <span className="font-mono-tech text-[11px] px-2.5 py-0.5 rounded-full bg-[#D4A253]/20 border border-[#D4A253]/40 text-[#F0C97E]">
                   {CAMPAIGN_META.status}
@@ -145,34 +166,27 @@ export function SkipperSection() {
             <div>
               <div className="inline-flex items-center gap-2 font-mono-tech text-xs tracking-[0.2em] uppercase text-[#D4A253] mb-3">
                 <Anchor className="w-4 h-4" />
-                The Skipper · Authentic Ocean Pedigree
+                {t(UI_COPY.skipper.eyebrow, lang)}
               </div>
               <h2 className="font-display text-4xl sm:text-5xl font-semibold text-[#F4F1EA] leading-[1.06]">
-                Forged Across 43,500 Miles
+                {t(UI_COPY.skipper.headline1, lang)}
                 <br />
-                <span className="italic text-[#F0C97E]">From Trade Winds to Pack Ice</span>
+                <span className="italic text-[#F0C97E]">{t(UI_COPY.skipper.headline2, lang)}</span>
               </h2>
             </div>
 
             {/* Verified Sea-Time Metrics */}
             <div className="grid grid-cols-3 gap-3">
-              {[
-                { val: '43,500 NM', label: 'Ocean & Passages' },
-                { val: '10,000 NM', label: 'Single-Handed' },
-                { val: '30,000 NM', label: 'Charter & Expedition' },
-              ].map((m) => (
-                <div key={m.label} className="rounded-2xl bg-[#081424] border border-[#D4A253]/25 p-3.5">
+              {UI_COPY.skipper.metrics.map((m) => (
+                <div key={m.val} className="rounded-2xl bg-[#081424] border border-[#D4A253]/25 p-3.5">
                   <div className="font-display text-2xl sm:text-3xl font-semibold text-[#F0C97E]">{m.val}</div>
-                  <div className="mt-1 text-[11px] text-[#9CB0C9]">{m.label}</div>
+                  <div className="mt-1 text-[11px] text-[#9CB0C9]">{t(m, lang)}</div>
                 </div>
               ))}
             </div>
 
             <p className="text-sm sm:text-base text-[#9CB0C9] leading-relaxed">
-              Inspired from youth by Moitessier, Knox-Johnston, Vito Dumas, Joshua Slocum, and Peter Nichols, Carlos
-              lived five years aboard <em className="text-[#F4F1EA]">Gaia</em> (a 1969 Dufour Arpège 30) and crossed the
-              Atlantic solo in 2014. From Pacific deliveries to Svalbard’s Barents Sea crossings and a 2,000-mile Hobie
-              Cat 15 voyage under a bamboo mast, his career embodies resourcefulness under pressure.
+              {t(UI_COPY.skipper.bioParagraph, lang)}
             </p>
 
             {/* Official Skipper Quotes */}
@@ -180,13 +194,11 @@ export function SkipperSection() {
               <div className="flex items-start gap-3">
                 <Quote className="w-5 h-5 text-[#D4A253] shrink-0 mt-0.5" />
                 <blockquote className="font-display text-xl sm:text-2xl italic text-[#F4F1EA] leading-snug">
-                  “Alone at sea I am at my best. Connected to the elements. No room for complaints or excuses. Just the
-                  honesty of doing what needs to be done.”
+                  {t(UI_COPY.skipper.quote1, lang)}
                 </blockquote>
               </div>
               <p className="text-xs sm:text-sm text-[#9CB0C9] pl-8">
-                “Making it to the start line of the Golden Globe will already feel like victory. Once this is
-                accomplished, sailing around the world feels like a prize well deserved.”
+                {t(UI_COPY.skipper.quote2, lang)}
               </p>
             </div>
 
@@ -199,7 +211,7 @@ export function SkipperSection() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#081424] border border-[#D4A253]/40 text-xs sm:text-sm font-medium text-[#F0C97E] hover:bg-[#D4A253] hover:text-[#040B14] transition-colors"
               >
                 <Globe2 className="w-4 h-4" />
-                Official GGR Profile
+                {t(UI_COPY.skipper.profileLink, lang)}
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
               <a
@@ -218,7 +230,7 @@ export function SkipperSection() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#081424] border border-white/15 text-xs sm:text-sm text-[#F4F1EA] hover:border-[#E85D2A] transition-colors"
               >
                 <Youtube className="w-4 h-4 text-[#E85D2A]" />
-                YouTube Diaries
+                YouTube
               </a>
             </div>
           </div>
@@ -229,9 +241,9 @@ export function SkipperSection() {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
             <div className="inline-flex items-center gap-2 font-mono-tech text-xs uppercase tracking-[0.18em] text-[#D4A253]">
               <Compass className="w-4 h-4" />
-              Ocean Logbook &amp; Campaign Roadmap
+              {t(UI_COPY.skipper.roadmapTitle, lang)}
             </div>
-            <span className="font-mono-tech text-xs text-[#9CB0C9]">{CAMPAIGN_META.refitDeadline}</span>
+            <span className="font-mono-tech text-xs text-[#F0C97E]">{t(UI_COPY.skipper.roadmapBadge, lang)}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -245,8 +257,10 @@ export function SkipperSection() {
                 }`}
               >
                 <div className="font-mono-tech text-[11px] font-semibold text-[#F0C97E]">{item.period}</div>
-                <h3 className="mt-1.5 font-display text-xl font-semibold text-[#F4F1EA] leading-snug">{item.title}</h3>
-                <p className="mt-2 text-xs text-[#9CB0C9] leading-relaxed">{item.detail}</p>
+                <h3 className="mt-1.5 font-display text-xl font-semibold text-[#F4F1EA] leading-snug">
+                  {t(item.title, lang)}
+                </h3>
+                <p className="mt-2 text-xs text-[#9CB0C9] leading-relaxed">{t(item.detail, lang)}</p>
               </div>
             ))}
           </div>
@@ -279,7 +293,7 @@ export function SkipperSection() {
               className="w-full max-h-[75vh] object-contain bg-[#040B14]"
             />
             <div className="p-4 sm:p-5 border-t border-white/10 flex items-center justify-between gap-4">
-              <p className="text-sm text-[#F4F1EA]">{lightboxPhoto.caption}</p>
+              <p className="text-sm text-[#F4F1EA]">{t(lightboxPhoto.caption, lang)}</p>
               <span className="font-mono-tech text-xs text-[#D4A253] shrink-0">Carlos Torre · GGR 2030</span>
             </div>
           </div>

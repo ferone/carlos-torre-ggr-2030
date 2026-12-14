@@ -10,9 +10,11 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CAMPAIGN_META } from '../data/campaignData';
+import { CAMPAIGN_META, SUPPORTING_TIERS } from '../data/campaignData';
+import { t, UI_COPY, type Lang } from '../lib/i18n';
 
 interface SponsorInquiryModalProps {
+  lang: Lang;
   isOpen: boolean;
   initialTier: string;
   brandName: string;
@@ -21,15 +23,8 @@ interface SponsorInquiryModalProps {
   onClose: () => void;
 }
 
-const TIER_OPTIONS = [
-  'Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)',
-  'Team Partner (€35k–€75k)',
-  'Official Supplier (Equipment / Category Exclusivity)',
-  'Preferred Supplier (€5k–€15k)',
-  'Nautical Mile Expedition Patron',
-];
-
 export function SponsorInquiryModal({
+  lang,
   isOpen,
   initialTier,
   brandName,
@@ -37,7 +32,13 @@ export function SponsorInquiryModal({
   onBrandNameChange,
   onClose,
 }: SponsorInquiryModalProps) {
-  const [selectedTier, setSelectedTier] = useState(initialTier || TIER_OPTIONS[0]);
+  const tierOptions = [
+    `${t(UI_COPY.sponsorship.flagshipTitle, lang)} (€150k–€250k+)`,
+    ...SUPPORTING_TIERS.map((tier) => `${t(tier.name, lang)} (${t(tier.allocation, lang)})`),
+    t(UI_COPY.sponsorship.patronTitle, lang),
+  ];
+
+  const [selectedTier, setSelectedTier] = useState(initialTier || tierOptions[0]);
   const [contactName, setContactName] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
@@ -45,28 +46,29 @@ export function SponsorInquiryModal({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (isOpen && initialTier) {
-      setSelectedTier(initialTier);
+    if (isOpen) {
+      setSelectedTier(initialTier || tierOptions[0]);
       setSubmitted(false);
     }
   }, [initialTier, isOpen]);
 
   if (!isOpen) return null;
 
-  const effectiveBrand = brandName.trim() || 'YOUR BRAND';
-  const activeTier = selectedTier || initialTier || TIER_OPTIONS[0];
-  const allOptions = TIER_OPTIONS.includes(activeTier) ? TIER_OPTIONS : [activeTier, ...TIER_OPTIONS];
+  const effectiveBrand = brandName.trim() || 'MINNEHAHA EUSKADI';
+  const activeTier = selectedTier || initialTier || tierOptions[0];
+  const allOptions = tierOptions.includes(activeTier) ? tierOptions : [activeTier, ...tierOptions];
 
   const briefSummary = [
-    `GOLDEN GLOBE RACE 2030 — SPONSORSHIP BRIEF`,
-    `Campaign Title: ${effectiveBrand} – Carlos Torre – Golden Globe Race`,
+    `GOLDEN GLOBE RACE 2030 — EUSKADI INSTITUTIONAL BRIEF`,
+    `Proposed Identity: ${effectiveBrand} – Carlos Torre – Golden Globe Race 2030`,
+    `Lineage: Juan Sebastián Elcano (1522) -> José Luis de Ugarte (Euskadi Europa 93 BBK, 1992–93) -> Carlos Torre (2030)`,
     `Selected Tier: ${activeTier}`,
-    `Skipper: ${CAMPAIGN_META.skipperName} (Spain · Provisional 2030 Entrant)`,
-    `Yacht Target: Cape George 36 or Endurance 35 (2027 Spanish Refit)`,
-    `Start: September 8, 2030 · Les Sables-d'Olonne, France (30,000 NM Solo Non-Stop)`,
+    `GGR Rule Compliance: Pre-1988 Full-Keel Hull Design (Cape George 36 Minnehaha / Endurance 35) · Strictly 1968 Technology`,
+    `Start Port: Les Sables-d'Olonne, France (September 8, 2030) · 30,000 NM Non-Stop Solo`,
+    `Audience Growth: €213M PR Value in 2022–23 (+30%), 240K Village Visitors, 2026 GGR Window Live Surge`,
     contactName ? `Partner Contact: ${contactName}` : '',
     email ? `Contact Email: ${email}` : '',
-    notes ? `Strategic Objectives: ${notes}` : '',
+    notes ? `Strategic Focus: ${notes}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -94,18 +96,17 @@ export function SponsorInquiryModal({
       aria-labelledby="sponsor-modal-title"
     >
       <div className="relative w-full max-w-2xl rounded-3xl bg-[#081424] border border-[#D4A253]/40 shadow-[0_30px_90px_rgba(0,0,0,0.85)] overflow-hidden my-auto">
-        {/* Top Accent Bar */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#D4A253] via-[#F0C97E] to-[#E85D2A]" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#9B1B30] via-[#D4A253] to-[#157A4B]" />
 
         <div className="p-6 sm:p-8 max-h-[88vh] overflow-y-auto">
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 text-[#D4A253] font-mono-tech text-[11px] uppercase tracking-[0.2em]">
                 <Compass className="w-3.5 h-3.5" />
-                Partnership Concierge · GGR 2030
+                {t(UI_COPY.modal.eyebrow, lang)}
               </div>
               <h3 id="sponsor-modal-title" className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#F4F1EA]">
-                Commission Your Campaign Dossier
+                {t(UI_COPY.modal.title, lang)}
               </h3>
             </div>
             <button
@@ -118,7 +119,6 @@ export function SponsorInquiryModal({
             </button>
           </div>
 
-          {/* Live Naming Preview Card */}
           <div className="mt-5 rounded-2xl bg-[#040B14] border border-[#D4A253]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {sponsorLogoDataUrl && (
@@ -130,16 +130,16 @@ export function SponsorInquiryModal({
               )}
               <div className="min-w-0">
                 <div className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#9CB0C9]">
-                  Official Campaign Title Preview
+                  {t(UI_COPY.modal.previewLabel, lang)}
                 </div>
                 <div className="mt-1 font-display text-xl sm:text-2xl text-[#F0C97E] truncate">
-                  {effectiveBrand} – Carlos Torre – Golden Globe Race
+                  {effectiveBrand} – {CAMPAIGN_META.skipperName} – GGR 2030
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs text-[#9CB0C9] shrink-0">
               <Camera className="w-4 h-4 text-[#D4A253]" />
-              <span>Refit 2027 · Race 2030</span>
+              <span>{t(UI_COPY.modal.subReady, lang)}</span>
             </div>
           </div>
 
@@ -148,12 +148,7 @@ export function SponsorInquiryModal({
               <div className="mx-auto w-12 h-12 rounded-full bg-[#D4A253]/20 border border-[#D4A253] flex items-center justify-center">
                 <Check className="w-6 h-6 text-[#F0C97E]" />
               </div>
-              <h4 className="font-display text-2xl text-[#F4F1EA]">Partnership Dossier Prepared</h4>
-              <p className="text-sm text-[#9CB0C9] max-w-md mx-auto leading-relaxed">
-                Your custom brief for <strong className="text-[#F0C97E]">{effectiveBrand}</strong> ({activeTier}) is
-                ready. Save the executive PDF, copy the brief below, or connect directly with Carlos via his official
-                campaign channels.
-              </p>
+              <h4 className="font-display text-2xl text-[#F4F1EA]">{t(UI_COPY.modal.readyTitle, lang)}</h4>
               <pre className="text-left text-xs font-mono-tech bg-[#040B14] border border-white/10 rounded-xl p-4 text-[#F4F1EA]/90 whitespace-pre-wrap">
                 {briefSummary}
               </pre>
@@ -164,7 +159,7 @@ export function SponsorInquiryModal({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D4A253] text-[#040B14] font-semibold text-xs sm:text-sm cursor-pointer hover:bg-[#F0C97E] transition-colors"
                 >
                   {copied ? <Check className="w-4 h-4" /> : <FileDown className="w-4 h-4" />}
-                  {copied ? 'Copied Brief to Clipboard' : 'Copy Executive Brief'}
+                  {copied ? t(UI_COPY.modal.copiedBtn, lang) : t(UI_COPY.modal.copyBtn, lang)}
                 </button>
                 <button
                   type="button"
@@ -172,16 +167,16 @@ export function SponsorInquiryModal({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#D4A253]/40 text-[#F4F1EA] font-medium text-xs sm:text-sm cursor-pointer hover:border-[#F0C97E] transition-colors"
                 >
                   <Printer className="w-4 h-4 text-[#D4A253]" />
-                  Print / Save PDF Brief
+                  {t(UI_COPY.modal.printSaveBtn, lang)}
                 </button>
                 <a
                   href={`mailto:?subject=${encodeURIComponent(
-                    `${effectiveBrand} – Carlos Torre GGR 2030 Sponsorship Inquiry`
+                    `${effectiveBrand} – Carlos Torre GGR 2030 Euskadi Proposal`
                   )}&body=${encodeURIComponent(briefSummary)}`}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA] text-xs sm:text-sm transition-colors"
                 >
                   <Send className="w-4 h-4" />
-                  Open in Email Client
+                  {t(UI_COPY.modal.emailBtn, lang)}
                 </a>
               </div>
               <button
@@ -189,7 +184,7 @@ export function SponsorInquiryModal({
                 onClick={() => setSubmitted(false)}
                 className="text-xs text-[#9CB0C9] underline hover:text-[#F0C97E] cursor-pointer"
               >
-                Edit details
+                {t(UI_COPY.modal.editDetails, lang)}
               </button>
             </div>
           ) : (
@@ -197,19 +192,19 @@ export function SponsorInquiryModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    Brand / Organization Name
+                    {t(UI_COPY.modal.fieldOrg, lang)}
                   </label>
                   <input
                     type="text"
                     value={brandName}
                     onChange={(e) => onBrandNameChange(e.target.value)}
-                    placeholder="e.g. OCEANIC CHRONOMETERS"
+                    placeholder="MINNEHAHA EUSKADI"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    Partnership Tier
+                    {t(UI_COPY.modal.fieldTier, lang)}
                   </label>
                   <select
                     value={activeTier}
@@ -228,27 +223,27 @@ export function SponsorInquiryModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    Your Name &amp; Title
+                    {t(UI_COPY.modal.fieldName, lang)}
                   </label>
                   <input
                     type="text"
                     required
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
-                    placeholder="Elena Vance, VP Brand Partnerships"
+                    placeholder="Ane Etxebarria · Kultur eta Turismo Saila"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    Corporate Email
+                    {t(UI_COPY.modal.fieldEmail, lang)}
                   </label>
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="partnerships@brand.com"
+                    placeholder="instituciones@euskadi.eus"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
                   />
                 </div>
@@ -256,13 +251,13 @@ export function SponsorInquiryModal({
 
               <div>
                 <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                  Activation Focus (Hospitality, Product R&amp;D, Co-Skipper Series, CSR)
+                  {t(UI_COPY.modal.fieldNotes, lang)}
                 </label>
                 <textarea
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Tell us what makes this voyage meaningful for your brand and clients..."
+                  placeholder="Itsasmuseum Bilbao, Elkano Fundazioa, Basque Country..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
                 />
               </div>
@@ -270,7 +265,7 @@ export function SponsorInquiryModal({
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <div className="inline-flex items-center gap-2 text-xs text-[#9CB0C9]">
                   <ShieldCheck className="w-4 h-4 text-[#D4A253]" />
-                  <span>Direct GGR 2030 Campaign Brief · No intermediary</span>
+                  <span>{t(UI_COPY.modal.directNote, lang)}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <button
@@ -279,14 +274,14 @@ export function SponsorInquiryModal({
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 text-[#F4F1EA] text-xs sm:text-sm hover:border-[#D4A253] transition-colors cursor-pointer"
                   >
                     <Printer className="w-4 h-4 text-[#D4A253]" />
-                    Print PDF
+                    {t(UI_COPY.modal.printBtn, lang)}
                   </button>
                   <button
                     type="submit"
                     className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#D4A253] to-[#B9822E] text-[#040B14] font-semibold text-xs sm:text-sm hover:from-[#F0C97E] hover:to-[#D4A253] transition-all cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" />
-                    Generate Sponsor Brief
+                    {t(UI_COPY.modal.submitBtn, lang)}
                   </button>
                 </div>
               </div>
