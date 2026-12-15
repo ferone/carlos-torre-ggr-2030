@@ -3,9 +3,13 @@ import * as THREE from 'three';
 import {
   Anchor,
   Compass,
+  Flag,
   ImagePlus,
   Layers,
+  Maximize2,
+  Minimize2,
   Minus,
+  Mouse,
   Paintbrush,
   Pause,
   Play,
@@ -23,11 +27,15 @@ import { t, UI_COPY, type Lang, type LocalizedText } from '../lib/i18n';
 import { SAMPLE_SPONSOR_EMBLEMS } from '../lib/sponsorEmblems';
 import {
   buildComplexYacht,
+  createGenoaBrandingTexture,
   createHullBrandingTexture,
+  createMoodEnvTexture,
   createOceanShaderMaterial,
   createSailBrandingTexture,
-  createTwilightEnvTexture,
+  createSkyDomeMesh,
+  MOOD_ATMOSPHERES,
   type BuiltYachtMeshes,
+  type LightingMood,
   type LogoRenderOptions,
   type YachtModelId,
 } from '../lib/yachtGeometry';
@@ -39,75 +47,125 @@ interface Yacht3DAssemblyProps {
   sponsorLogoDataUrl: string | null;
   sponsorLogoName: string;
   onSponsorLogoChange: (dataUrl: string | null, fileName: string) => void;
+  genoaLogoDataUrl: string | null;
+  genoaLogoName: string;
+  onGenoaLogoChange: (dataUrl: string | null, fileName: string) => void;
   logoOptions: LogoRenderOptions;
   onLogoOptionsChange: (next: LogoRenderOptions) => void;
   onSponsorClick: () => void;
 }
 
-type CameraPreset = 'hero' | 'hullLogo' | 'portSide' | 'sailCrest' | 'stern' | 'bow';
-type LightingMood = 'dawn' | 'drydock' | 'storm';
+type CameraPreset =
+  | 'hero'
+  | 'sailCrest'
+  | 'genoaFlag'
+  | 'hullLogo'
+  | 'portSide'
+  | 'cockpit'
+  | 'interior'
+  | 'stern'
+  | 'bow';
 
-const CAMERA_PRESETS: Record<
-  CameraPreset,
-  { label: LocalizedText; theta: number; phi: number; radius: number; targetY: number; targetX: number }
-> = {
+interface OrbitState {
+  theta: number;
+  phi: number;
+  radius: number;
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+}
+
+const CAMERA_PRESETS: Record<CameraPreset, { label: LocalizedText } & OrbitState> = {
   hero: {
-    label: { es: 'Héroe 3/4', eu: '3/4 Ikuspegia', en: '3/4 Hero' },
-    theta: 0.68,
-    phi: 1.24,
-    radius: 22.0,
-    targetX: 0.2,
-    targetY: 4.15,
-  },
-  hullLogo: {
-    label: { es: 'Nombre en Casco', eu: 'Izena Kroskoan', en: 'Hull Logo' },
-    theta: 0.08,
-    phi: 1.42,
-    radius: 8.8,
-    targetX: 0.65,
-    targetY: 0.45,
-  },
-  portSide: {
-    label: { es: 'Babor Exterior', eu: 'Ababor Kanpoa', en: 'Port Exterior' },
-    theta: 2.96,
-    phi: 1.28,
-    radius: 18.5,
-    targetX: 0.2,
-    targetY: 3.6,
+    label: { es: '3/4 Mar', eu: '3/4 Itsasoa', en: '3/4 Ocean' },
+    theta: 0.56,
+    phi: 1.38,
+    radius: 24.4,
+    targetX: 0.35,
+    targetY: 5.5,
+    targetZ: 0,
   },
   sailCrest: {
-    label: { es: 'Vela Mayor', eu: 'Bela Nagusia', en: 'Sail Crest' },
-    theta: 0.06,
-    phi: 1.32,
-    radius: 15.5,
-    targetX: -0.4,
-    targetY: 5.2,
+    label: { es: 'Vela Mayor', eu: 'Bela Nagusia', en: 'Main Sail' },
+    theta: 0.08,
+    phi: 1.44,
+    radius: 11.2,
+    targetX: -1.15,
+    targetY: 5.75,
+    targetZ: 0,
+  },
+  genoaFlag: {
+    label: { es: 'Génova · Ikurriña', eu: 'Genova · Ikurriña', en: 'Genoa Flag' },
+    theta: 0.14,
+    phi: 1.45,
+    radius: 10.6,
+    targetX: 3.15,
+    targetY: 4.85,
+    targetZ: 0.25,
+  },
+  hullLogo: {
+    label: { es: 'Nombre Casco', eu: 'Krosko Izena', en: 'Hull Logo' },
+    theta: 0.08,
+    phi: 1.42,
+    radius: 8.6,
+    targetX: 0.65,
+    targetY: 0.48,
+    targetZ: 0,
+  },
+  portSide: {
+    label: { es: 'Babor Exterior', eu: 'Ababor Kanpoa', en: 'Port View' },
+    theta: 2.94,
+    phi: 1.34,
+    radius: 21.5,
+    targetX: 0.2,
+    targetY: 4.65,
+    targetZ: 0,
+  },
+  cockpit: {
+    label: { es: 'Timón y Bañera', eu: 'Lema eta Bainera', en: 'Cockpit Macro' },
+    theta: -0.92,
+    phi: 1.02,
+    radius: 3.95,
+    targetX: -2.85,
+    targetY: 1.16,
+    targetZ: 0.05,
+  },
+  interior: {
+    label: { es: 'Interior Casco', eu: 'Krosko Barnea', en: 'Interior Hull' },
+    theta: -0.78,
+    phi: 0.88,
+    radius: 7.2,
+    targetX: 0.35,
+    targetY: 0.35,
+    targetZ: 0,
   },
   stern: {
-    label: { es: 'Veleta Popa', eu: 'Popa eta Veleta', en: 'Windvane Stern' },
+    label: { es: 'Veleta Popa', eu: 'Popa Veleta', en: 'Windvane' },
     theta: -0.95,
-    phi: 1.25,
-    radius: 14.5,
-    targetX: -2.2,
-    targetY: 2.2,
+    phi: 1.24,
+    radius: 11.5,
+    targetX: -3.1,
+    targetY: 1.85,
+    targetZ: 0,
   },
   bow: {
-    label: { es: 'Proa y Botalón', eu: 'Branka eta Botaloia', en: 'Bow & Rig' },
-    theta: 1.15,
-    phi: 1.26,
-    radius: 16.5,
-    targetX: 1.6,
-    targetY: 3.4,
+    label: { es: 'Proa y Ancla', eu: 'Branka eta Aingura', en: 'Bow Macro' },
+    theta: 0.92,
+    phi: 1.24,
+    radius: 6.4,
+    targetX: 4.75,
+    targetY: 1.32,
+    targetZ: 0,
   },
 };
 
 const ASSEMBLY_STEPS: Array<{ threshold: number; label: LocalizedText }> = [
-  { threshold: 0.05, label: { es: '01 · Casco Pre-88', eu: '01 · 88 Aurreko Kroskoa', en: '01 · Pre-88 Hull' } },
-  { threshold: 0.28, label: { es: '02 · Teca y Caseta', eu: '02 · Teka eta Kabina', en: '02 · Teak & Coachroof' } },
-  { threshold: 0.44, label: { es: '03 · Maniobra', eu: '03 · Maniobra', en: '03 · Deck Hardware' } },
-  { threshold: 0.56, label: { es: '04 · Veleta 1968', eu: '04 · 1968 Veleta', en: '04 · 1968 Windvane' } },
-  { threshold: 0.72, label: { es: '05 · Palo y Jarcia', eu: '05 · Masta eta Jarcia', en: '05 · Spars & Rigging' } },
-  { threshold: 0.90, label: { es: '06 · Rumbo Oceánico', eu: '06 · Ozeanorantz', en: '06 · Ocean Sea Trial' } },
+  { threshold: 0.05, label: { es: '01 · Casco e Interior', eu: '01 · Kroskoa eta Barnea', en: '01 · Hull & Ribs' } },
+  { threshold: 0.28, label: { es: '02 · Teca y Portillos', eu: '02 · Teka eta Portilloak', en: '02 · Teak & Ports' } },
+  { threshold: 0.44, label: { es: '03 · Herrajes y Dorades', eu: '03 · Maniobra', en: '03 · Hardware' } },
+  { threshold: 0.56, label: { es: '04 · Timón y Veleta 68', eu: '04 · Lema eta 68 Veleta', en: '04 · Helm & Vane' } },
+  { threshold: 0.72, label: { es: '05 · Palo y Jarcia', eu: '05 · Masta eta Jarcia', en: '05 · Spars & Rig' } },
+  { threshold: 0.90, label: { es: '06 · Océano y Cielo 3D', eu: '06 · Ozeano eta Zerua', en: '06 · Ocean & Sky' } },
 ];
 
 export function Yacht3DAssembly({
@@ -117,12 +175,16 @@ export function Yacht3DAssembly({
   sponsorLogoDataUrl,
   sponsorLogoName,
   onSponsorLogoChange,
+  genoaLogoDataUrl,
+  genoaLogoName,
+  onGenoaLogoChange,
   logoOptions,
   onLogoOptionsChange,
   onSponsorClick,
 }: Yacht3DAssemblyProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const genoaInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedModel, setSelectedModel] = useState<YachtModelId>('cape-george-36');
   const [selectedSwatchId, setSelectedSwatchId] = useState<string>(HULL_SWATCHES[0].id);
@@ -133,27 +195,80 @@ export function Yacht3DAssembly({
   const [webglError, setWebglError] = useState(false);
   const [activePreset, setActivePreset] = useState<CameraPreset>('hero');
   const [loadedLogoImg, setLoadedLogoImg] = useState<HTMLImageElement | null>(null);
+  const [loadedGenoaImg, setLoadedGenoaImg] = useState<HTMLImageElement | null>(null);
   const [dragHover, setDragHover] = useState(false);
+  const [genoaDragHover, setGenoaDragHover] = useState(false);
+  const [wheelZoomEnabled, setWheelZoomEnabled] = useState(true);
+  const [isFullscreenStudio, setIsFullscreenStudio] = useState(false);
 
   const assemblyTargetRef = useRef(1.0);
   const assemblyCurrentRef = useRef(0.16);
   const explodedRef = useRef(false);
   const explodedFactorRef = useRef(0);
   const hasAutoPlayedOnViewRef = useRef(false);
+  const wheelZoomRef = useRef(true);
+  const moodRef = useRef<LightingMood>('dawn');
 
-  const orbitTargetRef = useRef({ ...CAMERA_PRESETS.hero });
-  const orbitCurrentRef = useRef({ ...CAMERA_PRESETS.hero });
+  const orbitTargetRef = useRef<OrbitState>({
+    theta: CAMERA_PRESETS.hero.theta,
+    phi: CAMERA_PRESETS.hero.phi,
+    radius: CAMERA_PRESETS.hero.radius,
+    targetX: CAMERA_PRESETS.hero.targetX,
+    targetY: CAMERA_PRESETS.hero.targetY,
+    targetZ: CAMERA_PRESETS.hero.targetZ,
+  });
+  const orbitCurrentRef = useRef<OrbitState>({ ...orbitTargetRef.current });
 
   const builtRef = useRef<BuiltYachtMeshes | null>(null);
-  const sceneLightingRef = useRef<{
+  const sceneContextRef = useRef<{
+    renderer: THREE.WebGLRenderer;
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    envTex: THREE.Texture | null;
     hemi: THREE.HemisphereLight;
     sun: THREE.DirectionalLight;
     rim: THREE.DirectionalLight;
     fill: THREE.PointLight;
+    interiorFill: THREE.PointLight;
+    skyMat: THREE.ShaderMaterial;
+    oceanMat: THREE.ShaderMaterial;
   } | null>(null);
 
   const activeSwatch = HULL_SWATCHES.find((s) => s.id === selectedSwatchId) || HULL_SWATCHES[0];
   const spec = YACHT_SPECS[selectedModel];
+
+  useEffect(() => {
+    wheelZoomRef.current = wheelZoomEnabled;
+  }, [wheelZoomEnabled]);
+
+  useEffect(() => {
+    moodRef.current = lightingMood;
+  }, [lightingMood]);
+
+  // Escape exits fullscreen studio cleanly
+  useEffect(() => {
+    if (!isFullscreenStudio) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreenStudio(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFullscreenStudio]);
+
+  // Trigger smooth camera resize whenever fullscreen toggles
+  useEffect(() => {
+    const ctx = sceneContextRef.current;
+    const el = containerRef.current;
+    if (!ctx || !el) return;
+    const tid = window.setTimeout(() => {
+      const w = Math.max(1, el.clientWidth);
+      const h = Math.max(1, el.clientHeight);
+      ctx.camera.aspect = w / h;
+      ctx.camera.updateProjectionMatrix();
+      ctx.renderer.setSize(w, h);
+    }, 40);
+    return () => window.clearTimeout(tid);
+  }, [isFullscreenStudio]);
 
   useEffect(() => {
     if (!sponsorLogoDataUrl) {
@@ -172,6 +287,22 @@ export function Yacht3DAssembly({
   }, [sponsorLogoDataUrl]);
 
   useEffect(() => {
+    if (!genoaLogoDataUrl) {
+      setLoadedGenoaImg(null);
+      return;
+    }
+    let active = true;
+    const img = new Image();
+    img.onload = () => {
+      if (active) setLoadedGenoaImg(img);
+    };
+    img.src = genoaLogoDataUrl;
+    return () => {
+      active = false;
+    };
+  }, [genoaLogoDataUrl]);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const obs = new IntersectionObserver(
@@ -186,7 +317,7 @@ export function Yacht3DAssembly({
           }
         }
       },
-      { threshold: 0.25 }
+      { threshold: 0.2 }
     );
     obs.observe(el);
     return () => obs.disconnect();
@@ -226,6 +357,7 @@ export function Yacht3DAssembly({
     explodedRef.current = exploded;
   }, [exploded]);
 
+  // Hot-update Exterior Hull, Both Mainsail Faces & Both Genoa Faces cleanly on any brand/logo edit
   useEffect(() => {
     const built = builtRef.current;
     if (!built) return;
@@ -237,56 +369,92 @@ export function Yacht3DAssembly({
       loadedLogoImg,
       logoOptions
     );
-    const oldHullMap = built.hullExteriorMat.map;
+    built.hullExteriorMat.map?.dispose();
     built.hullExteriorMat.map = nextHullTex;
     built.hullExteriorMat.needsUpdate = true;
-    oldHullMap?.dispose();
 
-    const nextSailTex = createSailBrandingTexture(
+    const nextStbdSailTex = createSailBrandingTexture(
       brandName,
       activeSwatch.cove,
+      built.mainSailMeta.stbdTri,
       loadedLogoImg,
       logoOptions
     );
-    const oldSailMap = built.mainSailMat.map;
-    built.mainSailMat.map = nextSailTex;
-    built.mainSailMat.needsUpdate = true;
-    oldSailMap?.dispose();
-  }, [brandName, activeSwatch, loadedLogoImg, logoOptions]);
+    built.mainSailStbdMat.map?.dispose();
+    built.mainSailStbdMat.map = nextStbdSailTex;
+    built.mainSailStbdMat.needsUpdate = true;
 
+    const nextPortSailTex = createSailBrandingTexture(
+      brandName,
+      activeSwatch.cove,
+      built.mainSailMeta.portTri,
+      loadedLogoImg,
+      logoOptions
+    );
+    built.mainSailPortMat.map?.dispose();
+    built.mainSailPortMat.map = nextPortSailTex;
+    built.mainSailPortMat.needsUpdate = true;
+
+    const nextStbdGenoaTex = createGenoaBrandingTexture(
+      activeSwatch.cove,
+      built.genoaMeta.stbdTri,
+      loadedGenoaImg,
+      logoOptions.scale
+    );
+    built.genoaStbdMat.map?.dispose();
+    built.genoaStbdMat.map = nextStbdGenoaTex;
+    built.genoaStbdMat.needsUpdate = true;
+
+    const nextPortGenoaTex = createGenoaBrandingTexture(
+      activeSwatch.cove,
+      built.genoaMeta.portTri,
+      loadedGenoaImg,
+      logoOptions.scale
+    );
+    built.genoaPortMat.map?.dispose();
+    built.genoaPortMat.map = nextPortGenoaTex;
+    built.genoaPortMat.needsUpdate = true;
+  }, [brandName, activeSwatch, loadedLogoImg, loadedGenoaImg, logoOptions]);
+
+  // Hot-sync Sky Dome, Ocean Shader, Lights, Fog & PMREM Reflections whenever Mood switches
   useEffect(() => {
-    const lights = sceneLightingRef.current;
-    if (!lights) return;
-    if (lightingMood === 'dawn') {
-      lights.hemi.color.set('#96C2F0');
-      lights.hemi.groundColor.set('#091626');
-      lights.hemi.intensity = 1.15;
-      lights.sun.color.set('#FFE3B3');
-      lights.sun.intensity = 2.4;
-      lights.rim.color.set('#4D8EF7');
-      lights.rim.intensity = 1.45;
-      lights.fill.intensity = 1.1;
-    } else if (lightingMood === 'drydock') {
-      lights.hemi.color.set('#C5D5E8');
-      lights.hemi.groundColor.set('#141E2B');
-      lights.hemi.intensity = 1.45;
-      lights.sun.color.set('#FFF6E8');
-      lights.sun.intensity = 2.1;
-      lights.rim.color.set('#7AA8E8');
-      lights.rim.intensity = 1.25;
-      lights.fill.intensity = 1.4;
-    } else {
-      lights.hemi.color.set('#5C7FA3');
-      lights.hemi.groundColor.set('#050B14');
-      lights.hemi.intensity = 0.9;
-      lights.sun.color.set('#F5B971');
-      lights.sun.intensity = 1.85;
-      lights.rim.color.set('#38BDF8');
-      lights.rim.intensity = 1.85;
-      lights.fill.intensity = 0.8;
-    }
+    const ctx = sceneContextRef.current;
+    if (!ctx) return;
+    const atm = MOOD_ATMOSPHERES[lightingMood];
+    const sunDir = new THREE.Vector3(...atm.sunDir).normalize();
+
+    ctx.hemi.color.set(atm.hemiSky);
+    ctx.hemi.groundColor.set(atm.hemiGround);
+    ctx.hemi.intensity = atm.hemiIntensity;
+
+    ctx.sun.color.set(atm.sunColor);
+    ctx.sun.intensity = atm.sunIntensity;
+    ctx.sun.position.copy(sunDir).multiplyScalar(28);
+
+    ctx.rim.color.set(atm.rimColor);
+    ctx.rim.intensity = atm.rimIntensity;
+    ctx.fill.intensity = atm.fillIntensity;
+    ctx.renderer.toneMappingExposure = atm.exposure;
+
+    ctx.skyMat.uniforms.uSunDir.value.copy(sunDir);
+    ctx.skyMat.uniforms.uZenithColor.value.set(atm.zenithColor);
+    ctx.skyMat.uniforms.uHorizonColor.value.set(atm.horizonColor);
+    ctx.skyMat.uniforms.uSunColor.value.set(atm.sunColor);
+    ctx.skyMat.uniforms.uCloudColor.value.set(atm.cloudColor);
+    ctx.skyMat.uniforms.uCloudDensity.value = atm.cloudDensity;
+
+    ctx.oceanMat.uniforms.uSunDir.value.copy(sunDir);
+    ctx.oceanMat.uniforms.uZenithColor.value.set(atm.zenithColor);
+    ctx.oceanMat.uniforms.uHorizonColor.value.set(atm.horizonColor);
+    ctx.oceanMat.uniforms.uSunColor.value.set(atm.sunColor);
+
+    const nextEnv = createMoodEnvTexture(ctx.renderer, lightingMood);
+    ctx.envTex?.dispose();
+    ctx.envTex = nextEnv;
+    ctx.scene.environment = nextEnv;
   }, [lightingMood]);
 
+  // Build Three.js Scene per yacht model
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -304,41 +472,58 @@ export function Yacht3DAssembly({
     }
 
     setWebglError(false);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const atm = MOOD_ATMOSPHERES[moodRef.current];
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = atm.exposure;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#040B14', 0.015);
-    const envTex = createTwilightEnvTexture(renderer);
+    const envTex = createMoodEnvTexture(renderer, moodRef.current);
     scene.environment = envTex;
 
+    // Far plane = 1200 so 420-radius Sky Dome & 820-wide infinite horizon Ocean never clip!
     const camera = new THREE.PerspectiveCamera(
       40,
       Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
       0.1,
-      180
+      1200
     );
 
-    const hemi = new THREE.HemisphereLight('#96C2F0', '#091626', 1.15);
-    const sun = new THREE.DirectionalLight('#FFE3B3', 2.4);
-    sun.position.set(14, 18, 12);
+    const sunDir = new THREE.Vector3(...atm.sunDir).normalize();
+    const hemi = new THREE.HemisphereLight(atm.hemiSky, atm.hemiGround, atm.hemiIntensity);
+    const sun = new THREE.DirectionalLight(atm.sunColor, atm.sunIntensity);
+    sun.position.copy(sunDir).multiplyScalar(28);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
 
-    const rim = new THREE.DirectionalLight('#4D8EF7', 1.45);
-    rim.position.set(-14, 8, -12);
+    const rim = new THREE.DirectionalLight(atm.rimColor, atm.rimIntensity);
+    rim.position.set(15, 11, 17);
 
-    const fill = new THREE.PointLight('#D4A253', 1.1, 24);
-    fill.position.set(2, 4.5, 5);
-    scene.add(hemi, sun, rim, fill);
-    sceneLightingRef.current = { hemi, sun, rim, fill };
+    const fill = new THREE.PointLight('#FFE8C2', atm.fillIntensity, 32);
+    fill.position.set(3, 5.5, 9);
 
+    // Focused drydock worklight inside hull interior when inspected bare/exploded
+    const interiorFill = new THREE.PointLight('#FFF0D4', 1.4, 18);
+    interiorFill.position.set(0.4, 3.2, 0.2);
+
+    scene.add(hemi, sun, rim, fill, interiorFill);
+
+    // Full 360° Atmospheric Sky Dome
+    const sky = createSkyDomeMesh();
+    sky.material.uniforms.uSunDir.value.copy(sunDir);
+    sky.material.uniforms.uZenithColor.value.set(atm.zenithColor);
+    sky.material.uniforms.uHorizonColor.value.set(atm.horizonColor);
+    sky.material.uniforms.uSunColor.value.set(atm.sunColor);
+    sky.material.uniforms.uCloudColor.value.set(atm.cloudColor);
+    sky.material.uniforms.uCloudDensity.value = atm.cloudDensity;
+    scene.add(sky.mesh);
+
+    // Naval Drydock Blueprint Grid (shown during bare-hull & exploded inspection)
     const blueprintGrid = new THREE.GridHelper(34, 34, '#D4A253', '#132B49');
     blueprintGrid.position.y = -1.75;
     const gridMats = Array.isArray(blueprintGrid.material)
@@ -350,12 +535,31 @@ export function Yacht3DAssembly({
     });
     scene.add(blueprintGrid);
 
-    const oceanGeom = new THREE.PlaneGeometry(92, 92, 72, 72);
+    // Infinite-Horizon 6-Wave Gerstner Ocean Shader
+    const oceanGeom = new THREE.PlaneGeometry(820, 820, 128, 128);
     oceanGeom.rotateX(-Math.PI / 2);
-    const oceanShaderMat = createOceanShaderMaterial();
-    const oceanMesh = new THREE.Mesh(oceanGeom, oceanShaderMat);
+    const oceanMat = createOceanShaderMaterial();
+    oceanMat.uniforms.uSunDir.value.copy(sunDir);
+    oceanMat.uniforms.uZenithColor.value.set(atm.zenithColor);
+    oceanMat.uniforms.uHorizonColor.value.set(atm.horizonColor);
+    oceanMat.uniforms.uSunColor.value.set(atm.sunColor);
+    const oceanMesh = new THREE.Mesh(oceanGeom, oceanMat);
     oceanMesh.position.y = -3.4;
     scene.add(oceanMesh);
+
+    sceneContextRef.current = {
+      renderer,
+      scene,
+      camera,
+      envTex,
+      hemi,
+      sun,
+      rim,
+      fill,
+      interiorFill,
+      skyMat: sky.material,
+      oceanMat,
+    };
 
     const yachtGroup = new THREE.Group();
     scene.add(yachtGroup);
@@ -366,6 +570,7 @@ export function Yacht3DAssembly({
       activeSwatch.hex,
       activeSwatch.cove,
       loadedLogoImg,
+      loadedGenoaImg,
       logoOptions
     );
     builtRef.current = built;
@@ -380,41 +585,132 @@ export function Yacht3DAssembly({
       built.sailsGroup
     );
 
-    let isDragging = false;
+    // ── Advanced Macro Mouse Controls: Orbit + Right/Shift Pan + Wheel Macro Zoom + Double-Click Focus ──
+    let dragMode: 'none' | 'orbit' | 'pan' = 'none';
     let prevX = 0;
     let prevY = 0;
+    let pinchDist = 0;
+    const activeTouches = new Map<number, { x: number; y: number }>();
     const domEl = renderer.domElement;
+    const raycaster = new THREE.Raycaster();
+
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
     const onPointerDown = (e: PointerEvent) => {
-      isDragging = true;
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouches.size === 2) {
+        const pts = [...activeTouches.values()];
+        pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        dragMode = 'none';
+        return;
+      }
       prevX = e.clientX;
       prevY = e.clientY;
+      dragMode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit';
       domEl.setPointerCapture(e.pointerId);
     };
+
     const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging) return;
+      if (activeTouches.has(e.pointerId)) {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activeTouches.size === 2) {
+        const pts = [...activeTouches.values()];
+        const nextDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchDist > 0) {
+          const delta = (pinchDist - nextDist) * 0.04;
+          orbitTargetRef.current.radius = THREE.MathUtils.clamp(
+            orbitTargetRef.current.radius + delta,
+            1.45,
+            30
+          );
+        }
+        pinchDist = nextDist;
+        return;
+      }
+      if (dragMode === 'none') return;
+
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
       prevX = e.clientX;
       prevY = e.clientY;
-      orbitTargetRef.current.theta -= dx * 0.008;
-      orbitTargetRef.current.phi = THREE.MathUtils.clamp(
-        orbitTargetRef.current.phi - dy * 0.006,
-        0.35,
-        1.52
-      );
+
+      if (dragMode === 'pan') {
+        const panScale = Math.max(0.003, orbitTargetRef.current.radius * 0.0012);
+        const forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+        const up = camera.up.clone().normalize();
+        orbitTargetRef.current.targetX = THREE.MathUtils.clamp(
+          orbitTargetRef.current.targetX - right.x * dx * panScale + up.x * dy * panScale,
+          -6.5,
+          7.0
+        );
+        orbitTargetRef.current.targetY = THREE.MathUtils.clamp(
+          orbitTargetRef.current.targetY - right.y * dx * panScale + up.y * dy * panScale,
+          -1.2,
+          11.5
+        );
+        orbitTargetRef.current.targetZ = THREE.MathUtils.clamp(
+          orbitTargetRef.current.targetZ - right.z * dx * panScale,
+          -2.5,
+          2.5
+        );
+      } else {
+        const rotSpeed = THREE.MathUtils.clamp(0.003 + orbitTargetRef.current.radius * 0.00025, 0.0035, 0.0085);
+        orbitTargetRef.current.theta -= dx * rotSpeed;
+        orbitTargetRef.current.phi = THREE.MathUtils.clamp(
+          orbitTargetRef.current.phi - dy * rotSpeed * 0.85,
+          0.22,
+          1.54
+        );
+      }
     };
+
     const onPointerUp = (e: PointerEvent) => {
-      isDragging = false;
+      activeTouches.delete(e.pointerId);
+      pinchDist = 0;
+      dragMode = 'none';
       if (domEl.hasPointerCapture(e.pointerId)) {
         domEl.releasePointerCapture(e.pointerId);
       }
     };
 
+    const onWheel = (e: WheelEvent) => {
+      if (!wheelZoomRef.current) return;
+      e.preventDefault();
+      const step = e.deltaY * Math.max(0.0022, orbitTargetRef.current.radius * 0.00055);
+      orbitTargetRef.current.radius = THREE.MathUtils.clamp(
+        orbitTargetRef.current.radius + step,
+        1.45,
+        30
+      );
+    };
+
+    const onDoubleClick = (e: MouseEvent) => {
+      const rect = domEl.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(yachtGroup.children, true).filter((h) => h.object.visible);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        orbitTargetRef.current.targetX = THREE.MathUtils.clamp(pt.x, -6.5, 7.0);
+        orbitTargetRef.current.targetY = THREE.MathUtils.clamp(pt.y, -1.2, 11.5);
+        orbitTargetRef.current.targetZ = THREE.MathUtils.clamp(pt.z, -2.5, 2.5);
+        orbitTargetRef.current.radius = Math.max(1.85, Math.min(orbitTargetRef.current.radius * 0.42, 3.2));
+      }
+    };
+
+    domEl.addEventListener('contextmenu', onContextMenu);
     domEl.addEventListener('pointerdown', onPointerDown);
     domEl.addEventListener('pointermove', onPointerMove);
     domEl.addEventListener('pointerup', onPointerUp);
     domEl.addEventListener('pointercancel', onPointerUp);
+    domEl.addEventListener('wheel', onWheel, { passive: false });
+    domEl.addEventListener('dblclick', onDoubleClick);
 
     const handleResize = () => {
       if (!container) return;
@@ -479,14 +775,20 @@ export function Yacht3DAssembly({
       built.sailsGroup.position.z = exp * 2.1;
       built.sailsGroup.scale.set(1, Math.max(0.02, sailsP), Math.max(0.05, sailsP));
 
+      // Sea Launch: fade in 360° Sky Dome + Horizon Ocean; bare/exploded toggles show Drydock Blueprint!
       const seaP = phaseEase(p, 0.88, 1.0) * (1 - exp);
       gridMats.forEach((m) => {
-        m.opacity = 0.35 * (1 - seaP);
+        m.opacity = 0.36 * (1 - seaP);
       });
       blueprintGrid.visible = seaP < 0.96;
+      interiorFill.intensity = 1.65 * (1 - seaP * 0.8);
 
-      oceanShaderMat.uniforms.uTime.value = elapsed;
-      oceanShaderMat.uniforms.uOpacity.value = seaP * 0.96;
+      sky.mesh.visible = seaP > 0.01;
+      sky.material.uniforms.uTime.value = elapsed;
+      sky.material.uniforms.uOpacity.value = seaP;
+
+      oceanMat.uniforms.uTime.value = elapsed;
+      oceanMat.uniforms.uOpacity.value = seaP;
       oceanMesh.position.y = THREE.MathUtils.lerp(-3.4, -0.18, seaP);
       oceanMesh.visible = seaP > 0.01;
 
@@ -500,13 +802,13 @@ export function Yacht3DAssembly({
             const y = base[k + 1];
             arr[k + 2] =
               base[k + 2] +
-              Math.sin(elapsed * 2.1 + x * 0.65 + y * 0.35) * 0.045 * seaP * item.bellyFactor;
+              Math.sin(elapsed * 2.1 + x * 0.65 + y * 0.35) * 0.042 * seaP * item.bellyFactor;
           }
           posAttr.needsUpdate = true;
         }
       }
 
-      yachtGroup.rotation.x = THREE.MathUtils.lerp(0, 0.075 + Math.sin(elapsed * 0.85) * 0.02, seaP);
+      yachtGroup.rotation.x = THREE.MathUtils.lerp(0, 0.072 + Math.sin(elapsed * 0.85) * 0.02, seaP);
       yachtGroup.rotation.z = THREE.MathUtils.lerp(0, Math.sin(elapsed * 0.68) * 0.018, seaP);
       yachtGroup.position.y = THREE.MathUtils.lerp(0, 0.14 + Math.sin(elapsed * 1.15) * 0.07, seaP);
 
@@ -515,9 +817,10 @@ export function Yacht3DAssembly({
       orbitCurrentRef.current.radius += (orbitTargetRef.current.radius - orbitCurrentRef.current.radius) * damp;
       orbitCurrentRef.current.targetX += (orbitTargetRef.current.targetX - orbitCurrentRef.current.targetX) * damp;
       orbitCurrentRef.current.targetY += (orbitTargetRef.current.targetY - orbitCurrentRef.current.targetY) * damp;
+      orbitCurrentRef.current.targetZ += (orbitTargetRef.current.targetZ - orbitCurrentRef.current.targetZ) * damp;
 
-      const { theta, phi, radius, targetX, targetY } = orbitCurrentRef.current;
-      const lookCenter = new THREE.Vector3(targetX, targetY, 0);
+      const { theta, phi, radius, targetX, targetY, targetZ } = orbitCurrentRef.current;
+      const lookCenter = new THREE.Vector3(targetX, targetY, targetZ);
       camera.position.set(
         lookCenter.x + radius * Math.sin(phi) * Math.sin(theta),
         lookCenter.y + radius * Math.cos(phi),
@@ -533,52 +836,77 @@ export function Yacht3DAssembly({
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      domEl.removeEventListener('contextmenu', onContextMenu);
       domEl.removeEventListener('pointerdown', onPointerDown);
       domEl.removeEventListener('pointermove', onPointerMove);
       domEl.removeEventListener('pointerup', onPointerUp);
       domEl.removeEventListener('pointercancel', onPointerUp);
+      domEl.removeEventListener('wheel', onWheel);
+      domEl.removeEventListener('dblclick', onDoubleClick);
 
       built.disposables.geometries.forEach((g) => g.dispose());
       built.disposables.materials.forEach((m) => m.dispose());
       built.disposables.textures.forEach((t) => t.dispose());
       oceanGeom.dispose();
-      oceanShaderMat.dispose();
-      envTex.dispose();
+      oceanMat.dispose();
+      sky.mesh.geometry.dispose();
+      sky.material.dispose();
+      sceneContextRef.current?.envTex?.dispose();
       builtRef.current = null;
-      sceneLightingRef.current = null;
+      sceneContextRef.current = null;
       renderer.dispose();
     };
   }, [selectedModel]);
 
   const applyPreset = (preset: CameraPreset) => {
     setActivePreset(preset);
-    orbitTargetRef.current = { ...CAMERA_PRESETS[preset] };
+    const p = CAMERA_PRESETS[preset];
+    if (preset === 'interior') {
+      setIsAutoPlaying(false);
+      setExploded(false);
+      assemblyCurrentRef.current = 0.18;
+      setAssembly(0.18);
+    } else if (assembly < 0.9 && !exploded) {
+      setIsAutoPlaying(false);
+      assemblyCurrentRef.current = 1.0;
+      setAssembly(1.0);
+    }
+    orbitTargetRef.current = {
+      theta: p.theta,
+      phi: p.phi,
+      radius: p.radius,
+      targetX: p.targetX,
+      targetY: p.targetY,
+      targetZ: p.targetZ,
+    };
   };
 
   const adjustZoom = (delta: number) => {
-    orbitTargetRef.current.radius = THREE.MathUtils.clamp(orbitTargetRef.current.radius + delta, 5.5, 28);
+    orbitTargetRef.current.radius = THREE.MathUtils.clamp(orbitTargetRef.current.radius + delta, 1.45, 30);
   };
 
-  const handleFileSelected = (file: File | undefined) => {
+  const handleFileSelected = (file: File | undefined, target: 'main' | 'genoa') => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        onSponsorLogoChange(reader.result, file.name);
+        if (target === 'genoa') onGenoaLogoChange(reader.result, file.name);
+        else onSponsorLogoChange(reader.result, file.name);
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    handleFileSelected(e.target.files?.[0]);
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>, target: 'main' | 'genoa') => {
+    handleFileSelected(e.target.files?.[0], target);
     e.target.value = '';
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: DragEvent<HTMLDivElement>, target: 'main' | 'genoa') => {
     e.preventDefault();
-    setDragHover(false);
-    handleFileSelected(e.dataTransfer.files?.[0]);
+    if (target === 'genoa') setGenoaDragHover(false);
+    else setDragHover(false);
+    handleFileSelected(e.dataTransfer.files?.[0], target);
   };
 
   return (
@@ -601,7 +929,6 @@ export function Yacht3DAssembly({
             </h2>
           </div>
 
-          {/* Model Switcher */}
           <div className="inline-flex p-1.5 rounded-2xl bg-[#081424] border border-[#D4A253]/30 self-start">
             {(['cape-george-36', 'endurance-35'] as const).map((modelId) => {
               const active = selectedModel === modelId;
@@ -625,9 +952,19 @@ export function Yacht3DAssembly({
 
         {/* Interactive 3D Viewport + Configurator Panel */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* 3D Canvas Container + Docked Controls Studio */}
-          <div className="lg:col-span-8 rounded-3xl overflow-hidden bg-gradient-to-b from-[#081424] via-[#061120] to-[#040B14] border border-[#D4A253]/25 flex flex-col shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
-            <div className="relative h-[360px] sm:h-[480px] lg:h-[530px] w-full">
+          {/* 3D Canvas Viewport Card (supports Fullscreen HD Studio expansion!) */}
+          <div
+            className={`${
+              isFullscreenStudio
+                ? 'fixed inset-0 z-[95] rounded-none'
+                : 'lg:col-span-8 rounded-3xl'
+            } overflow-hidden bg-gradient-to-b from-[#081424] via-[#061120] to-[#040B14] border border-[#D4A253]/25 flex flex-col shadow-[0_24px_80px_rgba(0,0,0,0.6)]`}
+          >
+            <div
+              className={`relative w-full ${
+                isFullscreenStudio ? 'flex-1 min-h-[420px]' : 'h-[400px] sm:h-[520px] lg:h-[580px]'
+              }`}
+            >
               {webglError ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
                   <img
@@ -640,40 +977,100 @@ export function Yacht3DAssembly({
               ) : (
                 <div
                   ref={containerRef}
-                  className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-pan-y"
+                  className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none"
                   aria-label="Interactive 3D yacht assembly viewer"
                 />
               )}
 
               {/* Compact Top HUD inside 3D Viewport */}
-              <div className="relative z-10 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-                <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#040B14]/82 border border-white/10 backdrop-blur-md">
-                    <Compass className="w-3.5 h-3.5 text-[#D4A253]" />
-                    <span className="font-mono-tech text-[10px] sm:text-[11px] text-[#F4F1EA]">
-                      {spec.name} · {t(UI_COPY.studio3d.dragOrbit, lang)}
-                    </span>
+              <div className="relative z-10 p-3 sm:p-4 space-y-2 pointer-events-none">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                    <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#040B14]/88 border border-white/15 backdrop-blur-md">
+                      <Compass className="w-3.5 h-3.5 text-[#D4A253] shrink-0" />
+                      <span className="font-mono-tech text-[10px] sm:text-[11px] text-[#F4F1EA]">
+                        {t(UI_COPY.studio3d.dragOrbit, lang)}
+                      </span>
+                    </div>
+
+                    {/* Lighting Mood Switcher (updates Sky Dome, Sun & Ocean live!) */}
+                    <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#040B14]/90 border border-white/15 backdrop-blur-md">
+                      <Sun className="w-3 h-3 text-[#D4A253] ml-1.5 mr-0.5" />
+                      {(['dawn', 'drydock', 'storm'] as LightingMood[]).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          data-mood={m}
+                          onClick={() => setLightingMood(m)}
+                          className={`px-2 py-0.5 rounded-full font-mono-tech text-[10px] capitalize cursor-pointer transition-colors ${
+                            lightingMood === m
+                              ? 'bg-[#D4A253] text-[#040B14] font-semibold'
+                              : 'text-[#9CB0C9] hover:text-[#F4F1EA]'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="hidden sm:inline-flex items-center gap-1 p-1 rounded-full bg-[#040B14]/82 border border-white/10 backdrop-blur-md">
-                    <Sun className="w-3 h-3 text-[#D4A253] ml-1.5 mr-0.5" />
-                    {(['dawn', 'drydock', 'storm'] as LightingMood[]).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setLightingMood(m)}
-                        className={`px-2 py-0.5 rounded-full font-mono-tech text-[10px] capitalize cursor-pointer transition-colors ${
-                          lightingMood === m
-                            ? 'bg-[#D4A253] text-[#040B14] font-semibold'
-                            : 'text-[#9CB0C9] hover:text-[#F4F1EA]'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
+
+                  {/* Right HUD: Wheel Zoom Toggle + Macro Zoom +/- + Fullscreen */}
+                  <div className="flex items-center gap-1.5 pointer-events-auto">
+                    <button
+                      type="button"
+                      onClick={() => setWheelZoomEnabled((prev) => !prev)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono-tech text-[10px] border backdrop-blur-md cursor-pointer transition-colors ${
+                        wheelZoomEnabled
+                          ? 'bg-[#040B14]/92 border-[#D4A253] text-[#F0C97E] shadow-md'
+                          : 'bg-[#040B14]/85 border-white/15 text-[#9CB0C9]'
+                      }`}
+                    >
+                      <Mouse className="w-3 h-3 shrink-0" />
+                      <span className="hidden sm:inline">
+                        {wheelZoomEnabled
+                          ? t(UI_COPY.studio3d.wheelZoomOn, lang)
+                          : t(UI_COPY.studio3d.wheelZoomOff, lang)}
+                      </span>
+                      <span className="sm:hidden">Zoom</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => adjustZoom(-1.8)}
+                      className="p-1.5 rounded-full bg-[#040B14]/80 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer"
+                      aria-label="Zoom in 3D yacht"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => adjustZoom(1.8)}
+                      className="p-1.5 rounded-full bg-[#040B14]/80 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer"
+                      aria-label="Zoom out 3D yacht"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsFullscreenStudio((prev) => !prev)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#040B14]/80 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] font-mono-tech text-[10px] cursor-pointer"
+                      aria-label="Toggle fullscreen 3D studio"
+                    >
+                      {isFullscreenStudio ? (
+                        <>
+                          <Minimize2 className="w-3 h-3 text-[#D4A253]" />
+                          {t(UI_COPY.studio3d.fullscreenExit, lang)}
+                        </>
+                      ) : (
+                        <>
+                          <Maximize2 className="w-3 h-3 text-[#D4A253]" />
+                          <span className="hidden sm:inline">{t(UI_COPY.studio3d.fullscreenEnter, lang)}</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                {/* Camera Presets & Zoom Buttons */}
+                {/* Camera & Macro Presets Strip */}
                 <div className="flex items-center gap-1.5 pointer-events-auto max-w-full overflow-x-auto no-scrollbar sm:flex-wrap">
                   {(Object.keys(CAMERA_PRESETS) as CameraPreset[]).map((presetKey) => (
                     <button
@@ -690,22 +1087,6 @@ export function Yacht3DAssembly({
                       {t(CAMERA_PRESETS[presetKey].label, lang)}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    onClick={() => adjustZoom(-2.0)}
-                    className="p-1.5 rounded-full bg-[#040B14]/75 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer shrink-0"
-                    aria-label="Zoom in 3D yacht"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => adjustZoom(2.0)}
-                    className="p-1.5 rounded-full bg-[#040B14]/75 border border-white/10 text-[#F4F1EA] hover:border-[#D4A253] cursor-pointer shrink-0"
-                    aria-label="Zoom out 3D yacht"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </div>
             </div>
@@ -832,27 +1213,28 @@ export function Yacht3DAssembly({
                 })}
               </div>
 
-              {/* Maritime Heritage Naming Explanation Card ("Minnehaha Euskadi") */}
-              <div className="mt-2 rounded-2xl bg-[#081424]/90 border border-[#157A4B]/40 p-4 flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#157A4B]/18 border border-[#157A4B]/45 flex items-center justify-center shrink-0 mt-0.5">
-                  <ShieldCheck className="w-4 h-4 text-[#4ADE80]" />
-                </div>
-                <div className="space-y-1">
-                  <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#4ADE80]">
-                    {t(UI_COPY.studio3d.provenanceBox.badge, lang)}
+              {!isFullscreenStudio && (
+                <div className="mt-2 rounded-2xl bg-[#081424]/90 border border-[#157A4B]/40 p-4 flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#157A4B]/18 border border-[#157A4B]/45 flex items-center justify-center shrink-0 mt-0.5">
+                    <ShieldCheck className="w-4 h-4 text-[#4ADE80]" />
                   </div>
-                  <div className="font-display text-xl font-semibold text-[#F4F1EA]">
-                    {t(UI_COPY.studio3d.provenanceBox.title, lang)}
+                  <div className="space-y-1">
+                    <div className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#4ADE80]">
+                      {t(UI_COPY.studio3d.provenanceBox.badge, lang)}
+                    </div>
+                    <div className="font-display text-xl font-semibold text-[#F4F1EA]">
+                      {t(UI_COPY.studio3d.provenanceBox.title, lang)}
+                    </div>
+                    <p className="text-xs text-[#9CB0C9] leading-relaxed">
+                      {t(UI_COPY.studio3d.provenanceBox.copy, lang)}
+                    </p>
                   </div>
-                  <p className="text-xs text-[#9CB0C9] leading-relaxed">
-                    {t(UI_COPY.studio3d.provenanceBox.copy, lang)}
-                  </p>
                 </div>
-              </div>
+              )}
             </div>
           </div>
 
-          {/* Right Column: Sponsor Logo Upload Studio + Spec Card */}
+          {/* Right Column: Main Livery + Genoa Basque Flag + Spec Sheet */}
           <div className="lg:col-span-4 flex flex-col gap-5">
             <div className="rounded-3xl bg-[#081424] border border-[#D4A253]/35 p-5 sm:p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between gap-2">
@@ -883,6 +1265,7 @@ export function Yacht3DAssembly({
                 />
               </div>
 
+              {/* Main Sail & Hull Crest Uploader */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-medium text-[#9CB0C9]">{t(UI_COPY.studio3d.uploadLabel, lang)}</span>
@@ -902,7 +1285,7 @@ export function Yacht3DAssembly({
                   id="sponsor-logo-upload"
                   type="file"
                   accept="image/png,image/svg+xml,image/webp,image/jpeg"
-                  onChange={handleInputChange}
+                  onChange={(e) => handleInputChange(e, 'main')}
                   className="hidden"
                 />
 
@@ -912,21 +1295,21 @@ export function Yacht3DAssembly({
                     setDragHover(true);
                   }}
                   onDragLeave={() => setDragHover(false)}
-                  onDrop={handleDrop}
+                  onDrop={(e) => handleDrop(e, 'main')}
                   onClick={() => fileInputRef.current?.click()}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
                   }}
-                  className={`rounded-2xl border border-dashed p-3.5 flex items-center gap-3.5 cursor-pointer transition-colors ${
+                  className={`rounded-2xl border border-dashed p-3 flex items-center gap-3 cursor-pointer transition-colors ${
                     dragHover
                       ? 'border-[#F0C97E] bg-[#D4A253]/15'
                       : 'border-[#D4A253]/40 bg-[#040B14]/80 hover:border-[#F0C97E]'
                   }`}
                 >
                   {sponsorLogoDataUrl ? (
-                    <div className="w-12 h-12 rounded-xl bg-[#0E1E33] border border-white/10 p-1.5 flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 rounded-xl bg-[#0E1E33] border border-white/10 p-1 flex items-center justify-center shrink-0">
                       <img
                         src={sponsorLogoDataUrl}
                         alt="Uploaded sponsor logo preview"
@@ -934,8 +1317,8 @@ export function Yacht3DAssembly({
                       />
                     </div>
                   ) : (
-                    <div className="w-12 h-12 rounded-xl bg-[#D4A253]/12 border border-[#D4A253]/30 flex items-center justify-center shrink-0">
-                      <ImagePlus className="w-5 h-5 text-[#D4A253]" />
+                    <div className="w-11 h-11 rounded-xl bg-[#D4A253]/12 border border-[#D4A253]/30 flex items-center justify-center shrink-0">
+                      <ImagePlus className="w-4 h-4 text-[#D4A253]" />
                     </div>
                   )}
 
@@ -951,8 +1334,7 @@ export function Yacht3DAssembly({
                   </div>
                 </div>
 
-                {/* Basque Concept & Partner Emblems */}
-                <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                <div className="mt-2 flex items-center gap-1.5 flex-wrap">
                   <span className="font-mono-tech text-[10px] text-[#9CB0C9] mr-1">
                     {t(UI_COPY.studio3d.trySample, lang)}
                   </span>
@@ -977,7 +1359,95 @@ export function Yacht3DAssembly({
                 </div>
               </div>
 
-              {sponsorLogoDataUrl && (
+              {/* Secondary Emblem on Genoa Sail (Default: Big Basque Ikurriña!) */}
+              <div className="rounded-2xl bg-[#040B14]/75 border border-[#157A4B]/35 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#4ADE80]">
+                    <Flag className="w-3.5 h-3.5" />
+                    {t(UI_COPY.studio3d.genoaCardTitle, lang)}
+                  </div>
+                  <span className="font-mono-tech text-[9px] px-2 py-0.5 rounded-full bg-[#157A4B]/20 border border-[#157A4B]/45 text-[#4ADE80]">
+                    {t(UI_COPY.studio3d.genoaBadge, lang)}
+                  </span>
+                </div>
+
+                <input
+                  ref={genoaInputRef}
+                  type="file"
+                  accept="image/png,image/svg+xml,image/webp,image/jpeg"
+                  onChange={(e) => handleInputChange(e, 'genoa')}
+                  className="hidden"
+                />
+
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setGenoaDragHover(true);
+                  }}
+                  onDragLeave={() => setGenoaDragHover(false)}
+                  onDrop={(e) => handleDrop(e, 'genoa')}
+                  onClick={() => genoaInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') genoaInputRef.current?.click();
+                  }}
+                  className={`rounded-xl border border-dashed p-2.5 flex items-center gap-3 cursor-pointer transition-colors ${
+                    genoaDragHover
+                      ? 'border-[#4ADE80] bg-[#157A4B]/20'
+                      : 'border-white/15 bg-[#081424]/70 hover:border-[#4ADE80]/60'
+                  }`}
+                >
+                  {genoaLogoDataUrl ? (
+                    <img
+                      src={genoaLogoDataUrl}
+                      alt="Genoa sail emblem"
+                      className="w-9 h-9 rounded-lg object-contain bg-white/10 p-0.5 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
+                      <Flag className="w-4 h-4 text-[#9CB0C9]" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-semibold text-[#F4F1EA] truncate">
+                      {genoaLogoDataUrl ? genoaLogoName : t(UI_COPY.studio3d.genoaNoLogo, lang)}
+                    </div>
+                    <div className="text-[10px] text-[#9CB0C9] truncate">
+                      {t(UI_COPY.studio3d.genoaDropSub, lang)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {SAMPLE_SPONSOR_EMBLEMS.slice(0, 3).map((sample) => (
+                    <button
+                      key={`genoa-${sample.id}`}
+                      type="button"
+                      onClick={() => onGenoaLogoChange(sample.dataUrl, sample.label)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border cursor-pointer transition-colors ${
+                        genoaLogoDataUrl === sample.dataUrl
+                          ? 'bg-[#157A4B]/25 border-[#4ADE80] text-[#4ADE80]'
+                          : 'bg-[#081424] border-white/10 text-[#9CB0C9] hover:text-[#F4F1EA]'
+                      }`}
+                    >
+                      <img src={sample.dataUrl} alt="" className="w-3 h-3 object-contain" />
+                      {sample.label}
+                    </button>
+                  ))}
+                  {genoaLogoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => onGenoaLogoChange(null, '')}
+                      className="px-2 py-0.5 rounded-full text-[10px] border border-white/10 text-[#9CB0C9] hover:text-[#E85D2A] cursor-pointer"
+                    >
+                      {t(UI_COPY.studio3d.genoaNoLogo, lang)}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {(sponsorLogoDataUrl || genoaLogoDataUrl) && (
                 <div className="rounded-2xl bg-[#040B14]/75 border border-white/10 p-3.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#9CB0C9]">{t(UI_COPY.studio3d.logoScale, lang)}</span>
@@ -986,7 +1456,7 @@ export function Yacht3DAssembly({
                   <input
                     type="range"
                     min={0.6}
-                    max={1.5}
+                    max={1.4}
                     step={0.1}
                     value={logoOptions.scale}
                     onChange={(e) =>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CAMPAIGN_META, ODYSSEY_BENEFITS, SUPPORTING_TIERS } from './data/campaignData';
 import { t, UI_COPY, type Lang } from './lib/i18n';
-import { SAMPLE_SPONSOR_EMBLEMS } from './lib/sponsorEmblems';
+import { DEFAULT_GENOA_EMBLEM, SAMPLE_SPONSOR_EMBLEMS } from './lib/sponsorEmblems';
 import { DEFAULT_LOGO_OPTIONS, type LogoRenderOptions } from './lib/yachtGeometry';
 import { BasqueLineageSection } from './components/BasqueLineageSection';
 import { Footer } from './components/Footer';
@@ -22,6 +22,10 @@ export default function App() {
     SAMPLE_SPONSOR_EMBLEMS[0].dataUrl
   );
   const [sponsorLogoName, setSponsorLogoName] = useState(SAMPLE_SPONSOR_EMBLEMS[0].label);
+  const [genoaLogoDataUrl, setGenoaLogoDataUrl] = useState<string | null>(
+    DEFAULT_GENOA_EMBLEM.dataUrl
+  );
+  const [genoaLogoName, setGenoaLogoName] = useState(DEFAULT_GENOA_EMBLEM.label);
   const [logoOptions, setLogoOptions] = useState<LogoRenderOptions>(DEFAULT_LOGO_OPTIONS);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState('');
@@ -44,6 +48,11 @@ export default function App() {
   const handleSponsorLogoChange = (dataUrl: string | null, fileName: string) => {
     setSponsorLogoDataUrl(dataUrl);
     setSponsorLogoName(fileName);
+  };
+
+  const handleGenoaLogoChange = (dataUrl: string | null, fileName: string) => {
+    setGenoaLogoDataUrl(dataUrl);
+    setGenoaLogoName(fileName);
   };
 
   return (
@@ -80,6 +89,9 @@ export default function App() {
           sponsorLogoDataUrl={sponsorLogoDataUrl}
           sponsorLogoName={sponsorLogoName}
           onSponsorLogoChange={handleSponsorLogoChange}
+          genoaLogoDataUrl={genoaLogoDataUrl}
+          genoaLogoName={genoaLogoName}
+          onGenoaLogoChange={handleGenoaLogoChange}
           logoOptions={logoOptions}
           onLogoOptionsChange={setLogoOptions}
           onSponsorClick={() => openSponsorModal()}
