@@ -43,7 +43,7 @@ When updating `src/components/Yacht3DAssembly.tsx`, apply equivalent changes to 
     - `MORPH_STAGES[].image` maps to `public/images/sequence/stage-N.webp`; ocean-phase ramp in `ScrollMorphStage.tsx` uses `(scaled - 2.6) / 1.2`.
     - `ROUTE_LEGS[].videoTimestampSec` seeks into `public/video/ggr-route.mp4`.
     - `SVG_ROUTE_COORDS` in `RaceCourseSection.tsx` mirrors `RAW_WAYPOINTS` in `scripts/render_route_video.py`.
-    - Tier label strings passed to `SponsorInquiryModal` should stay aligned with `TIER_OPTIONS` inside `SponsorInquiryModal.tsx`.
+    - Tier label strings passed to `SponsorInquiryModal` come from `TIER_INQUIRY_OPTIONS` in `campaignData.ts` (`TITLE_TIER_LABEL`, `SUPPORTING_TIERS[].inquiryLabel`, `NAUTICAL_MILE_TIER_LABEL`); all amounts derive from `FUNDING_PLAN`.
 - **Print-to-PDF Dossier:** `App.tsx` renders `<aside className="hidden print-only-brief">`. `@media print` in `src/index.css` hides `nav`, `video`, `canvas`, and `.no-print`, turning `window.print()` into an Executive Sponsorship Brief.
 
 ---

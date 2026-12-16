@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { CAMPAIGN_META, ODYSSEY_BENEFITS, SUPPORTING_TIERS } from './data/campaignData';
+import {
+  BUDGET_COVERS,
+  CAMPAIGN_META,
+  FUNDING_COMPOSITION,
+  FUNDING_PLAN,
+  ODYSSEY_BENEFITS,
+  SUPPORTING_TIERS,
+  TITLE_AMOUNT_LABEL,
+  TITLE_TIER_LABEL,
+  formatEur,
+  numberWord,
+  shareOfTotal,
+} from './data/campaignData';
 import { SAMPLE_SPONSOR_EMBLEMS } from './lib/sponsorEmblems';
 import { DEFAULT_LOGO_OPTIONS, type LogoRenderOptions } from './lib/yachtGeometry';
 import { Footer } from './components/Footer';
@@ -23,9 +35,7 @@ export default function App() {
   const [genoaLogoName, setGenoaLogoName] = useState(`${SAMPLE_SPONSOR_EMBLEMS[0].label} Emblem`);
   const [logoOptions, setLogoOptions] = useState<LogoRenderOptions>(DEFAULT_LOGO_OPTIONS);
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState(
-    'Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)'
-  );
+  const [selectedTier, setSelectedTier] = useState(TITLE_TIER_LABEL);
 
   const openSponsorModal = (tierName?: string) => {
     if (tierName) setSelectedTier(tierName);
@@ -52,7 +62,7 @@ export default function App() {
         brandName={brandName}
         sponsorLogoDataUrl={sponsorLogoDataUrl}
         onSponsorClick={() =>
-          openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
+          openSponsorModal(TITLE_TIER_LABEL)
         }
       />
 
@@ -61,7 +71,7 @@ export default function App() {
           brandName={brandName}
           sponsorLogoDataUrl={sponsorLogoDataUrl}
           onSponsorClick={() =>
-            openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
+            openSponsorModal(TITLE_TIER_LABEL)
           }
         />
 
@@ -83,7 +93,7 @@ export default function App() {
           logoOptions={logoOptions}
           onLogoOptionsChange={setLogoOptions}
           onSponsorClick={() =>
-            openSponsorModal('Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)')
+            openSponsorModal(TITLE_TIER_LABEL)
           }
         />
 
@@ -141,7 +151,8 @@ export default function App() {
           <div>
             <h2 className="font-bold text-sm mb-1">The Odyssey Partner (Exclusive Title)</h2>
             <p>
-              Investment: €150,000 – €250,000+ (plus mandatory GGR Sponsor Supplement AU$14,000 / AU$22,000 late).
+              Investment: {TITLE_AMOUNT_LABEL} (plus mandatory GGR Sponsor Supplement AU$14,000 /
+              AU$22,000 late).
               Target Yacht: Cape George 36 or Endurance 35 (2027 Spanish Refit).
             </p>
             <ul className="list-disc pl-4 mt-2 space-y-1">
@@ -153,7 +164,7 @@ export default function App() {
             </ul>
           </div>
           <div>
-            <h2 className="font-bold text-sm mb-1">Supporting Tiers &amp; Media Proof</h2>
+            <h2 className="font-bold text-sm mb-1">Partner Tiers &amp; Media Proof</h2>
             <p>
               2018 Golden Globe Race PR Value: $185M · 45M Facebook users reached · 250+ solo ocean days.
             </p>
@@ -161,6 +172,8 @@ export default function App() {
               {SUPPORTING_TIERS.map((t) => (
                 <li key={t.id}>
                   <strong>{t.name}:</strong> {t.allocation}
+                  {t.availability ? ` (${t.availability})` : ''}
+                  {t.printNote ? `. ${t.printNote}.` : ''}
                 </li>
               ))}
             </ul>
@@ -168,6 +181,24 @@ export default function App() {
               Skipper: Carlos Torre (Spain, 43,500 NM ocean / 10,000 NM solo). Links: {CAMPAIGN_META.ggrProfileUrl}
             </p>
           </div>
+        </div>
+
+        <div className="border-t border-slate-300 pt-3 text-xs text-slate-800">
+          <h2 className="font-bold text-sm mb-1">
+            Campaign Budget: {formatEur(FUNDING_PLAN.totalEur)} · {numberWord(FUNDING_PLAN.years)}-year campaign
+          </h2>
+          <p>
+            {FUNDING_COMPOSITION.map(
+              (part) => `${part.label} ${part.detail} (${shareOfTotal(part.amountEur)}%)`
+            ).join(' + ')}{' '}
+            = {formatEur(FUNDING_COMPOSITION.reduce((sum, part) => sum + part.amountEur, 0))}. Official suppliers,
+            supporting partners and nautical-mile pledges come on top of this figure and add to the reserve for unplanned costs.
+          </p>
+          <ul className="list-disc pl-4 mt-2 space-y-1">
+            {BUDGET_COVERS.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </div>
       </aside>
     </div>

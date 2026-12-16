@@ -10,7 +10,16 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CAMPAIGN_META } from '../data/campaignData';
+import {
+  CAMPAIGN_META,
+  FUNDING_COMPOSITION,
+  FUNDING_PLAN,
+  NAUTICAL_MILE_TIER_LABEL,
+  TIER_INQUIRY_OPTIONS,
+  formatEur,
+  numberWord,
+  shareOfTotal,
+} from '../data/campaignData';
 
 interface SponsorInquiryModalProps {
   isOpen: boolean;
@@ -21,13 +30,6 @@ interface SponsorInquiryModalProps {
   onClose: () => void;
 }
 
-const TIER_OPTIONS = [
-  'Odyssey Partner — Exclusive Title Sponsorship (€150k–€250k+)',
-  'Team Partner (€35k–€75k)',
-  'Official Supplier (Equipment / Category Exclusivity)',
-  'Preferred Supplier (€5k–€15k)',
-  'Nautical Mile Expedition Patron',
-];
 
 export function SponsorInquiryModal({
   isOpen,
@@ -37,7 +39,7 @@ export function SponsorInquiryModal({
   onBrandNameChange,
   onClose,
 }: SponsorInquiryModalProps) {
-  const [selectedTier, setSelectedTier] = useState(initialTier || TIER_OPTIONS[0]);
+  const [selectedTier, setSelectedTier] = useState(initialTier || TIER_INQUIRY_OPTIONS[0]);
   const [contactName, setContactName] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
@@ -54,13 +56,23 @@ export function SponsorInquiryModal({
   if (!isOpen) return null;
 
   const effectiveBrand = brandName.trim() || 'YOUR BRAND';
-  const activeTier = selectedTier || initialTier || TIER_OPTIONS[0];
-  const allOptions = TIER_OPTIONS.includes(activeTier) ? TIER_OPTIONS : [activeTier, ...TIER_OPTIONS];
+  const activeTier = selectedTier || initialTier || TIER_INQUIRY_OPTIONS[0];
+  // The pledge bar passes "Nautical Mile Expedition Patron — <distance> (<amount>)": that specific
+  // pledge takes the place of the generic nautical-mile option instead of being added next to it.
+  const baseOptions = TIER_INQUIRY_OPTIONS.map((opt) =>
+    opt === NAUTICAL_MILE_TIER_LABEL && initialTier.startsWith(`${NAUTICAL_MILE_TIER_LABEL} —`) ? initialTier : opt
+  );
+  const allOptions = baseOptions.includes(activeTier) ? baseOptions : [activeTier, ...baseOptions];
+  const fundingLine = FUNDING_COMPOSITION.map(
+    (part) => `${part.label} ${part.detail} (${shareOfTotal(part.amountEur)}%)`
+  ).join(' + ');
 
   const briefSummary = [
     `GOLDEN GLOBE RACE 2030 — SPONSORSHIP BRIEF`,
     `Campaign Title: ${effectiveBrand} – Carlos Torre – Golden Globe Race`,
     `Selected Tier: ${activeTier}`,
+    `Campaign Budget: ${formatEur(FUNDING_PLAN.totalEur)} over a ${numberWord(FUNDING_PLAN.years)}-year campaign`,
+    `Funding Plan: ${fundingLine}`,
     `Skipper: ${CAMPAIGN_META.skipperName} (Spain · Provisional 2030 Entrant)`,
     `Yacht Target: Cape George 36 or Endurance 35 (2027 Spanish Refit)`,
     `Start: September 8, 2030 · Les Sables-d'Olonne, France (30,000 NM Solo Non-Stop)`,

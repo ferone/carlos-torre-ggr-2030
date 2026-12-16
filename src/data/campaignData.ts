@@ -60,7 +60,14 @@ export interface SupportingTier {
   id: string;
   name: string;
   badge: string;
+  /** Amount as shown on the card, derived from FUNDING_PLAN where the tier has a cash figure. */
   allocation: string;
+  /** How many positions exist, where that applies (e.g. "5 positions"). */
+  availability?: string;
+  /** The exact option this tier selects in the inquiry modal. */
+  inquiryLabel: string;
+  /** Extra line for the print brief, where the tier's promise needs a qualification. */
+  printNote?: string;
   summary: string;
   deliverables: string[];
   accent: 'brass' | 'flare' | 'mist';
@@ -460,27 +467,148 @@ export const ODYSSEY_BENEFITS: SponsorshipBenefit[] = [
   },
 ];
 
+/**
+ * The funding plan. Every sponsorship amount and count shown anywhere in the app is derived from
+ * this object: change a figure here and every card, label, the print brief and the inquiry form follow.
+ * (Nautical-mile pledge figures are separate: see NAUTICAL_MILE_MILESTONES.)
+ */
+export const FUNDING_PLAN = {
+  totalEur: 2_500_000,
+  years: 3,
+  titleMinEur: 1_500_000,
+  titlePositions: 1,
+  principalEur: 500_000,
+  principalPositions: 1,
+  sailPartnerEur: 100_000,
+  sailPartnerPositions: 5,
+  supportingMinEur: 10_000,
+  supportingMaxEur: 50_000,
+} as const;
+
+/**
+ * Formats a euro amount. "full" gives "€1,500,000"; "short" gives "€1.5M", "€500k", "€10k".
+ */
+export function formatEur(amount: number, style: 'full' | 'short' = 'full'): string {
+  if (style === 'full') return `€${amount.toLocaleString('en-US')}`;
+  if (amount >= 1_000_000) {
+    const m = amount / 1_000_000;
+    return `€${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (amount >= 1_000) {
+    const k = amount / 1_000;
+    return `€${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  return `€${amount}`;
+}
+
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** Spells out small counts ("three"); larger numbers stay as digits. */
+export function numberWord(n: number): string {
+  return NUMBER_WORDS[n] ?? String(n);
+}
+
+/** Share of the campaign total, in whole percent. */
+export function shareOfTotal(amountEur: number): number {
+  return Math.round((amountEur / FUNDING_PLAN.totalEur) * 100);
+}
+
+const FP = FUNDING_PLAN;
+
+/** The title tier's label in the inquiry form. Every "become title partner" button passes this value. */
+export const TITLE_TIER_LABEL = `Odyssey Partner — Exclusive Title Sponsorship (${formatEur(FP.titleMinEur, 'short')}+)`;
+
+/** The title partner's amount where there is room: "€1,500,000+". */
+export const TITLE_AMOUNT_LABEL = `${formatEur(FP.titleMinEur)}+`;
+
+/** The sail-partner promise is made subject to the race organiser's advertising rules (not yet checked against the Notice of Race). */
+export const SAIL_RULES_CAVEAT = "subject to the race organiser's advertising rules";
+
+/** Prefix of the nautical-mile pledge option; the pledge bar appends the chosen distance and amount. */
+export const NAUTICAL_MILE_TIER_LABEL = 'Nautical Mile Expedition Patron';
+
+/** The three cash commitments that make up the campaign total, in display order. */
+export const FUNDING_COMPOSITION = [
+  {
+    id: 'title',
+    label: 'Odyssey Partner (title)',
+    detail: `${FP.titlePositions} × ${TITLE_AMOUNT_LABEL}`,
+    amountEur: FP.titleMinEur * FP.titlePositions,
+    color: '#D4A253',
+  },
+  {
+    id: 'principal',
+    label: 'Principal Partner',
+    detail: `${FP.principalPositions} × ${formatEur(FP.principalEur)}`,
+    amountEur: FP.principalEur * FP.principalPositions,
+    color: '#F0C97E',
+  },
+  {
+    id: 'sail',
+    label: 'Sail Partners',
+    detail: `${FP.sailPartnerPositions} × ${formatEur(FP.sailPartnerEur)}`,
+    amountEur: FP.sailPartnerEur * FP.sailPartnerPositions,
+    color: '#E85D2A',
+  },
+] as const;
+
+// The three commitments must add up to the campaign total. Change them together.
+if (FUNDING_COMPOSITION.reduce((sum, part) => sum + part.amountEur, 0) !== FP.totalEur) {
+  console.warn('FUNDING_PLAN: title, principal and sail-partner amounts do not add up to totalEur.');
+}
+
+/** What the campaign budget pays for. Categories only: no split by amount has been set. */
+export const BUDGET_COVERS = [
+  'Buying the boat and upgrading it: refit, rig, sails and safety equipment',
+  `${numberWord(FP.years)[0].toUpperCase()}${numberWord(FP.years).slice(1)} seasons of sea trials: testing and re-testing before the start`,
+  `Carlos working on the campaign full time for ${numberWord(FP.years)} years`,
+  'Race entry, logistics and telling the story',
+  'A contingency reserve, because an old boat and a 30,000-mile course always bring unplanned costs',
+];
+
 export const SUPPORTING_TIERS: SupportingTier[] = [
   {
-    id: 'team-partner',
-    name: 'Team Partner',
+    id: 'principal-partner',
+    name: 'Principal Partner',
     badge: 'STRATEGIC PORTFOLIO',
-    allocation: '€35,000 – €75,000 Package',
+    allocation: formatEur(FP.principalEur),
+    availability: `${FP.principalPositions} available`,
+    inquiryLabel: `Principal Partner (${formatEur(FP.principalEur, 'short')})`,
     summary:
-      'Prominent supporting branding on the hull aft quarters, official crew kit, digital campaign hub, and invited hospitality access at Les Sables-d’Olonne.',
+      `The campaign’s second voice after the title partner: your brand on the hull aft quarters and the crew kit, with its own content, hospitality and speaking programme across the ${numberWord(FP.years)}-year campaign.`,
     deliverables: [
-      'Secondary hull branding & crew foul-weather kit placement',
-      'Co-branded digital campaign stories & film-gate mentions',
-      'VIP launch passes & skipper meet-and-greet access',
-      'Full commercial licensing of refit & ocean photography',
+      'Secondary hull branding on the aft quarters & crew foul-weather kit placement',
+      'Co-branded campaign stories, film-gate mentions & a content plan for your own channels',
+      'Hospitality for your guests at the start and finish in Les Sables-d’Olonne, with skipper meet-and-greet',
+      'Speaking events with Carlos for your teams and clients before and after the race',
+      'Full commercial image rights to refit, sea-trial & ocean photography and film',
     ],
     accent: 'brass',
+  },
+  {
+    id: 'sail-partner',
+    name: 'Sail Partner',
+    badge: 'YOUR LOGO ON A SAIL',
+    allocation: `${formatEur(FP.sailPartnerEur)} per sail`,
+    availability: `${FP.sailPartnerPositions} positions`,
+    inquiryLabel: `Sail Partner (${formatEur(FP.sailPartnerEur, 'short')} per sail)`,
+    summary:
+      `Your logo is carried on one of the boat’s sails, ${SAIL_RULES_CAVEAT}: seen in the start and finish coverage, in film and drone footage and in the campaign’s own content.`,
+    printNote: `Logo on one of the boat’s sails, ${SAIL_RULES_CAVEAT}`,
+    deliverables: [
+      `Your logo on one sail (headsail, staysail or downwind sail; position agreed with the campaign), in addition to the title partner’s mainsail and never replacing it, ${SAIL_RULES_CAVEAT}`,
+      'Logo and partner story on the campaign website, newsletters & social channels',
+      'Invitations to the start and finish in Les Sables-d’Olonne',
+      'Rights to use campaign photography and film featuring your sail',
+    ],
+    accent: 'flare',
   },
   {
     id: 'official-supplier',
     name: 'Official Supplier',
     badge: 'CATEGORY EXCLUSIVITY',
     allocation: 'Equipment, Sails, Safety or Provisions + Activation',
+    inquiryLabel: 'Official Supplier (Equipment / Category Exclusivity)',
     summary:
       'Exclusive category ownership for brands supplying essential expedition hardware—Dacron sails, windvane systems, safety rafts, foul-weather gear, or freeze-dried nutrition.',
     deliverables: [
@@ -489,15 +617,16 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
       'Technical case-study validation from 30,000 solo miles',
       'Logo placement across website, race media kit & boat deck hatch',
     ],
-    accent: 'flare',
+    accent: 'mist',
   },
   {
-    id: 'preferred-supplier',
-    name: 'Preferred Supplier',
+    id: 'supporting-partner',
+    name: 'Supporting Partner',
     badge: 'DIGITAL & SUPPORTER ACCESS',
-    allocation: '€5,000 – €15,000 / Services',
+    allocation: `${formatEur(FP.supportingMinEur)} – ${formatEur(FP.supportingMaxEur)}`,
+    inquiryLabel: `Supporting Partner (${formatEur(FP.supportingMinEur, 'short')}–${formatEur(FP.supportingMaxEur, 'short')})`,
     summary:
-      'Accessible entry-level commercial partnership offering direct association with Carlos’s campaign across digital media, newsletters, and supporter merchandise.',
+      'The entry point for a commercial partnership: direct association with Carlos’s campaign across digital media, newsletters, and supporter merchandise.',
     deliverables: [
       'Brand crest on official campaign website & partner roster',
       'Recognition across supporter apparel & refit progress updates',
@@ -506,6 +635,13 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
     ],
     accent: 'mist',
   },
+];
+
+/** The inquiry form's tier options, in ladder order. Built from the data so labels never drift. */
+export const TIER_INQUIRY_OPTIONS: string[] = [
+  TITLE_TIER_LABEL,
+  ...SUPPORTING_TIERS.map((t) => t.inquiryLabel),
+  NAUTICAL_MILE_TIER_LABEL,
 ];
 
 export const NAUTICAL_MILE_MILESTONES = [
