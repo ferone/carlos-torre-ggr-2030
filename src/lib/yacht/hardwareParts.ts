@@ -2,16 +2,36 @@ import * as THREE from 'three';
 import { deckHeightAt, hullDims, hullSectionAt, sheerHalfWidthAt } from './hull';
 import type { DeckLayout } from './deckParts';
 import { type YachtKit, v3 } from './kit';
-import { createEnsignTexture } from './textures';
+
+export interface SidePair {
+  stbd: THREE.Vector3;
+  port: THREE.Vector3;
+}
+
+export interface RoutingAnchors {
+  yankeeTrack: SidePair;
+  staysailTrack: SidePair;
+  coamingLead: SidePair;
+  primaryWinch: SidePair;
+  secondaryWinch: SidePair;
+  coachroofWinch: SidePair;
+  organizer: SidePair;
+  clutch: SidePair;
+  cockpitTail: {
+    stbdPrimary: THREE.Vector3;
+    portPrimary: THREE.Vector3;
+    stbdSecondary: THREE.Vector3;
+    portSecondary: THREE.Vector3;
+  };
+}
 
 export interface HardwareAssembly {
   hardwareGroup: THREE.Group;
   /** Traveller bridge position (mainsheet lower block), in yacht coordinates. */
   travellerX: number;
   travellerY: number;
-  /** Fairlead positions for the headsail sheets: [yankee, staysail], starboard side (mirror z for port). */
-  fairleads: THREE.Vector3[];
-  animate(time: number, windAngle: number, gust: number): void;
+  /** Exact deck-hardware anchor points for realistic multi-leg sheet & halyard routing. */
+  routing: RoutingAnchors;
 }
 
 function sheerPoint(kit: YachtKit, u: number, lift: number, inboard: number, side: number): THREE.Vector3 {
@@ -20,16 +40,37 @@ function sheerPoint(kit: YachtKit, u: number, lift: number, inboard: number, sid
   return v3(sec.x, y + lift, side * Math.max(0, z - inboard));
 }
 
-function addWinch(kit: YachtKit, parent: THREE.Object3D, pos: THREE.Vector3, size = 1) {
+/** Bronze self-tailing winch with 3 realistic coiled rope wraps around its drum. Returns the drum center anchor. */
+function addWinch(
+  kit: YachtKit,
+  parent: THREE.Object3D,
+  pos: THREE.Vector3,
+  size = 1,
+  wrapMat?: THREE.Material
+): THREE.Vector3 {
   const g = new THREE.Group();
   g.position.copy(pos);
   const base = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.1 * size, 0.115 * size, 0.04, 20)), kit.mats.bronze, g);
   base.position.y = 0.02;
+  const drumCenterY = 0.04 + 0.065 * size;
   const drum = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.075 * size, 0.088 * size, 0.13 * size, 20)), kit.mats.bronze, g);
-  drum.position.y = 0.04 + 0.065 * size;
+  drum.position.y = drumCenterY;
   const top = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.06 * size, 0.07 * size, 0.035, 20)), kit.mats.stainless, g);
   top.position.y = 0.04 + 0.13 * size + 0.017;
+
+  if (wrapMat) {
+    const wrapR = 0.084 * size;
+    const tubeR = 0.0085 * Math.max(0.85, size);
+    const wrapGeom = kit.geom(new THREE.TorusGeometry(wrapR, tubeR, 7, 22));
+    wrapGeom.rotateX(Math.PI / 2);
+    [-0.024 * size, 0, 0.024 * size].forEach((dy) => {
+      const wrap = kit.mesh(wrapGeom, wrapMat, g, false);
+      wrap.position.y = drumCenterY + dy;
+    });
+  }
+
   parent.add(g);
+  return v3(pos.x, pos.y + drumCenterY, pos.z);
 }
 
 function addCleat(kit: YachtKit, parent: THREE.Object3D, pos: THREE.Vector3, yaw = 0) {
@@ -48,18 +89,53 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   hw.name = 'hardware';
   const deckAt = (x: number, z: number) => deckHeightAt(model, x, z);
 
-  // ── Winches: primaries & secondaries on the coamings, halyard winches on the cabin top ──
+  // ── Winches: 2 Primary (Yankee/Genoa) & 2 Secondary (Staysail) on coamings + 2 Coachroof (Halyards/Mainsheet) ──
   const coamZ = lay.cockpitHalf + 0.05;
-  [lay.cockpitFwdX - 0.25, lay.cockpitAftX + 0.45].forEach((x, i) => {
-    ([1, -1] as const).forEach((s) => {
-      const z = s * (coamZ + 0.13);
-      addWinch(kit, hw, v3(x, deckAt(x, z) + 0.0, z), i === 0 ? 1.1 : 0.9);
-    });
-  });
+  const primaryX = lay.cockpitFwdX - 0.25;
+  const secondaryX = lay.cockpitAftX + 0.45;
+  const winchZAbs = coamZ + 0.13;
+
+  const primaryStbd = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, winchZAbs), winchZAbs), 1.1, mats.ropeRed);
+  const primaryPort = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, -winchZAbs), -winchZAbs), 1.1, mats.ropeRed);
+  const secondaryStbd = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, winchZAbs), winchZAbs), 0.9, mats.rope);
+  const secondaryPort = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, -winchZAbs), -winchZAbs), 0.9, mats.rope);
+
+  const coachWinchX = lay.cabinAftX + 0.3;
+  const coachWinchZ = 0.66;
+  const coachStbd = addWinch(kit, hw, v3(coachWinchX, lay.roofAt(coachWinchX, coachWinchZ), coachWinchZ), 0.7, mats.rope);
+  const coachPort = addWinch(kit, hw, v3(coachWinchX, lay.roofAt(coachWinchX, -coachWinchZ), -coachWinchZ), 0.7, mats.rope);
+
+  // Coachroof deck organizers & rope clutches feeding the halyard / control winches
+  const orgX = lay.cabinAftX + 1.08;
+  const orgZ = 0.64;
+  const clutchX = lay.cabinAftX + 0.56;
+  const clutchZ = 0.66;
+  const organizer: SidePair = {
+    stbd: v3(orgX, lay.roofAt(orgX, orgZ) + 0.025, orgZ),
+    port: v3(orgX, lay.roofAt(orgX, -orgZ) + 0.025, -orgZ),
+  };
+  const clutch: SidePair = {
+    stbd: v3(clutchX, lay.roofAt(clutchX, clutchZ) + 0.03, clutchZ),
+    port: v3(clutchX, lay.roofAt(clutchX, -clutchZ) + 0.03, -clutchZ),
+  };
   ([1, -1] as const).forEach((s) => {
-    const x = lay.cabinAftX + 0.3;
-    const z = s * 0.66;
-    addWinch(kit, hw, v3(x, lay.roofAt(x, z), z), 0.7);
+    const oy = lay.roofAt(orgX, s * orgZ);
+    kit.box(0.18, 0.032, 0.08, mats.bronze, hw, orgX, oy + 0.016, s * orgZ);
+    const cy = lay.roofAt(clutchX, s * clutchZ);
+    kit.box(0.14, 0.045, 0.075, mats.black, hw, clutchX, cy + 0.022, s * clutchZ);
+    kit.box(0.06, 0.022, 0.055, mats.stainless, hw, clutchX - 0.02, cy + 0.05, s * clutchZ);
+  });
+
+  // Bronze turning cheek fairleads at forward cockpit coaming corner for smooth staysail sheet lead to secondary winches
+  const leadX = lay.cockpitFwdX + 0.06;
+  const leadZ = coamZ + 0.16;
+  const coamingLead: SidePair = {
+    stbd: v3(leadX, deckAt(leadX, leadZ) + 0.045, leadZ),
+    port: v3(leadX, deckAt(leadX, -leadZ) + 0.045, -leadZ),
+  };
+  ([1, -1] as const).forEach((s) => {
+    const ly = deckAt(leadX, s * leadZ);
+    kit.box(0.09, 0.035, 0.06, mats.bronze, hw, leadX, ly + 0.02, s * leadZ);
   });
 
   // Compass binnacle at the forward end of the cockpit (bridge deck)
@@ -231,48 +307,60 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     white.position.set(st.x, st.y + 0.04, 0);
   }
 
-  // Spanish ensign on a staff at the starboard quarter (it flies to leeward/aft)
-  const ensignTex = kit.tex(createEnsignTexture());
-  const ensignMat = kit.mat(new THREE.MeshStandardMaterial({ map: ensignTex, roughness: 0.8, side: THREE.DoubleSide }));
-  const ensignGeom = kit.geom(new THREE.PlaneGeometry(0.48, 0.32, 12, 4));
-  ensignGeom.translate(-0.24, 0, 0);
-  const ensignBase = Float32Array.from(ensignGeom.attributes.position.array as Float32Array);
-  const ensign = new THREE.Mesh(ensignGeom, ensignMat);
-  ensign.castShadow = true;
-  const staffBase = sheerPoint(kit, 0.07, 0, 0.12, 1);
-  staffBase.y = deckAt(staffBase.x, staffBase.z);
-  const staffTop = staffBase.clone().add(v3(-0.25, 1.05, 0.05));
-  kit.rod(staffBase, staffTop, 0.012, mats.teak, hw);
-  const ensignPivot = new THREE.Group();
-  ensignPivot.position.copy(staffTop).add(v3(0, -0.2, 0));
-  ensignPivot.add(ensign);
-  hw.add(ensignPivot);
+  // ── Genoa (outer) & Staysail (inner) bronze sheet tracks + sliding sheave cars ──
+  const yankeeTrackX = -0.62;
+  const yankeeTrackZ = sheerHalfWidthAt(model, yankeeTrackX) - 0.12;
+  const staysailTrackX = 0.42;
+  const staysailTrackZ = Math.min(sheerHalfWidthAt(model, staysailTrackX) - 0.34, lay.cabinHalfBase + 0.24);
 
-  const fairleads = [v3(-0.55, 0, 0), v3(0.45, 0, 0)].map((p) => {
-    const z = sheerHalfWidthAt(model, p.x) - 0.1;
-    return v3(p.x, deckAt(p.x, z) + 0.05, z);
-  });
-  fairleads.forEach((f) => {
-    ([1, -1] as const).forEach((s) => kit.box(0.5, 0.03, 0.04, mats.bronze, hw, f.x, f.y - 0.035, s * f.z));
+  const yankeeTrack: SidePair = {
+    stbd: v3(yankeeTrackX, deckAt(yankeeTrackX, yankeeTrackZ) + 0.065, yankeeTrackZ),
+    port: v3(yankeeTrackX, deckAt(yankeeTrackX, -yankeeTrackZ) + 0.065, -yankeeTrackZ),
+  };
+  const staysailTrack: SidePair = {
+    stbd: v3(staysailTrackX, deckAt(staysailTrackX, staysailTrackZ) + 0.06, staysailTrackZ),
+    port: v3(staysailTrackX, deckAt(staysailTrackX, -staysailTrackZ) + 0.06, -staysailTrackZ),
+  };
+
+  ([
+    [yankeeTrackX, yankeeTrackZ, 0.78],
+    [staysailTrackX, staysailTrackZ, 0.56],
+  ] as const).forEach(([tx, tzAbs, len]) => {
+    ([1, -1] as const).forEach((s) => {
+      const yDeck = deckAt(tx, s * tzAbs);
+      // Bronze T-track bolted to side deck
+      kit.box(len, 0.022, 0.038, mats.bronze, hw, tx, yDeck + 0.011, s * tzAbs);
+      // Sliding bronze fairlead car + upright sheave cheek block
+      kit.box(0.09, 0.045, 0.055, mats.bronze, hw, tx, yDeck + 0.04, s * tzAbs);
+      const sheave = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 12)), mats.black, hw, false);
+      sheave.rotation.x = Math.PI / 2;
+      sheave.position.set(tx, yDeck + 0.06, s * tzAbs);
+    });
   });
 
-  const pos = ensignGeom.attributes.position as THREE.BufferAttribute;
-  const arr = pos.array as Float32Array;
+  // Tailing drop points inside the cockpit well beside each winch
+  const tailZ = lay.cockpitHalf - 0.14;
+  const cockpitTail = {
+    stbdPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, tailZ),
+    portPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
+    stbdSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, tailZ),
+    portSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
+  };
+
   return {
     hardwareGroup: hw,
     travellerX,
     travellerY,
-    fairleads,
-    animate(time, windAngle, gust) {
-      ensignPivot.rotation.y = windAngle;
-      for (let i = 0; i < arr.length; i += 3) {
-        const x = ensignBase[i];
-        const f = -x / 0.48;
-        arr[i + 2] = ensignBase[i + 2] + f * (0.05 + 0.03 * gust) * Math.sin(time * 9 + f * 7 + ensignBase[i + 1] * 3);
-        arr[i + 1] = ensignBase[i + 1] - f * f * 0.03;
-      }
-      pos.needsUpdate = true;
-      ensignGeom.computeVertexNormals();
+    routing: {
+      yankeeTrack,
+      staysailTrack,
+      coamingLead,
+      primaryWinch: { stbd: primaryStbd, port: primaryPort },
+      secondaryWinch: { stbd: secondaryStbd, port: secondaryPort },
+      coachroofWinch: { stbd: coachStbd, port: coachPort },
+      organizer,
+      clutch,
+      cockpitTail,
     },
   };
 }
