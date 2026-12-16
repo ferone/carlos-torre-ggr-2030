@@ -98,8 +98,17 @@ function buildFramesGeometry(
   return kit.geom(geom);
 }
 
-/** Plywood bulkhead filling the hull section at x, from the cabin sole to the deck, with a doorway. */
-function buildBulkhead(kit: YachtKit, x: number, doorHalf: number, parent: THREE.Object3D) {
+/**
+ * Plywood bulkhead filling the hull section at x, from the cabin sole to the deck, with one center doorway
+ * or three doors (port aft berth, center engine/companionway, starboard aft berth).
+ */
+function buildBulkhead(
+  kit: YachtKit,
+  x: number,
+  doorHalf: number,
+  parent: THREE.Object3D,
+  sideDoors?: { innerZ: number; outerZ: number; sillY: number }
+) {
   const L = hullDims(kit.model).length;
   const sec = hullSectionAt(kit.model, x / L + 0.5);
   const inset = LINER_INSET + 0.005;
@@ -124,16 +133,54 @@ function buildBulkhead(kit: YachtKit, x: number, doorHalf: number, parent: THREE
   for (let k = side.length - 1; k >= 0; k--) shape.lineTo(-side[k].x, side[k].y);
   shape.closePath();
 
+  const addArchedHole = (zLeft: number, zRight: number, yBot: number, yTop: number) => {
+    const half = (zRight - zLeft) * 0.5;
+    const zMid = (zLeft + zRight) * 0.5;
+    const archR = Math.min(half, (yTop - yBot) * 0.35);
+    if (half < 0.08 || yTop - yBot < 0.2) return;
+    const hole = new THREE.Path();
+    hole.moveTo(zLeft, yBot);
+    hole.lineTo(zRight, yBot);
+    hole.lineTo(zRight, yTop - archR);
+    hole.quadraticCurveTo(zRight, yTop, zMid, yTop);
+    hole.quadraticCurveTo(zLeft, yTop, zLeft, yTop - archR);
+    hole.closePath();
+    shape.holes.push(hole);
+  };
+
   if (doorHalf > 0) {
     const doorTop = Math.min(deckHeightAt(kit.model, x, 0) - 0.16, SOLE_Y + 1.5);
-    const door = new THREE.Path();
-    door.moveTo(-doorHalf, SOLE_Y + 0.12);
-    door.lineTo(doorHalf, SOLE_Y + 0.12);
-    door.lineTo(doorHalf, doorTop - doorHalf * 0.6);
-    door.quadraticCurveTo(doorHalf, doorTop, 0, doorTop);
-    door.quadraticCurveTo(-doorHalf, doorTop, -doorHalf, doorTop - doorHalf * 0.6);
-    door.closePath();
-    shape.holes.push(door);
+    addArchedHole(-doorHalf, doorHalf, SOLE_Y + 0.12, doorTop);
+  }
+
+  if (sideDoors) {
+    const { innerZ, outerZ, sillY } = sideDoors;
+    const maxAllowedZ = Math.min(outerZ, topZ - 0.14);
+    const sideTop = Math.min(
+      deckHeightAt(kit.model, x, maxAllowedZ) - 0.12,
+      deckHeightAt(kit.model, x, innerZ) - 0.12,
+      SOLE_Y + 0.84
+    );
+    // Starboard aft single-bed compartment door + Port aft single-bed compartment door
+    addArchedHole(innerZ, maxAllowedZ, sillY, sideTop);
+    addArchedHole(-maxAllowedZ, -innerZ, sillY, sideTop);
+
+    // Varnished teak doorway trim jambs & sills on the main-cabin side so all 3 doors read crisply
+    const trimX = x + 0.018;
+    const addDoorTrim = (zL: number, zR: number, yBot: number, yTop: number) => {
+      const h = yTop - yBot;
+      const w = zR - zL;
+      const zM = (zL + zR) * 0.5;
+      kit.box(0.014, 0.024, w + 0.04, kit.mats.teak, parent, trimX, yBot - 0.01, zM);
+      kit.box(0.014, h * 0.72, 0.022, kit.mats.teak, parent, trimX, yBot + h * 0.36, zL - 0.01);
+      kit.box(0.014, h * 0.72, 0.022, kit.mats.teak, parent, trimX, yBot + h * 0.36, zR + 0.01);
+    };
+    if (doorHalf > 0) {
+      const doorTop = Math.min(deckHeightAt(kit.model, x, 0) - 0.16, SOLE_Y + 1.5);
+      addDoorTrim(-doorHalf, doorHalf, SOLE_Y + 0.12, doorTop);
+    }
+    addDoorTrim(innerZ, maxAllowedZ, sillY, sideTop);
+    addDoorTrim(-maxAllowedZ, -innerZ, sillY, sideTop);
   }
 
   const geom = kit.geom(new THREE.ExtrudeGeometry(shape, { depth: 0.024, bevelEnabled: false, curveSegments: 6 }));
@@ -250,7 +297,8 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   const vBerthX = (0.745 - 0.5) * L;
   const crashX = (0.905 - 0.5) * L;
 
-  buildBulkhead(kit, aftX, 0.3, interiorGroup);
+  // Aft bulkhead has 3 doors: Port single berth cabin, Center engine/companionway bay, Starboard single berth cabin
+  buildBulkhead(kit, aftX, 0.26, interiorGroup, { innerZ: 0.44, outerZ: 0.82, sillY: SOLE_Y + 0.16 });
   buildBulkhead(kit, saloonFwdX, 0.28, interiorGroup);
   buildBulkhead(kit, vBerthX, 0.24, interiorGroup);
   buildBulkhead(kit, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
