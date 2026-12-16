@@ -551,13 +551,13 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   const mainsheetTail = mkChain(5, mats.rope); // Boom end -> gooseneck -> mast base stbd -> organizer -> clutch -> stbd coachroof winch
   const mainHalyard = mkChain(4, mats.rope); // Mast head -> mast base port -> organizer -> clutch -> port coachroof winch
 
-  // Yankee / Genoa working (lee) + lazy (windward) sheets -> BOTH Primary (forward) coaming-top winches
-  const yankeeWorkLegs = mkChain(4, mats.ropeRed); // clew -> lee track car -> lee deck fairlead -> lee primary winch -> cockpit tail
-  const yankeeLazyLegs = mkChain(7, mats.ropeRed); // clew -> fwd around staysail luff -> windward side deck -> windward track -> fairlead -> primary winch -> tail
+  // Yankee / Genoa working (lee) + lazy (windward) sheets -> BOTH Primary (forward) deck-mounted winches -> over coaming into cockpit
+  const yankeeWorkLegs = mkChain(5, mats.ropeRed);
+  const yankeeLazyLegs = mkChain(8, mats.ropeRed);
 
-  // Cutter Staysail working (lee) + lazy (windward) sheets -> BOTH Secondary (aft) coaming-top winches
-  const staysailWorkLegs = mkChain(4, mats.rope); // clew -> lee coachroof track -> aft coachroof cheek block -> lee secondary winch -> cockpit tail
-  const staysailLazyLegs = mkChain(5, mats.rope); // clew -> fwd of mast / aft of staysail -> windward coachroof track -> cheek block -> secondary winch -> tail
+  // Cutter Staysail working (lee) + lazy (windward) sheets -> BOTH Secondary (aft) deck-mounted winches -> over coaming into cockpit
+  const staysailWorkLegs = mkChain(5, mats.rope);
+  const staysailLazyLegs = mkChain(6, mats.rope);
 
   // Endurance 35 Ketch: 2:1 mizzen sheet tackle + forward lead under mizzen boom to mizzen mast-base cleat
   const mizzenSheetLegs = mizzen ? mkChain(3, mats.rope) : null;
@@ -652,7 +652,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
           0.007
         );
 
-        // 3. Yankee / Genoa sheets (red braid) -> Primary (forward) coaming-top winches
+        // 3. Yankee / Genoa sheets (red braid) -> Primary (forward) deck-mounted winches -> over coaming lip -> cockpit tail
         placePolyline(
           yankeeWorkLegs,
           [
@@ -660,6 +660,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             rt.yankeeTrack[leeKey],
             rt.yankeeLead[leeKey],
             rt.primaryWinch[leeKey],
+            leeKey === 'port' ? rt.coamingOver.portPrimary : rt.coamingOver.stbdPrimary,
             leeKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
           ],
           0.0085
@@ -681,12 +682,13 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             rt.yankeeTrack[windKey],
             rt.yankeeLead[windKey],
             rt.primaryWinch[windKey],
+            windKey === 'port' ? rt.coamingOver.portPrimary : rt.coamingOver.stbdPrimary,
             windKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
           ],
           0.0072
         );
 
-        // 4. Cutter Staysail sheets (cream braid) -> coachroof inner tracks -> aft coachroof cheek blocks -> Secondary coaming-top winches
+        // 4. Cutter Staysail sheets (cream braid) -> coachroof inner tracks -> aft coachroof cheek blocks -> Secondary deck winches -> over coaming
         placePolyline(
           staysailWorkLegs,
           [
@@ -694,6 +696,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             rt.staysailTrack[leeKey],
             rt.coamingLead[leeKey],
             rt.secondaryWinch[leeKey],
+            leeKey === 'port' ? rt.coamingOver.portSecondary : rt.coamingOver.stbdSecondary,
             leeKey === 'port' ? rt.cockpitTail.portSecondary : rt.cockpitTail.stbdSecondary,
           ],
           0.008
@@ -709,6 +712,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             rt.staysailTrack[windKey],
             rt.coamingLead[windKey],
             rt.secondaryWinch[windKey],
+            windKey === 'port' ? rt.coamingOver.portSecondary : rt.coamingOver.stbdSecondary,
             windKey === 'port' ? rt.cockpitTail.portSecondary : rt.cockpitTail.stbdSecondary,
           ],
           0.0068

@@ -24,6 +24,12 @@ export interface RoutingAnchors {
     stbdSecondary: THREE.Vector3;
     portSecondary: THREE.Vector3;
   };
+  coamingOver: {
+    stbdPrimary: THREE.Vector3;
+    portPrimary: THREE.Vector3;
+    stbdSecondary: THREE.Vector3;
+    portSecondary: THREE.Vector3;
+  };
 }
 
 export interface HardwareAssembly {
@@ -90,25 +96,16 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   hw.name = 'hardware';
   const deckAt = (x: number, z: number) => deckHeightAt(model, x, z);
 
-  // ── Winches: 2 Primary (Yankee/Genoa) & 2 Secondary (Staysail) on COAMING-TOP WINCH ISLANDS + 2 Coachroof Winches ──
-  // Mounting cockpit winches atop teak coaming islands (authentic Cape George 36 / Endurance 35 layout) ensures
-  // both incoming sheets and cockpit tails clear the coaming wall cleanly with zero collisions.
+  // ── Winches: 2 Primary (Yankee/Genoa) & 2 Secondary (Staysail) bolted firmly to the side-deck flooring + 2 Coachroof Winches ──
   const coamZ = lay.cockpitHalf + 0.05;
   const primaryX = lay.cockpitFwdX - 0.25;
   const secondaryX = lay.cockpitAftX + 0.45;
-  const winchZAbs = coamZ;
-  const coamTopY = (x: number, z: number) => deckAt(x, z) + 0.24;
+  const winchZAbs = coamZ + 0.13;
 
-  ([1, -1] as const).forEach((s) => {
-    const z = s * winchZAbs;
-    kit.box(0.28, 0.04, 0.22, mats.teak, hw, primaryX, coamTopY(primaryX, z) - 0.015, z);
-    kit.box(0.24, 0.04, 0.2, mats.teak, hw, secondaryX, coamTopY(secondaryX, z) - 0.015, z);
-  });
-
-  const primaryStbd = addWinch(kit, hw, v3(primaryX, coamTopY(primaryX, winchZAbs), winchZAbs), 1.05, mats.ropeRed);
-  const primaryPort = addWinch(kit, hw, v3(primaryX, coamTopY(primaryX, -winchZAbs), -winchZAbs), 1.05, mats.ropeRed);
-  const secondaryStbd = addWinch(kit, hw, v3(secondaryX, coamTopY(secondaryX, winchZAbs), winchZAbs), 0.88, mats.rope);
-  const secondaryPort = addWinch(kit, hw, v3(secondaryX, coamTopY(secondaryX, -winchZAbs), -winchZAbs), 0.88, mats.rope);
+  const primaryStbd = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, winchZAbs), winchZAbs), 1.1, mats.ropeRed);
+  const primaryPort = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, -winchZAbs), -winchZAbs), 1.1, mats.ropeRed);
+  const secondaryStbd = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, winchZAbs), winchZAbs), 0.9, mats.rope);
+  const secondaryPort = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, -winchZAbs), -winchZAbs), 0.9, mats.rope);
 
   // Coachroof winches, rope clutches & deck organizers positioned strictly FORWARD of the dodger front window
   // and strictly OUTBOARD of the z = ±0.50 teak grab rails for collision-free halyard & mainsheet routing.
@@ -361,13 +358,19 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     });
   });
 
-  // Tailing drop points inside the cockpit well beside each coaming-top winch
-  const tailZ = lay.cockpitHalf - 0.12;
+  // Tailing drop points inside the cockpit well + coaming-cap pass points so tails drape cleanly OVER the teak coaming!
+  const tailZ = lay.cockpitHalf - 0.14;
   const cockpitTail = {
-    stbdPrimary: v3(primaryX - 0.06, lay.benchTopY + 0.04, tailZ),
-    portPrimary: v3(primaryX - 0.06, lay.benchTopY + 0.04, -tailZ),
-    stbdSecondary: v3(secondaryX - 0.06, lay.benchTopY + 0.04, tailZ),
-    portSecondary: v3(secondaryX - 0.06, lay.benchTopY + 0.04, -tailZ),
+    stbdPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, tailZ),
+    portPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
+    stbdSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, tailZ),
+    portSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
+  };
+  const coamingOver = {
+    stbdPrimary: v3(primaryX - 0.04, deckAt(primaryX - 0.04, coamZ) + 0.295, coamZ + 0.015),
+    portPrimary: v3(primaryX - 0.04, deckAt(primaryX - 0.04, -coamZ) + 0.295, -(coamZ + 0.015)),
+    stbdSecondary: v3(secondaryX - 0.04, deckAt(secondaryX - 0.04, coamZ) + 0.295, coamZ + 0.015),
+    portSecondary: v3(secondaryX - 0.04, deckAt(secondaryX - 0.04, -coamZ) + 0.295, -(coamZ + 0.015)),
   };
 
   return {
@@ -385,6 +388,7 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
       organizer,
       clutch,
       cockpitTail,
+      coamingOver,
     },
   };
 }
