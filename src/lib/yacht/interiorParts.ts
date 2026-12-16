@@ -491,34 +491,45 @@ export function buildFurnishedInterior(
     const basin = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.11, 0.085, 0.05, 16)), mats.stainless, parent);
     basin.position.set(basinX, vanTopY + 0.004, basinZ);
 
-    // Starboard side (opposite the toilet!): FULL 3D HULL-CONFORMING OILSKIN WET LOCKER!
-    // Flares seamlessly outward with the hull curvature AND follows the curved deck/cabin trunk overhead!
-    const lockerInnerZ = 0.36;
-    const lockerGeom = buildHullLoftedSolid(
+    // Starboard side (opposite the toilet!): waist-height hull-conforming oilskin & linen cabinet
+    // with a clean flat varnished teak top strictly BELOW the side-deck sheer & oval bronze portlight windows!
+    const lockerInnerZ = 0.38;
+    const lockerTopY = soleY + 0.82; // +0.70m: crisp level countertop well below the cabin windows (~1.10m)
+    const lockerBase = buildHullLoftedSolid(
       kit,
       'stbd',
       x0,
       x1,
       soleY,
-      (x, z) =>
-        Math.min(
-          safeCeilingY(model, lay, x, z, 0.1),
-          safeCeilingY(model, lay, Math.min(x1, x + 0.09), z, 0.1)
-        ),
+      (x, z) => Math.min(lockerTopY - 0.026, safeCeilingY(model, lay, x, z, 0.08)),
       () => lockerInnerZ,
       0.055,
       14,
-      8
+      6
     );
-    if (lockerGeom) kit.mesh(lockerGeom, mats.plywood, parent);
-    // Varnished teak louvered door panel & brass handle on the inboard vertical face
-    const doorCeil = safeCeilingY(model, lay, x1 - 0.1, lockerInnerZ, 0.1);
-    const doorH = Math.max(0.45, Math.min(0.88, doorCeil - soleY - 0.08));
-    kit.box((x1 - x0) * 0.72, doorH, 0.024, mats.teak, parent, midX, soleY + 0.04 + doorH * 0.5, lockerInnerZ - 0.012);
-    kit.mesh(kit.geom(new THREE.SphereGeometry(0.022, 10, 8)), mats.bronze, parent, false).position.set(
-      midX - 0.16,
-      soleY + 0.48,
-      lockerInnerZ - 0.036
+    if (lockerBase) kit.mesh(lockerBase, mats.plywood, parent);
+    const lockerTop = buildHullLoftedSolid(
+      kit,
+      'stbd',
+      x0,
+      x1,
+      lockerTopY - 0.026,
+      (x, z) => Math.min(lockerTopY, safeCeilingY(model, lay, x, z, 0.07)),
+      () => lockerInnerZ - 0.015,
+      0.055,
+      14,
+      2
+    );
+    if (lockerTop) kit.mesh(lockerTop, mats.teak, parent);
+    // Raised varnished teak sea-fiddle rail along the inboard top edge
+    kit.box(x1 - x0 - 0.02, 0.042, 0.02, mats.teak, parent, midX, lockerTopY + 0.021, lockerInnerZ - 0.005);
+    // Varnished teak louvered door panel & brass knob on the inboard vertical face
+    const doorH = Math.max(0.45, lockerTopY - soleY - 0.14);
+    kit.box((x1 - x0) * 0.72, doorH, 0.024, mats.teak, parent, midX, soleY + 0.05 + doorH * 0.5, lockerInnerZ - 0.012);
+    kit.mesh(kit.geom(new THREE.SphereGeometry(0.02, 10, 8)), mats.bronze, parent, false).position.set(
+      midX - 0.14,
+      soleY + 0.44,
+      lockerInnerZ - 0.034
     );
   }
 
