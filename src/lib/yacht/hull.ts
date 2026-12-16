@@ -21,38 +21,62 @@ export interface DrivetrainLayout {
   sternExit: THREE.Vector3;
   /** Bronze stuffing box (packing gland) inside the aft bilge. */
   stuffingBox: THREE.Vector3;
-  /** Marine gearbox output coupling flange. */
+  /** Flexible angle-changing CV coupling at the marine gearbox output flange (inside aft mechanical bay). */
   gearOut: THREE.Vector3;
-  /** Center of the 3-cylinder marine diesel engine block, coaxial with the shaft. */
+  /** Center of the 3-cylinder marine diesel engine block, aft of the companionway bulkhead next to the fuel tank. */
   engineCenter: THREE.Vector3;
-  /** Shaft inclination angle (rad, positive tilts forward end up around +Z). */
+  /** Mild engine bed inclination (rad) — the CV coupling handles the angle transition to the prop shaft. */
+  engineTilt: number;
+  /** Propeller shaft inclination angle (rad, positive tilts forward end up around +Z). */
   shaftAngle: number;
-  /** Unit vector pointing forward-and-up along the shaft axis from propeller toward engine. */
+  /** Unit vector pointing forward-and-up along the propeller shaft axis from propeller toward CV coupling. */
   axisDir: THREE.Vector3;
 }
 
 /**
- * Single source of truth for the marine diesel -> gearbox -> stuffing box -> stern tube -> propeller
- * coaxial drivetrain line, shared by `interiorParts.ts` and `rigParts.ts`.
+ * Single source of truth for the marine diesel -> angled CV coupling -> stuffing box -> stern tube -> propeller
+ * drivetrain, shared by `interiorParts.ts` and `rigParts.ts`.
+ * The engine sits strictly AFT of the companionway bulkhead inside the under-cockpit mechanical bay
+ * right beside the diesel fuel tank; a flexible marine CV coupling changes angle onto the straight prop shaft.
  */
 export function drivetrainLayout(model: YachtModelId): DrivetrainLayout {
+  const L = hullDims(model).length;
+  const cp = cockpitBounds(model);
+  const cabinAftX = (cp.u1 - 0.5) * L + 0.18;
   const kAftX = keelAftX(model);
   const stockX = rudderStockX(model);
   const yBot = keelBottomAt(model, kAftX + 0.38) + 0.1;
   const topAt0 = keelBottomAt(model, stockX) + 0.05;
   const propX = (kAftX + stockX) * 0.5 + 0.02;
-  const propY = THREE.MathUtils.lerp(topAt0, yBot, 0.3);
-  const shaftAngle = model === 'cape-george-36' ? 0.265 : 0.255; // ~15 deg classic full-keel shaft inclination
-  const axisDir = new THREE.Vector3(Math.cos(shaftAngle), Math.sin(shaftAngle), 0);
+  const propY = THREE.MathUtils.lerp(topAt0, yBot, 0.28);
   const propPos = new THREE.Vector3(propX, propY, 0);
-  const along = (s: number) => propPos.clone().addScaledVector(axisDir, s);
+
+  // Engine sits strictly inside the under-cockpit mechanical bay, aft of the companionway bulkhead (cabinAftX)
+  const engineCenter = new THREE.Vector3(cabinAftX - 0.56, -0.31, 0);
+  const engineTilt = 0.08; // ~4.5 deg near-level diesel on aft engine bearers
+  // Gearbox output & angle-changing flexible CV coupling aft of engine block
+  const gearOut = new THREE.Vector3(
+    engineCenter.x - 0.42 * Math.cos(engineTilt),
+    engineCenter.y - 0.42 * Math.sin(engineTilt),
+    0
+  );
+
+  // Straight coaxial propeller shaft line from underwater propeller hub straight to the CV coupling
+  const shaftVec = gearOut.clone().sub(propPos);
+  const shaftLen = shaftVec.length();
+  const axisDir = shaftVec.clone().normalize();
+  const shaftAngle = Math.atan2(axisDir.y, axisDir.x);
+
+  const sternExit = propPos.clone().addScaledVector(axisDir, Math.min(0.4, shaftLen * 0.36));
+  const stuffingBox = propPos.clone().addScaledVector(axisDir, shaftLen * 0.72);
 
   return {
     propPos,
-    sternExit: along(0.42),
-    stuffingBox: along(1.12),
-    gearOut: along(1.62),
-    engineCenter: along(2.04),
+    sternExit,
+    stuffingBox,
+    gearOut,
+    engineCenter,
+    engineTilt,
     shaftAngle,
     axisDir,
   };
