@@ -1,0 +1,369 @@
+import * as THREE from 'three';
+import type { YachtModelId } from './types';
+import type { WaterlineProfile } from './ocean';
+
+export const HULL_STATIONS = 112;
+export const HULL_PROFILE_PTS = 34; // keel bottom (0) .. sheerline (1)
+
+/** Aft end of the full keel (the rudder hangs just aft of it, behind the prop aperture). */
+export const KEEL_AFT_X = -3.55;
+/** Float waterline in yacht-local coordinates. The yacht group is raised so this sits on the sea. */
+export const DWL_Y = -0.17;
+/** Painted boot-top line, a few centimetres above the float line. */
+export const PAINT_WL_Y = -0.1;
+/** Texture v of the painted waterline in the hull livery. */
+export const WATERLINE_V = 0.43;
+
+const GARBOARD_Y = -0.28;
+const LOWER_FRACTION = 0.34;
+const DECK_CAMBER = 0.13;
+
+export const COCKPIT = { u0: 0.16, u1: 0.315, halfWidth: 0.66, soleDepth: 0.46 };
+
+interface HullDims {
+  length: number;
+  maxBeam: number;
+  sternTaper: number;
+  keelDepth: number;
+}
+
+export function hullDims(model: YachtModelId): HullDims {
+  return model === 'cape-george-36'
+    ? { length: 10.97, maxBeam: 3.45, sternTaper: 0.62, keelDepth: 1.3 }
+    : { length: 10.67, maxBeam: 3.35, sternTaper: 0.56, keelDepth: 1.2 };
+}
+
+export interface HullSection {
+  u: number;
+  x: number;
+  sheerY: number;
+  halfBeam: number;
+  beamFactor: number;
+  keelY: number;
+  /** (y, |z|) of the outer skin at tHalf (0 = keel bottom, 1 = sheer). */
+  point(tHalf: number): [number, number];
+  /** Same point offset `inset` metres inward, normal to the section curve. */
+  insetPoint(tHalf: number, inset: number): [number, number];
+}
+
+const smooth = THREE.MathUtils.smoothstep;
+
+/** Parametric naval-architecture hull: canoe body + full keel with cutaway forefoot. */
+export function hullSectionAt(model: YachtModelId, uRaw: number): HullSection {
+  const d = hullDims(model);
+  const u = THREE.MathUtils.clamp(uRaw, 0, 1);
+  const x = (u - 0.5) * d.length;
+  const sheerY = 0.74 + 0.54 * Math.pow(u, 2.25) + 0.17 * Math.pow(1 - u, 2.55) - 0.18 * Math.sin(u * Math.PI);
+  const beamFactor = Math.sin(Math.pow(u, d.sternTaper) * Math.PI) * (0.94 + 0.1 * Math.sin(u * Math.PI));
+  const halfBeam = Math.max(0.028, d.maxBeam * 0.5 * beamFactor);
+
+  // Canoe body rocker: canoe stern sweeps up aft, forefoot sweeps up to the stem
+  let canoeY = -0.5;
+  if (u < 0.12) canoeY += 0.66 * Math.pow(1 - u / 0.12, 1.6);
+  if (u > 0.82) canoeY += 0.58 * Math.pow((u - 0.82) / 0.18, 1.8);
+
+  const uKeelAft = KEEL_AFT_X / d.length + 0.5;
+  const keelEnv = smooth(u, uKeelAft, uKeelAft + 0.03) * (1 - smooth(u, 0.6, 0.88));
+  const drag = 1 + 0.06 * (1 - smooth(u, uKeelAft, 0.62));
+  const keelY = canoeY - d.keelDepth * keelEnv * drag;
+
+  const yG = Math.max(GARBOARD_Y, keelY);
+  const lowerDepth = yG - keelY;
+  const zRoot = Math.min(
+    0.33 * (0.35 + 0.65 * beamFactor) * (0.25 + 0.75 * smooth(lowerDepth, 0, 0.22)),
+    halfBeam * 0.95
+  );
+  const keelHalf = Math.min(0.05 + 0.05 * keelEnv, zRoot * 0.9);
+  const lowerExp = 1.35 + 1.8 * keelEnv;
+
+  const point = (tHalfRaw: number): [number, number] => {
+    const tHalf = THREE.MathUtils.clamp(tHalfRaw, 0, 1);
+    if (tHalf < LOWER_FRACTION) {
+      const kt = tHalf / LOWER_FRACTION;
+      return [THREE.MathUtils.lerp(keelY, yG, kt), keelHalf + (zRoot - keelHalf) * Math.pow(kt, lowerExp)];
+    }
+    const ht = (tHalf - LOWER_FRACTION) / (1 - LOWER_FRACTION);
+    const y = THREE.MathUtils.lerp(yG, sheerY, Math.pow(ht, 0.92));
+    const zTop = halfBeam * (1 + 0.14 * u * u * ht);
+    const z = zRoot + (zTop - zRoot) * Math.pow(Math.sin(ht * Math.PI * 0.5), 0.78);
+    return [y, z];
+  };
+
+  const insetPoint = (tHalf: number, inset: number): [number, number] => {
+    const e = 0.006;
+    const [y0, z0] = point(tHalf - e);
+    const [y1, z1] = point(tHalf + e);
+    const [y, z] = point(tHalf);
+    let ty = y1 - y0;
+    let tz = z1 - z0;
+    const len = Math.hypot(ty, tz) || 1;
+    ty /= len;
+    tz /= len;
+    // Outward normal is (-tz, ty); move against it
+    return [y + inset * tz, Math.max(0.004, z - inset * ty)];
+  };
+
+  return { u, x, sheerY, halfBeam, beamFactor, keelY, point, insetPoint };
+}
+
+export function uAtX(model: YachtModelId, x: number): number {
+  return THREE.MathUtils.clamp(x / hullDims(model).length + 0.5, 0, 1);
+}
+
+/** Half-width of the deck edge (sheer) at station x. */
+export function sheerHalfWidthAt(model: YachtModelId, x: number): number {
+  return hullSectionAt(model, uAtX(model, x)).point(1)[1];
+}
+
+/** Cambered deck surface height at (x, z). */
+export function deckHeightAt(model: YachtModelId, x: number, z: number): number {
+  const sec = hullSectionAt(model, uAtX(model, x));
+  const edge = Math.max(0.03, sec.point(1)[1]);
+  const v = THREE.MathUtils.clamp(z / edge, -1, 1);
+  return sec.sheerY + (1 - v * v) * DECK_CAMBER * sec.beamFactor;
+}
+
+/** Height of the hull bottom (keel / canoe body) at station x. */
+export function keelBottomAt(model: YachtModelId, x: number): number {
+  return hullSectionAt(model, uAtX(model, x)).keelY;
+}
+
+/** Livery v-coordinate for a hull point: the painted waterline is a level line at PAINT_WL_Y. */
+function liveryV(y: number, keelY: number, sheerY: number): number {
+  if (y >= PAINT_WL_Y) {
+    return WATERLINE_V + (1 - WATERLINE_V) * THREE.MathUtils.clamp((y - PAINT_WL_Y) / (sheerY - PAINT_WL_Y), 0, 1);
+  }
+  return WATERLINE_V * THREE.MathUtils.clamp((y - keelY) / Math.max(1e-4, PAINT_WL_Y - keelY), 0, 1);
+}
+
+/** ONE exterior hull side with outward normals and upright, non-mirrored livery UVs. */
+export function buildHullSideGeometry(model: YachtModelId, side: 'starboard' | 'port'): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const zSign = side === 'starboard' ? 1 : -1;
+
+  for (let i = 0; i <= HULL_STATIONS; i++) {
+    const u = i / HULL_STATIONS;
+    const sec = hullSectionAt(model, u);
+    for (let j = 0; j < HULL_PROFILE_PTS; j++) {
+      const tHalf = j / (HULL_PROFILE_PTS - 1);
+      const [y, zAbs] = sec.point(tHalf);
+      positions.push(sec.x, y, zSign * (j === 0 ? 0 : zAbs));
+      uvs.push(side === 'starboard' ? u : 1 - u, liveryV(y, sec.keelY, sec.sheerY));
+    }
+  }
+
+  for (let i = 0; i < HULL_STATIONS; i++) {
+    for (let j = 0; j < HULL_PROFILE_PTS - 1; j++) {
+      const a = i * HULL_PROFILE_PTS + j;
+      const b = (i + 1) * HULL_PROFILE_PTS + j;
+      const c = (i + 1) * HULL_PROFILE_PTS + (j + 1);
+      const d = i * HULL_PROFILE_PTS + (j + 1);
+      if (side === 'starboard') indices.push(a, b, d, b, c, d);
+      else indices.push(a, d, b, b, d, c);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+export const LINER_INSET = 0.032;
+const LINER_T0 = 0.3;
+
+/**
+ * Inner laminate skin, offset inward along the section normal so it can never poke through
+ * the outer skin. Runs from the bilge (just above the ballast keel) up to the sheer.
+ */
+export function buildHullLinerGeometry(model: YachtModelId): THREE.BufferGeometry {
+  const rows = HULL_PROFILE_PTS - Math.floor(LINER_T0 * (HULL_PROFILE_PTS - 1));
+  const cols = rows * 2;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= HULL_STATIONS; i++) {
+    const u = i / HULL_STATIONS;
+    const sec = hullSectionAt(model, u);
+    for (let j = 0; j < cols; j++) {
+      const port = j < rows;
+      const r = port ? rows - 1 - j : j - rows; // 0 = bilge, rows-1 = sheer
+      const tHalf = LINER_T0 + (1 - LINER_T0) * (r / (rows - 1));
+      const [y, z] = sec.insetPoint(tHalf, LINER_INSET);
+      positions.push(sec.x, y, port ? -z : z);
+      uvs.push(u * 6, y * 1.5);
+    }
+  }
+
+  for (let i = 0; i < HULL_STATIONS; i++) {
+    for (let j = 0; j < cols - 1; j++) {
+      const a = i * cols + j;
+      const b = (i + 1) * cols + j;
+      const c = (i + 1) * cols + (j + 1);
+      const d = i * cols + (j + 1);
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/** Thin capping strip joining outer skin and liner along the sheer (visible while the deck is off). */
+export function buildSheerRimGeometry(model: YachtModelId): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= HULL_STATIONS; i++) {
+    const sec = hullSectionAt(model, i / HULL_STATIONS);
+    const [yo, zo] = sec.point(1);
+    const [yi, zi] = sec.insetPoint(1, LINER_INSET);
+    positions.push(sec.x, yo, zo, sec.x, yi, zi, sec.x, yo, -zo, sec.x, yi, -zi);
+  }
+  for (let i = 0; i < HULL_STATIONS; i++) {
+    const a = i * 4;
+    const b = a + 4;
+    indices.push(a, b, a + 1, b, b + 1, a + 1); // starboard, normal up
+    indices.push(a + 2, a + 3, b + 2, b + 2, a + 3, b + 3); // port, normal up
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/**
+ * Waterplane outline at the float line, sampled for the ocean shader (foam hugging the hull,
+ * bow wave). Half-breadths are found by scanning each section for the DWL crossing.
+ */
+export function computeWaterlineProfile(model: YachtModelId, waterY = DWL_Y): WaterlineProfile {
+  const halfBreadthAtU = (u: number): number => {
+    const sec = hullSectionAt(model, u);
+    if (sec.keelY >= waterY) return 0;
+    let prevY = sec.keelY;
+    let prevZ = 0;
+    for (let k = 1; k <= 160; k++) {
+      const [y, z] = sec.point(k / 160);
+      if (y >= waterY) {
+        const t = (waterY - prevY) / Math.max(1e-5, y - prevY);
+        return prevZ + (z - prevZ) * t;
+      }
+      prevY = y;
+      prevZ = z;
+    }
+    return prevZ;
+  };
+
+  let uMin = 0;
+  let uMax = 1;
+  for (let k = 0; k <= 400; k++) {
+    if (hullSectionAt(model, k / 400).keelY < waterY) {
+      uMin = k / 400;
+      break;
+    }
+  }
+  for (let k = 400; k >= 0; k--) {
+    if (hullSectionAt(model, k / 400).keelY < waterY) {
+      uMax = k / 400;
+      break;
+    }
+  }
+  const L = hullDims(model).length;
+  const halfBreadths: number[] = [];
+  for (let k = 0; k < 24; k++) {
+    const u = uMin + ((uMax - uMin) * k) / 23;
+    halfBreadths.push(halfBreadthAtU(u));
+  }
+  return { xMin: (uMin - 0.5) * L, xMax: (uMax - 0.5) * L, halfBreadths };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Deck surfaces
+// ─────────────────────────────────────────────────────────────────────────────
+
+function stationsBetween(u0: number, u1: number, step = 1 / HULL_STATIONS): number[] {
+  const n = Math.max(1, Math.ceil((u1 - u0) / step));
+  const out: number[] = [];
+  for (let i = 0; i <= n; i++) out.push(u0 + ((u1 - u0) * i) / n);
+  return out;
+}
+
+/**
+ * A deck patch between stations u0..u1. With `inner` undefined it spans the full beam;
+ * otherwise it is a side-deck strip from |z| = inner out to the sheer on `side`.
+ */
+function buildDeckPatch(
+  model: YachtModelId,
+  u0: number,
+  u1: number,
+  positions: number[],
+  uvs: number[],
+  indices: number[],
+  inner?: number,
+  side: 1 | -1 = 1
+) {
+  const across = inner === undefined ? 16 : 6;
+  const base = positions.length / 3;
+  const stations = stationsBetween(u0, u1);
+  for (const u of stations) {
+    const sec = hullSectionAt(model, u);
+    const edge = sec.point(1)[1] * 0.995;
+    for (let j = 0; j <= across; j++) {
+      const f = j / across;
+      const z = inner === undefined ? (f * 2 - 1) * edge : side * (inner + (edge - inner) * f);
+      const y = deckHeightAt(model, sec.x, z);
+      positions.push(sec.x, y, z);
+      uvs.push(sec.x / 3.4, (z + 1.75) / 3.5);
+    }
+  }
+  const cols = across + 1;
+  for (let i = 0; i < stations.length - 1; i++) {
+    for (let j = 0; j < across; j++) {
+      const a = base + i * cols + j;
+      const b = base + (i + 1) * cols + j;
+      const c = b + 1;
+      const d = a + 1;
+      // Normals up: z increases with j for full patches and starboard strips; reversed for port strips
+      if (inner === undefined || side === 1) indices.push(a, d, b, b, d, c);
+      else indices.push(a, b, d, b, c, d);
+    }
+  }
+}
+
+/** Teak deck with a real cockpit opening (fore deck, aft deck and two side decks). */
+export function buildDeckGeometry(model: YachtModelId): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  buildDeckPatch(model, 0.004, COCKPIT.u0, positions, uvs, indices);
+  buildDeckPatch(model, COCKPIT.u1, 0.996, positions, uvs, indices);
+  buildDeckPatch(model, COCKPIT.u0, COCKPIT.u1, positions, uvs, indices, COCKPIT.halfWidth, 1);
+  buildDeckPatch(model, COCKPIT.u0, COCKPIT.u1, positions, uvs, indices, COCKPIT.halfWidth, -1);
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/** Points along the sheer (deck edge) on one side, slightly inboard. */
+export function sheerCurvePoints(model: YachtModelId, side: 1 | -1, lift = 0, inboard = 0, count = 40): THREE.Vector3[] {
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= count; i++) {
+    const u = 0.005 + (0.99 * i) / count;
+    const sec = hullSectionAt(model, u);
+    const [y, z] = sec.point(1);
+    pts.push(new THREE.Vector3(sec.x, y + lift, side * Math.max(0, z - inboard)));
+  }
+  return pts;
+}
