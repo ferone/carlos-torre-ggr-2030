@@ -13,6 +13,50 @@ export function keelAftX(model: YachtModelId): number {
 export function rudderStockX(model: YachtModelId): number {
   return model === 'cape-george-36' ? -3.96 : -4.16;
 }
+
+export interface DrivetrainLayout {
+  /** Exact 3D center of the 3-blade bronze propeller hub in the keel-rudder aperture. */
+  propPos: THREE.Vector3;
+  /** Point where the stainless shaft exits the keel deadwood stern tube. */
+  sternExit: THREE.Vector3;
+  /** Bronze stuffing box (packing gland) inside the aft bilge. */
+  stuffingBox: THREE.Vector3;
+  /** Marine gearbox output coupling flange. */
+  gearOut: THREE.Vector3;
+  /** Center of the 3-cylinder marine diesel engine block, coaxial with the shaft. */
+  engineCenter: THREE.Vector3;
+  /** Shaft inclination angle (rad, positive tilts forward end up around +Z). */
+  shaftAngle: number;
+  /** Unit vector pointing forward-and-up along the shaft axis from propeller toward engine. */
+  axisDir: THREE.Vector3;
+}
+
+/**
+ * Single source of truth for the marine diesel -> gearbox -> stuffing box -> stern tube -> propeller
+ * coaxial drivetrain line, shared by `interiorParts.ts` and `rigParts.ts`.
+ */
+export function drivetrainLayout(model: YachtModelId): DrivetrainLayout {
+  const kAftX = keelAftX(model);
+  const stockX = rudderStockX(model);
+  const yBot = keelBottomAt(model, kAftX + 0.38) + 0.1;
+  const topAt0 = keelBottomAt(model, stockX) + 0.05;
+  const propX = (kAftX + stockX) * 0.5 + 0.02;
+  const propY = THREE.MathUtils.lerp(topAt0, yBot, 0.3);
+  const shaftAngle = model === 'cape-george-36' ? 0.265 : 0.255; // ~15 deg classic full-keel shaft inclination
+  const axisDir = new THREE.Vector3(Math.cos(shaftAngle), Math.sin(shaftAngle), 0);
+  const propPos = new THREE.Vector3(propX, propY, 0);
+  const along = (s: number) => propPos.clone().addScaledVector(axisDir, s);
+
+  return {
+    propPos,
+    sternExit: along(0.42),
+    stuffingBox: along(1.12),
+    gearOut: along(1.62),
+    engineCenter: along(2.04),
+    shaftAngle,
+    axisDir,
+  };
+}
 /** Float waterline in yacht-local coordinates. The yacht group is raised so this sits on the sea. */
 export const DWL_Y = -0.17;
 /** Painted boot-top line, a few centimetres above the float line. */
