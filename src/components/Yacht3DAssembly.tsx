@@ -29,16 +29,45 @@ import {
   buildComplexYacht,
   createGenoaBrandingTexture,
   createHullBrandingTexture,
-  createMoodEnvTexture,
-  createOceanShaderMaterial,
   createSailBrandingTexture,
-  createSkyDomeMesh,
-  MOOD_ATMOSPHERES,
+  createTwilightEnvTexture,
   type BuiltYachtMeshes,
-  type LightingMood,
   type LogoRenderOptions,
+  type YachtCopyOverrides,
   type YachtModelId,
 } from '../lib/yachtGeometry';
+import { BoatMotion } from '../lib/yacht/boatMotion';
+import {
+  OceanWaveField,
+  SEA_MOODS,
+  cloneSeaMood,
+  createOceanSurface,
+  createSkyDome,
+  lerpSeaMood,
+  type SeaMoodId,
+} from '../lib/yacht/ocean';
+import { SprayParticles } from '../lib/yacht/spray';
+
+type LightingMood = SeaMoodId;
+
+const EUSKADI_COPY_OVERRIDES: YachtCopyOverrides = {
+  defaultLabel: 'MINNEHAHA EUSKADI',
+  hullSubtitleShort: 'CARLOS TORRE · EUSKADI GGR 2030',
+  hullSubtitleLong: 'CARLOS TORRE · GOLDEN GLOBE RACE 2030',
+  sailSubtitle: 'GGR 2030 · EUSKADI',
+};
+
+const STUDIO_FOG = new THREE.Color('#040B14');
+
+const STAGE_WINDOWS = {
+  hull: [0.0, 0.14],
+  deck: [0.18, 0.32],
+  hardware: [0.36, 0.48],
+  steering: [0.52, 0.62],
+  rig: [0.66, 0.78],
+  sails: [0.81, 0.89],
+  sea: [0.92, 1.0],
+} as const;
 
 interface Yacht3DAssemblyProps {
   lang: Lang;
@@ -159,13 +188,13 @@ const CAMERA_PRESETS: Record<CameraPreset, { label: LocalizedText } & OrbitState
   },
 };
 
-const ASSEMBLY_STEPS: Array<{ threshold: number; label: LocalizedText }> = [
-  { threshold: 0.05, label: { es: '01 · Casco e Interior', eu: '01 · Kroskoa eta Barnea', en: '01 · Hull & Ribs' } },
-  { threshold: 0.28, label: { es: '02 · Teca y Portillos', eu: '02 · Teka eta Portilloak', en: '02 · Teak & Ports' } },
-  { threshold: 0.44, label: { es: '03 · Herrajes y Dorades', eu: '03 · Maniobra', en: '03 · Hardware' } },
-  { threshold: 0.56, label: { es: '04 · Timón y Veleta 68', eu: '04 · Lema eta 68 Veleta', en: '04 · Helm & Vane' } },
-  { threshold: 0.72, label: { es: '05 · Palo y Jarcia', eu: '05 · Masta eta Jarcia', en: '05 · Spars & Rig' } },
-  { threshold: 0.90, label: { es: '06 · Océano y Cielo 3D', eu: '06 · Ozeano eta Zerua', en: '06 · Ocean & Sky' } },
+const ASSEMBLY_STEPS: Array<{ threshold: number; stop: number; label: LocalizedText }> = [
+  { threshold: 0.05, stop: 0.16, label: { es: '01 · Casco e Interior', eu: '01 · Kroskoa eta Barnea', en: '01 · Hull & Ribs' } },
+  { threshold: 0.18, stop: 0.34, label: { es: '02 · Teca y Portillos', eu: '02 · Teka eta Portilloak', en: '02 · Teak & Ports' } },
+  { threshold: 0.36, stop: 0.5, label: { es: '03 · Herrajes y Dorades', eu: '03 · Maniobra', en: '03 · Hardware' } },
+  { threshold: 0.52, stop: 0.64, label: { es: '04 · Timón y Veleta 68', eu: '04 · Lema eta 68 Veleta', en: '04 · Helm & Vane' } },
+  { threshold: 0.66, stop: 0.9, label: { es: '05 · Palo y Velas', eu: '05 · Masta eta Belak', en: '05 · Spars & Sails' } },
+  { threshold: 0.92, stop: 1.0, label: { es: '06 · Océano y Cielo 3D', eu: '06 · Ozeano eta Zerua', en: '06 · Ocean & Sky' } },
 ];
 
 export function Yacht3DAssembly({
@@ -207,7 +236,8 @@ export function Yacht3DAssembly({
   const explodedFactorRef = useRef(0);
   const hasAutoPlayedOnViewRef = useRef(false);
   const wheelZoomRef = useRef(true);
-  const moodRef = useRef<LightingMood>('dawn');
+  const seaMoodTargetRef = useRef<LightingMood>('dawn');
+  const seaLiftRef = useRef(0);
 
   const orbitTargetRef = useRef<OrbitState>({
     theta: CAMERA_PRESETS.hero.theta,
@@ -220,18 +250,16 @@ export function Yacht3DAssembly({
   const orbitCurrentRef = useRef<OrbitState>({ ...orbitTargetRef.current });
 
   const builtRef = useRef<BuiltYachtMeshes | null>(null);
-  const sceneContextRef = useRef<{
-    renderer: THREE.WebGLRenderer;
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    envTex: THREE.Texture | null;
+  const viewportResizeRef = useRef<(() => void) | null>(null);
+  const speedReadoutRef = useRef<HTMLSpanElement>(null);
+  const heelReadoutRef = useRef<HTMLSpanElement>(null);
+  const telemetryRef = useRef<HTMLDivElement>(null);
+  const sceneLightingRef = useRef<{
     hemi: THREE.HemisphereLight;
     sun: THREE.DirectionalLight;
     rim: THREE.DirectionalLight;
     fill: THREE.PointLight;
     interiorFill: THREE.PointLight;
-    skyMat: THREE.ShaderMaterial;
-    oceanMat: THREE.ShaderMaterial;
   } | null>(null);
 
   const activeSwatch = HULL_SWATCHES.find((s) => s.id === selectedSwatchId) || HULL_SWATCHES[0];
@@ -240,10 +268,6 @@ export function Yacht3DAssembly({
   useEffect(() => {
     wheelZoomRef.current = wheelZoomEnabled;
   }, [wheelZoomEnabled]);
-
-  useEffect(() => {
-    moodRef.current = lightingMood;
-  }, [lightingMood]);
 
   // Escape exits fullscreen studio cleanly
   useEffect(() => {
@@ -257,15 +281,8 @@ export function Yacht3DAssembly({
 
   // Trigger smooth camera resize whenever fullscreen toggles
   useEffect(() => {
-    const ctx = sceneContextRef.current;
-    const el = containerRef.current;
-    if (!ctx || !el) return;
     const tid = window.setTimeout(() => {
-      const w = Math.max(1, el.clientWidth);
-      const h = Math.max(1, el.clientHeight);
-      ctx.camera.aspect = w / h;
-      ctx.camera.updateProjectionMatrix();
-      ctx.renderer.setSize(w, h);
+      viewportResizeRef.current?.();
     }, 40);
     return () => window.clearTimeout(tid);
   }, [isFullscreenStudio]);
@@ -367,33 +384,43 @@ export function Yacht3DAssembly({
       activeSwatch.hex,
       activeSwatch.cove,
       loadedLogoImg,
-      logoOptions
+      logoOptions,
+      EUSKADI_COPY_OVERRIDES.defaultLabel,
+      EUSKADI_COPY_OVERRIDES.hullSubtitleShort,
+      EUSKADI_COPY_OVERRIDES.hullSubtitleLong
     );
-    built.hullExteriorMat.map?.dispose();
+    const oldHullMap = built.hullExteriorMat.map;
     built.hullExteriorMat.map = nextHullTex;
     built.hullExteriorMat.needsUpdate = true;
+    oldHullMap?.dispose();
 
     const nextStbdSailTex = createSailBrandingTexture(
       brandName,
       activeSwatch.cove,
       built.mainSailMeta.stbdTri,
       loadedLogoImg,
-      logoOptions
+      logoOptions,
+      EUSKADI_COPY_OVERRIDES.sailSubtitle,
+      EUSKADI_COPY_OVERRIDES.defaultLabel
     );
-    built.mainSailStbdMat.map?.dispose();
+    const oldStbdSail = built.mainSailStbdMat.map;
     built.mainSailStbdMat.map = nextStbdSailTex;
     built.mainSailStbdMat.needsUpdate = true;
+    oldStbdSail?.dispose();
 
     const nextPortSailTex = createSailBrandingTexture(
       brandName,
       activeSwatch.cove,
       built.mainSailMeta.portTri,
       loadedLogoImg,
-      logoOptions
+      logoOptions,
+      EUSKADI_COPY_OVERRIDES.sailSubtitle,
+      EUSKADI_COPY_OVERRIDES.defaultLabel
     );
-    built.mainSailPortMat.map?.dispose();
+    const oldPortSail = built.mainSailPortMat.map;
     built.mainSailPortMat.map = nextPortSailTex;
     built.mainSailPortMat.needsUpdate = true;
+    oldPortSail?.dispose();
 
     const nextStbdGenoaTex = createGenoaBrandingTexture(
       activeSwatch.cove,
@@ -401,9 +428,10 @@ export function Yacht3DAssembly({
       loadedGenoaImg,
       logoOptions.scale
     );
-    built.genoaStbdMat.map?.dispose();
+    const oldStbdGenoa = built.genoaStbdMat.map;
     built.genoaStbdMat.map = nextStbdGenoaTex;
     built.genoaStbdMat.needsUpdate = true;
+    oldStbdGenoa?.dispose();
 
     const nextPortGenoaTex = createGenoaBrandingTexture(
       activeSwatch.cove,
@@ -411,47 +439,45 @@ export function Yacht3DAssembly({
       loadedGenoaImg,
       logoOptions.scale
     );
-    built.genoaPortMat.map?.dispose();
+    const oldPortGenoa = built.genoaPortMat.map;
     built.genoaPortMat.map = nextPortGenoaTex;
     built.genoaPortMat.needsUpdate = true;
+    oldPortGenoa?.dispose();
   }, [brandName, activeSwatch, loadedLogoImg, loadedGenoaImg, logoOptions]);
 
-  // Hot-sync Sky Dome, Ocean Shader, Lights, Fog & PMREM Reflections whenever Mood switches
+  // Live Lighting Mood switching without scene teardown
   useEffect(() => {
-    const ctx = sceneContextRef.current;
-    if (!ctx) return;
-    const atm = MOOD_ATMOSPHERES[lightingMood];
-    const sunDir = new THREE.Vector3(...atm.sunDir).normalize();
-
-    ctx.hemi.color.set(atm.hemiSky);
-    ctx.hemi.groundColor.set(atm.hemiGround);
-    ctx.hemi.intensity = atm.hemiIntensity;
-
-    ctx.sun.color.set(atm.sunColor);
-    ctx.sun.intensity = atm.sunIntensity;
-    ctx.sun.position.copy(sunDir).multiplyScalar(28);
-
-    ctx.rim.color.set(atm.rimColor);
-    ctx.rim.intensity = atm.rimIntensity;
-    ctx.fill.intensity = atm.fillIntensity;
-    ctx.renderer.toneMappingExposure = atm.exposure;
-
-    ctx.skyMat.uniforms.uSunDir.value.copy(sunDir);
-    ctx.skyMat.uniforms.uZenithColor.value.set(atm.zenithColor);
-    ctx.skyMat.uniforms.uHorizonColor.value.set(atm.horizonColor);
-    ctx.skyMat.uniforms.uSunColor.value.set(atm.sunColor);
-    ctx.skyMat.uniforms.uCloudColor.value.set(atm.cloudColor);
-    ctx.skyMat.uniforms.uCloudDensity.value = atm.cloudDensity;
-
-    ctx.oceanMat.uniforms.uSunDir.value.copy(sunDir);
-    ctx.oceanMat.uniforms.uZenithColor.value.set(atm.zenithColor);
-    ctx.oceanMat.uniforms.uHorizonColor.value.set(atm.horizonColor);
-    ctx.oceanMat.uniforms.uSunColor.value.set(atm.sunColor);
-
-    const nextEnv = createMoodEnvTexture(ctx.renderer, lightingMood);
-    ctx.envTex?.dispose();
-    ctx.envTex = nextEnv;
-    ctx.scene.environment = nextEnv;
+    seaMoodTargetRef.current = lightingMood;
+    const lights = sceneLightingRef.current;
+    if (!lights) return;
+    if (lightingMood === 'dawn') {
+      lights.hemi.color.set('#96C2F0');
+      lights.hemi.groundColor.set('#091626');
+      lights.hemi.intensity = 1.15;
+      lights.sun.color.set('#FFE3B3');
+      lights.sun.intensity = 2.4;
+      lights.rim.color.set('#4D8EF7');
+      lights.rim.intensity = 1.45;
+      lights.fill.intensity = 1.1;
+    } else if (lightingMood === 'drydock') {
+      lights.hemi.color.set('#C5D5E8');
+      lights.hemi.groundColor.set('#141E2B');
+      lights.hemi.intensity = 1.45;
+      lights.sun.color.set('#FFF6E8');
+      lights.sun.intensity = 2.1;
+      lights.rim.color.set('#7AA8E8');
+      lights.rim.intensity = 1.25;
+      lights.fill.intensity = 1.4;
+    } else {
+      lights.hemi.color.set('#5C7FA3');
+      lights.hemi.groundColor.set('#050B14');
+      lights.hemi.intensity = 0.9;
+      lights.sun.color.set('#F5B971');
+      lights.sun.intensity = 1.85;
+      lights.rim.color.set('#38BDF8');
+      lights.rim.intensity = 1.85;
+      lights.fill.intensity = 0.8;
+    }
   }, [lightingMood]);
 
   // Build Three.js Scene per yacht model
@@ -472,60 +498,70 @@ export function Yacht3DAssembly({
     }
 
     setWebglError(false);
-    const atm = MOOD_ATMOSPHERES[moodRef.current];
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = atm.exposure;
+    renderer.toneMappingExposure = 1.15;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const envTex = createMoodEnvTexture(renderer, moodRef.current);
+    const fog = new THREE.FogExp2(STUDIO_FOG.clone(), 0.015);
+    scene.fog = fog;
+    const envTex = createTwilightEnvTexture(renderer);
     scene.environment = envTex;
 
-    // Far plane = 1200 so 420-radius Sky Dome & 820-wide infinite horizon Ocean never clip!
     const camera = new THREE.PerspectiveCamera(
       40,
       Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
       0.1,
-      1200
+      4000
     );
 
-    const sunDir = new THREE.Vector3(...atm.sunDir).normalize();
-    const hemi = new THREE.HemisphereLight(atm.hemiSky, atm.hemiGround, atm.hemiIntensity);
-    const sun = new THREE.DirectionalLight(atm.sunColor, atm.sunIntensity);
-    sun.position.copy(sunDir).multiplyScalar(28);
+    const hemi = new THREE.HemisphereLight('#96C2F0', '#091626', 1.15);
+    const sun = new THREE.DirectionalLight('#FFE3B3', 2.4);
+    sun.position.set(14, 18, 12);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -14;
+    sun.shadow.camera.right = 14;
+    sun.shadow.camera.top = 14;
+    sun.shadow.camera.bottom = -14;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 70;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    const sunDir = sun.position.clone().normalize();
 
-    const rim = new THREE.DirectionalLight(atm.rimColor, atm.rimIntensity);
-    rim.position.set(15, 11, 17);
+    const rim = new THREE.DirectionalLight('#4D8EF7', 1.45);
+    rim.position.set(-14, 8, -12);
 
-    const fill = new THREE.PointLight('#FFE8C2', atm.fillIntensity, 32);
-    fill.position.set(3, 5.5, 9);
+    const fill = new THREE.PointLight('#D4A253', 1.1, 24);
+    fill.position.set(2, 4.5, 5);
 
-    // Focused drydock worklight inside hull interior when inspected bare/exploded
     const interiorFill = new THREE.PointLight('#FFF0D4', 1.4, 18);
     interiorFill.position.set(0.4, 3.2, 0.2);
 
     scene.add(hemi, sun, rim, fill, interiorFill);
+    sceneLightingRef.current = { hemi, sun, rim, fill, interiorFill };
 
-    // Full 360° Atmospheric Sky Dome
-    const sky = createSkyDomeMesh();
-    sky.material.uniforms.uSunDir.value.copy(sunDir);
-    sky.material.uniforms.uZenithColor.value.set(atm.zenithColor);
-    sky.material.uniforms.uHorizonColor.value.set(atm.horizonColor);
-    sky.material.uniforms.uSunColor.value.set(atm.sunColor);
-    sky.material.uniforms.uCloudColor.value.set(atm.cloudColor);
-    sky.material.uniforms.uCloudDensity.value = atm.cloudDensity;
-    scene.add(sky.mesh);
+    const built = buildComplexYacht(
+      selectedModel,
+      brandName,
+      activeSwatch.hex,
+      activeSwatch.cove,
+      loadedLogoImg,
+      logoOptions,
+      loadedGenoaImg,
+      EUSKADI_COPY_OVERRIDES
+    );
+    builtRef.current = built;
 
-    // Naval Drydock Blueprint Grid (shown during bare-hull & exploded inspection)
+    // Naval Drydock Blueprint Grid, right under the keel
     const blueprintGrid = new THREE.GridHelper(34, 34, '#D4A253', '#132B49');
-    blueprintGrid.position.y = -1.75;
+    blueprintGrid.position.y = built.keelBottomY - 0.06;
     const gridMats = Array.isArray(blueprintGrid.material)
       ? blueprintGrid.material
       : [blueprintGrid.material];
@@ -535,46 +571,18 @@ export function Yacht3DAssembly({
     });
     scene.add(blueprintGrid);
 
-    // Infinite-Horizon 6-Wave Gerstner Ocean Shader
-    const oceanGeom = new THREE.PlaneGeometry(820, 820, 128, 128);
-    oceanGeom.rotateX(-Math.PI / 2);
-    const oceanMat = createOceanShaderMaterial();
-    oceanMat.uniforms.uSunDir.value.copy(sunDir);
-    oceanMat.uniforms.uZenithColor.value.set(atm.zenithColor);
-    oceanMat.uniforms.uHorizonColor.value.set(atm.horizonColor);
-    oceanMat.uniforms.uSunColor.value.set(atm.sunColor);
-    const oceanMesh = new THREE.Mesh(oceanGeom, oceanMat);
-    oceanMesh.position.y = -3.4;
-    scene.add(oceanMesh);
-
-    sceneContextRef.current = {
-      renderer,
-      scene,
-      camera,
-      envTex,
-      hemi,
-      sun,
-      rim,
-      fill,
-      interiorFill,
-      skyMat: sky.material,
-      oceanMat,
-    };
+    // Open ocean: Gerstner wave field shared by the shader and the yacht's buoyancy
+    const waveField = new OceanWaveField();
+    const ocean = createOceanSurface(waveField, built.waterline);
+    const sky = createSkyDome();
+    const spray = new SprayParticles();
+    scene.add(sky.mesh, ocean.mesh, spray.points);
+    const motion = new BoatMotion(built.waterHalfLength, built.waterHalfBeam);
+    const mood = cloneSeaMood(SEA_MOODS[seaMoodTargetRef.current]);
 
     const yachtGroup = new THREE.Group();
+    yachtGroup.rotation.order = 'YZX';
     scene.add(yachtGroup);
-
-    const built = buildComplexYacht(
-      selectedModel,
-      brandName,
-      activeSwatch.hex,
-      activeSwatch.cove,
-      loadedLogoImg,
-      loadedGenoaImg,
-      logoOptions
-    );
-    builtRef.current = built;
-
     yachtGroup.add(
       built.hullGroup,
       built.interiorLinerGroup,
@@ -584,6 +592,7 @@ export function Yacht3DAssembly({
       built.rigGroup,
       built.sailsGroup
     );
+    const { underwater, tiller, vane } = built.steeringParts;
 
     // ── Advanced Macro Mouse Controls: Orbit + Right/Shift Pan + Wheel Macro Zoom + Double-Click Focus ──
     let dragMode: 'none' | 'orbit' | 'pan' = 'none';
@@ -649,12 +658,12 @@ export function Yacht3DAssembly({
         orbitTargetRef.current.targetY = THREE.MathUtils.clamp(
           orbitTargetRef.current.targetY - right.y * dx * panScale + up.y * dy * panScale,
           -1.2,
-          11.5
+          12.0
         );
         orbitTargetRef.current.targetZ = THREE.MathUtils.clamp(
           orbitTargetRef.current.targetZ - right.z * dx * panScale,
-          -2.5,
-          2.5
+          -3.0,
+          3.0
         );
       } else {
         const rotSpeed = THREE.MathUtils.clamp(0.003 + orbitTargetRef.current.radius * 0.00025, 0.0035, 0.0085);
@@ -669,7 +678,7 @@ export function Yacht3DAssembly({
 
     const onPointerUp = (e: PointerEvent) => {
       activeTouches.delete(e.pointerId);
-      pinchDist = 0;
+      if (activeTouches.size < 2) pinchDist = 0;
       dragMode = 'none';
       if (domEl.hasPointerCapture(e.pointerId)) {
         domEl.releasePointerCapture(e.pointerId);
@@ -698,9 +707,9 @@ export function Yacht3DAssembly({
       if (hits.length > 0) {
         const pt = hits[0].point;
         orbitTargetRef.current.targetX = THREE.MathUtils.clamp(pt.x, -6.5, 7.0);
-        orbitTargetRef.current.targetY = THREE.MathUtils.clamp(pt.y, -1.2, 11.5);
+        orbitTargetRef.current.targetY = THREE.MathUtils.clamp(pt.y - seaLiftRef.current, -1.2, 12.0);
         orbitTargetRef.current.targetZ = THREE.MathUtils.clamp(pt.z, -2.5, 2.5);
-        orbitTargetRef.current.radius = Math.max(1.85, Math.min(orbitTargetRef.current.radius * 0.42, 3.2));
+        orbitTargetRef.current.radius = Math.max(1.85, Math.min(orbitTargetRef.current.radius * 0.42, 3.6));
       }
     };
 
@@ -720,22 +729,39 @@ export function Yacht3DAssembly({
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
+    viewportResizeRef.current = handleResize;
     window.addEventListener('resize', handleResize);
 
-    const phaseEase = (val: number, start: number, end: number) => {
+    // Pause rendering while the studio is scrolled out of view
+    let onScreen = true;
+    const visObs = new IntersectionObserver((entries) => {
+      onScreen = entries.some((e) => e.isIntersecting);
+    });
+    visObs.observe(container);
+
+    const stage = (val: number, key: keyof typeof STAGE_WINDOWS) => {
+      const [start, end] = STAGE_WINDOWS[key];
       const tNorm = THREE.MathUtils.clamp((val - start) / (end - start), 0, 1);
-      return 1 - Math.pow(1 - tNorm, 3);
+      return 1 - (1 - tNorm) * (1 - tNorm) * (1 - tNorm);
     };
 
     let rafId = 0;
     const clock = new THREE.Clock();
     let prevElapsed = 0;
+    let travel = 0;
+    let telemetryTimer = 0;
+    const lookCenter = new THREE.Vector3();
+    const bowLocal = new THREE.Vector3();
+    const sprayOrigin = new THREE.Vector3();
+    const sprayVel = new THREE.Vector3();
+    const airVel = new THREE.Vector3();
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
-      const dt = Math.min(0.25, Math.max(0.008, elapsed - prevElapsed));
+      const dt = Math.min(0.1, Math.max(0.004, elapsed - prevElapsed));
       prevElapsed = elapsed;
+      if (!onScreen) return;
       const damp = 1 - Math.exp(-dt * 8.5);
 
       assemblyCurrentRef.current += (assemblyTargetRef.current - assemblyCurrentRef.current) * damp;
@@ -743,74 +769,115 @@ export function Yacht3DAssembly({
 
       explodedFactorRef.current += ((explodedRef.current ? 1 : 0) - explodedFactorRef.current) * damp;
       const exp = explodedFactorRef.current;
+      lerpSeaMood(mood, SEA_MOODS[seaMoodTargetRef.current], 1 - Math.exp(-dt * 1.6));
 
-      const hullP = phaseEase(p, 0.0, 0.22);
+      // ── Build choreography. Liner/framing always share the hull transform ──
+      const hullP = stage(p, 'hull');
       built.hullGroup.visible = hullP > 0.01;
-      built.hullGroup.position.y = (1 - hullP) * -1.2 - exp * 1.9;
+      built.hullGroup.position.y = (1 - hullP) * -1.2;
       built.hullGroup.scale.setScalar(0.84 + 0.16 * hullP);
+      const deckP = stage(p, 'deck');
+      built.interiorLinerGroup.position.copy(built.hullGroup.position);
+      built.interiorLinerGroup.scale.copy(built.hullGroup.scale);
+      built.interiorLinerGroup.visible = built.hullGroup.visible && (deckP < 0.995 || exp > 0.01);
 
-      built.interiorLinerGroup.visible = hullP > 0.05;
-      built.interiorLinerGroup.position.y = (1 - hullP) * 0.8 - exp * 0.3;
-
-      const deckP = phaseEase(p, 0.20, 0.42);
       built.deckGroup.visible = deckP > 0.01;
-      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 1.75;
+      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 2.2;
 
-      const hwP = phaseEase(p, 0.38, 0.56);
+      const hwP = stage(p, 'hardware');
       built.hardwareGroup.visible = hwP > 0.01;
-      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 3.45;
+      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 4.0;
 
-      const steerP = phaseEase(p, 0.50, 0.68);
+      const steerP = stage(p, 'steering');
       built.steeringGroup.visible = steerP > 0.01;
-      built.steeringGroup.position.x = (1 - steerP) * -2.6 - exp * 2.6;
-      built.vanePaddle.rotation.x = Math.sin(elapsed * 1.7) * 0.16;
+      underwater.position.set(-exp * 1.8, -(1 - steerP) * 2.4, 0);
+      tiller.userData.offsetY = (1 - steerP) * 1.6 + exp * 2.2;
+      vane.position.x = -(1 - steerP) * 2.6 - exp * 2.6 + vane.userData.baseX;
 
-      const rigP = phaseEase(p, 0.64, 0.82);
+      const rigP = stage(p, 'rig');
       built.rigGroup.visible = rigP > 0.01;
-      built.rigGroup.position.y = (1 - rigP) * 6.0 + exp * 5.0;
+      built.rigGroup.position.y = (1 - rigP) * 6.0 + exp * 6.0;
 
-      const sailsP = phaseEase(p, 0.78, 0.92);
+      const sailsP = stage(p, 'sails');
       built.sailsGroup.visible = sailsP > 0.01;
-      built.sailsGroup.position.y = exp * 5.4;
-      built.sailsGroup.position.z = exp * 2.1;
-      built.sailsGroup.scale.set(1, Math.max(0.02, sailsP), Math.max(0.05, sailsP));
+      built.sailsGroup.position.set(0, exp * 6.0, exp * 2.4);
 
-      // Sea Launch: fade in 360° Sky Dome + Horizon Ocean; bare/exploded toggles show Drydock Blueprint!
-      const seaP = phaseEase(p, 0.88, 1.0) * (1 - exp);
+      // ── Sea trial: float, sail, heel, pitch and heave on the shared wave field ──
+      const seaP = stage(p, 'sea') * (1 - exp);
       gridMats.forEach((m) => {
-        m.opacity = 0.36 * (1 - seaP);
+        m.opacity = 0.35 * (1 - seaP);
       });
       blueprintGrid.visible = seaP < 0.96;
       interiorFill.intensity = 1.65 * (1 - seaP * 0.8);
 
-      sky.mesh.visible = seaP > 0.01;
-      sky.material.uniforms.uTime.value = elapsed;
-      sky.material.uniforms.uOpacity.value = seaP;
+      const speed = mood.speed * seaP;
+      travel += speed * dt;
+      waveField.update(elapsed, travel, mood.seaState * Math.max(0.001, seaP));
+      const st = motion.update(dt, elapsed, waveField, mood.heelDeg, mood.gust);
 
-      oceanMat.uniforms.uTime.value = elapsed;
-      oceanMat.uniforms.uOpacity.value = seaP;
-      oceanMesh.position.y = THREE.MathUtils.lerp(-3.4, -0.18, seaP);
-      oceanMesh.visible = seaP > 0.01;
+      yachtGroup.position.y = seaP * (built.floatOffset + st.heave);
+      yachtGroup.rotation.set((st.roll - st.heel) * seaP, st.yaw * seaP, st.pitch * seaP);
 
-      if (seaP > 0.08) {
-        for (const item of built.sailAnimateables) {
-          const posAttr = item.mesh.geometry.attributes.position as THREE.BufferAttribute;
-          const arr = posAttr.array as Float32Array;
-          const base = item.basePositions;
-          for (let k = 0; k < arr.length; k += 3) {
-            const x = base[k];
-            const y = base[k + 1];
-            arr[k + 2] =
-              base[k + 2] +
-              Math.sin(elapsed * 2.1 + x * 0.65 + y * 0.35) * 0.042 * seaP * item.bellyFactor;
-          }
-          posAttr.needsUpdate = true;
+      const rudder = THREE.MathUtils.clamp(-st.yawRate * 3.5, -0.35, 0.35) * seaP;
+      tiller.position.y = tiller.userData.baseY + tiller.userData.offsetY;
+      tiller.position.x = tiller.userData.baseX - exp * 1.2;
+      const gust = st.gust;
+      built.animate({
+        time: elapsed,
+        trim: 0.3 + 0.03 * Math.sin(elapsed * 0.2) + 0.04 * (1 - seaP),
+        jibTrim: 0.2 + 0.03 * (1 - seaP),
+        twist: 0.13 + 0.06 * (gust - 1),
+        flutter: (0.12 + mood.flutter * seaP) * (0.6 + 0.4 * gust),
+        luff: Math.max(0, 0.95 - gust) * 2.2 * seaP,
+        power: (0.55 + 0.45 * seaP) * (0.92 + 0.08 * gust),
+        hoist: sailsP,
+        lee: -1,
+        rudder,
+        apparentWind: -0.8 + 0.06 * Math.sin(elapsed * 0.7),
+        gust,
+        showSheets: exp < 0.05,
+      });
+
+      ocean.mesh.visible = seaP > 0.004;
+      sky.mesh.visible = seaP > 0.004;
+      ocean.mesh.position.y = (1 - seaP) * (built.keelBottomY - 0.6);
+      ocean.update(waveField, {
+        time: elapsed,
+        travel,
+        opacity: seaP,
+        boatYaw: st.yaw * seaP,
+        wakeStrength: seaP * (0.75 + 0.25 * gust),
+        mood,
+        sunDir,
+      });
+
+      fog.density = THREE.MathUtils.lerp(0.015, mood.fogDensity, seaP);
+      fog.color.copy(STUDIO_FOG).lerp(mood.skyHorizon, seaP);
+
+      // Bow spray bursts
+      yachtGroup.updateMatrixWorld();
+      const emitCount = seaP > 0.6 ? Math.floor(st.bowImpact * 26 * mood.seaState + (Math.random() < dt * 14 * seaP ? 1 : 0)) : 0;
+      for (let k = 0; k < emitCount; k++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        bowLocal.set(built.waterline.xMax - 0.35 - Math.random() * 0.6, -0.05, side * 0.25);
+        sprayOrigin.copy(bowLocal).applyMatrix4(yachtGroup.matrixWorld);
+        sprayVel.set(0.8 + Math.random(), 2.2 + 2.6 * st.bowImpact, side * (1.4 + Math.random() * 1.6));
+        spray.emit(sprayOrigin, sprayVel, 0.6);
+      }
+      airVel.set(-speed - 3.2 * gust, 0, -2.6 * gust);
+      spray.update(dt, airVel, -0.6);
+
+      // Telemetry readout (DOM writes, no React re-render)
+      telemetryTimer -= dt;
+      if (telemetryTimer <= 0) {
+        telemetryTimer = 0.25;
+        const tel = telemetryRef.current;
+        if (tel) tel.style.opacity = seaP > 0.5 ? '1' : '0';
+        if (speedReadoutRef.current) speedReadoutRef.current.textContent = (speed * 1.944 * (0.93 + 0.07 * gust)).toFixed(1);
+        if (heelReadoutRef.current) {
+          heelReadoutRef.current.textContent = Math.abs(THREE.MathUtils.radToDeg((st.roll - st.heel) * seaP)).toFixed(0);
         }
       }
-
-      yachtGroup.rotation.x = THREE.MathUtils.lerp(0, 0.072 + Math.sin(elapsed * 0.85) * 0.02, seaP);
-      yachtGroup.rotation.z = THREE.MathUtils.lerp(0, Math.sin(elapsed * 0.68) * 0.018, seaP);
-      yachtGroup.position.y = THREE.MathUtils.lerp(0, 0.14 + Math.sin(elapsed * 1.15) * 0.07, seaP);
 
       orbitCurrentRef.current.theta += (orbitTargetRef.current.theta - orbitCurrentRef.current.theta) * damp;
       orbitCurrentRef.current.phi += (orbitTargetRef.current.phi - orbitCurrentRef.current.phi) * damp;
@@ -820,22 +887,31 @@ export function Yacht3DAssembly({
       orbitCurrentRef.current.targetZ += (orbitTargetRef.current.targetZ - orbitCurrentRef.current.targetZ) * damp;
 
       const { theta, phi, radius, targetX, targetY, targetZ } = orbitCurrentRef.current;
-      const lookCenter = new THREE.Vector3(targetX, targetY, targetZ);
+      const seaLift = seaP * (built.floatOffset + st.heave * 0.45);
+      seaLiftRef.current = seaLift;
+      lookCenter.set(targetX, targetY + seaLift, targetZ);
       camera.position.set(
         lookCenter.x + radius * Math.sin(phi) * Math.sin(theta),
         lookCenter.y + radius * Math.cos(phi),
         lookCenter.z + radius * Math.sin(phi) * Math.cos(theta)
       );
       camera.lookAt(lookCenter);
+      sky.update({ time: elapsed, opacity: seaP, mood, sunDir, cameraPosition: camera.position });
 
       renderer.render(scene, camera);
     };
 
+    tiller.userData.baseX = tiller.position.x;
+    tiller.userData.baseY = tiller.position.y;
+    tiller.userData.offsetY = 0;
+    vane.userData.baseX = vane.position.x;
     animate();
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      viewportResizeRef.current = null;
+      visObs.disconnect();
       domEl.removeEventListener('contextmenu', onContextMenu);
       domEl.removeEventListener('pointerdown', onPointerDown);
       domEl.removeEventListener('pointermove', onPointerMove);
@@ -847,13 +923,14 @@ export function Yacht3DAssembly({
       built.disposables.geometries.forEach((g) => g.dispose());
       built.disposables.materials.forEach((m) => m.dispose());
       built.disposables.textures.forEach((t) => t.dispose());
-      oceanGeom.dispose();
-      oceanMat.dispose();
-      sky.mesh.geometry.dispose();
-      sky.material.dispose();
-      sceneContextRef.current?.envTex?.dispose();
+      ocean.dispose();
+      sky.dispose();
+      spray.dispose();
+      blueprintGrid.geometry.dispose();
+      gridMats.forEach((m) => m.dispose());
+      envTex.dispose();
       builtRef.current = null;
-      sceneContextRef.current = null;
+      sceneLightingRef.current = null;
       renderer.dispose();
     };
   }, [selectedModel]);
@@ -864,8 +941,8 @@ export function Yacht3DAssembly({
     if (preset === 'interior') {
       setIsAutoPlaying(false);
       setExploded(false);
-      assemblyCurrentRef.current = 0.18;
-      setAssembly(0.18);
+      assemblyCurrentRef.current = 0.16;
+      setAssembly(0.16);
     } else if (assembly < 0.9 && !exploded) {
       setIsAutoPlaying(false);
       assemblyCurrentRef.current = 1.0;
@@ -992,6 +1069,16 @@ export function Yacht3DAssembly({
                         {t(UI_COPY.studio3d.dragOrbit, lang)}
                       </span>
                     </div>
+                    <div
+                      ref={telemetryRef}
+                      className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#040B14]/88 border border-white/15 backdrop-blur-md transition-opacity duration-700"
+                      style={{ opacity: 0 }}
+                    >
+                      <Wind className="w-3.5 h-3.5 text-[#D4A253]" />
+                      <span className="font-mono-tech text-[10px] sm:text-[11px] text-[#F4F1EA]">
+                        <span ref={speedReadoutRef}>0.0</span> kn · <span ref={heelReadoutRef}>0</span>°
+                      </span>
+                    </div>
 
                     {/* Lighting Mood Switcher (updates Sky Dome, Sun & Ocean live!) */}
                     <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#040B14]/90 border border-white/15 backdrop-blur-md">
@@ -1115,9 +1202,9 @@ export function Yacht3DAssembly({
                     onClick={() => {
                       setIsAutoPlaying(false);
                       setExploded((prev) => !prev);
-                      if (assembly < 0.85) {
-                        assemblyCurrentRef.current = 0.86;
-                        setAssembly(0.86);
+                      if (assembly < 0.89) {
+                        assemblyCurrentRef.current = 0.9;
+                        setAssembly(0.9);
                       }
                     }}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs cursor-pointer transition-colors ${
@@ -1197,9 +1284,7 @@ export function Yacht3DAssembly({
                       onClick={() => {
                         setIsAutoPlaying(false);
                         setExploded(false);
-                        const val = Math.min(1, st.threshold + 0.06);
-                        assemblyCurrentRef.current = val;
-                        setAssembly(val);
+                        setAssembly(st.stop);
                       }}
                       className={`text-left px-2 py-1 rounded-lg font-mono-tech text-[10px] border transition-colors cursor-pointer truncate ${
                         done

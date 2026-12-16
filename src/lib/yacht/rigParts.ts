@@ -1,0 +1,482 @@
+import * as THREE from 'three';
+import { KEEL_AFT_X, deckHeightAt, hullDims, hullSectionAt, keelBottomAt, sheerHalfWidthAt } from './hull';
+import type { DeckLayout } from './deckParts';
+import type { HardwareAssembly } from './hardwareParts';
+import { type YachtKit, placeRod, v3 } from './kit';
+import { AnimatedSail, computeSailPlanarFrame } from './sails';
+import { createDacronBumpTexture, createPlainDacronTexture } from './textures';
+import type { SailBrandingMeta, SailTriangleUV } from './types';
+
+export interface YachtAnimateInput {
+  time: number;
+  /** Mainsail sheet angle off the centreline (rad). */
+  trim: number;
+  jibTrim: number;
+  twist: number;
+  flutter: number;
+  luff: number;
+  power: number;
+  /** 0..1 sail hoist/unfurl. */
+  hoist: number;
+  /** -1 = sails to port. */
+  lee: number;
+  /** Rudder angle (rad, rotation about the stock). */
+  rudder: number;
+  /** Direction the apparent wind blows toward, as a rotation.y for objects streaming along -X. */
+  apparentWind: number;
+  gust: number;
+  /** Sheets are hidden while the blueprint is exploded. */
+  showSheets: boolean;
+}
+
+export interface SteeringParts {
+  underwater: THREE.Group;
+  tiller: THREE.Group;
+  vane: THREE.Group;
+}
+
+export interface RigAssembly {
+  rigGroup: THREE.Group;
+  sailsGroup: THREE.Group;
+  steeringGroup: THREE.Group;
+  steeringParts: SteeringParts;
+  mainSailStbdMat: THREE.MeshStandardMaterial;
+  mainSailPortMat: THREE.MeshStandardMaterial;
+  genoaStbdMat: THREE.MeshStandardMaterial;
+  genoaPortMat: THREE.MeshStandardMaterial;
+  mainSailMeta: SailBrandingMeta;
+  genoaMeta: SailBrandingMeta;
+  animate(input: YachtAnimateInput): void;
+}
+
+const STOCK_X = -3.96;
+
+function buildSteering(kit: YachtKit) {
+  const { model, mats } = kit;
+  const L = hullDims(model).length;
+  const steeringGroup = new THREE.Group();
+  steeringGroup.name = 'steering';
+  const antifoul = kit.mat(new THREE.MeshStandardMaterial({ color: '#4A1218', roughness: 0.75 }));
+
+  // ── Underwater: rudder on its stock, bronze heel shoe, propeller in the aperture ──
+  const underwater = new THREE.Group();
+  const rudderPivot = new THREE.Group();
+  rudderPivot.position.set(STOCK_X, 0, 0);
+  const chordTop = 0.62;
+  const chordBot = 0.56;
+  const yBot = keelBottomAt(model, KEEL_AFT_X + 0.05) + 0.12;
+  const topAt = (dx: number) => keelBottomAt(model, STOCK_X + dx) + 0.05;
+  const s = new THREE.Shape();
+  s.moveTo(0, topAt(0));
+  for (let k = 1; k <= 6; k++) {
+    const dx = (-chordTop * k) / 6;
+    s.lineTo(dx, topAt(dx));
+  }
+  s.lineTo(-chordBot - 0.04, yBot + 0.25);
+  s.quadraticCurveTo(-chordBot - 0.02, yBot, -chordBot + 0.2, yBot);
+  s.lineTo(0, yBot);
+  s.closePath();
+  const rudderGeom = kit.geom(
+    new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.02, bevelSegments: 3, curveSegments: 8 })
+  );
+  rudderGeom.translate(0, 0, -0.025);
+  kit.mesh(rudderGeom, antifoul, rudderPivot);
+  // bronze pintles
+  [0.25, 0.55, 0.85].forEach((f) => {
+    const y = THREE.MathUtils.lerp(topAt(0), yBot, f);
+    const p = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.035, 0.035, 0.07, 10)), mats.bronze, rudderPivot);
+    p.position.set(0.01, y, 0);
+  });
+  underwater.add(rudderPivot);
+  kit.rod(v3(KEEL_AFT_X + 0.02, yBot - 0.04, 0), v3(STOCK_X - 0.08, yBot - 0.04, 0), 0.03, mats.bronze, underwater);
+
+  const propX = KEEL_AFT_X - 0.17;
+  const propY = -0.82;
+  const prop = new THREE.Group();
+  prop.position.set(propX, propY, 0);
+  const hub = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.05, 0.065, 0.16, 12)), mats.bronze, prop);
+  hub.rotation.z = Math.PI / 2;
+  const bladeGeom = kit.geom(new THREE.SphereGeometry(1, 12, 8));
+  for (let b = 0; b < 3; b++) {
+    const a = (b * Math.PI * 2) / 3;
+    const blade = kit.mesh(bladeGeom, mats.bronze, prop);
+    blade.scale.set(0.02, 0.16, 0.075);
+    blade.position.set(0, Math.cos(a) * 0.15, Math.sin(a) * 0.15);
+    blade.rotation.x = a;
+    blade.rotation.y = 0.5;
+  }
+  underwater.add(prop);
+  kit.rod(v3(KEEL_AFT_X + 0.05, propY, 0), v3(propX + 0.06, propY, 0), 0.025, mats.stainless, underwater);
+  steeringGroup.add(underwater);
+
+  // ── Tiller on the rudder head ──
+  const tiller = new THREE.Group();
+  const headY = deckHeightAt(model, STOCK_X, 0);
+  tiller.position.set(STOCK_X, headY + 0.1, 0);
+  const head = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.065, 0.075, 0.22, 16)), mats.bronze, tiller);
+  head.position.y = -0.05;
+  kit.tube([v3(0, 0.03, 0), v3(0.45, 0.12, 0), v3(0.95, 0.2, 0), v3(1.35, 0.2, 0)], 0.032, mats.teak, tiller, 24, 8);
+  steeringGroup.add(tiller);
+
+  // ── Hydrovane self-steering, hung 0.32 m off the canoe stern ──
+  const vane = new THREE.Group();
+  const vx = -L / 2 - 0.32;
+  vane.position.set(vx, 0, 0);
+  kit.rod(v3(0, -0.4, 0), v3(0, 1.6, 0), 0.03, mats.stainless, vane);
+  kit.box(0.16, 0.2, 0.16, mats.stainless, vane, 0, 1.05, 0);
+  const auxRudder = new THREE.Shape();
+  auxRudder.moveTo(0, 0);
+  auxRudder.lineTo(-0.34, 0);
+  auxRudder.lineTo(-0.3, -0.9);
+  auxRudder.lineTo(0, -0.9);
+  auxRudder.closePath();
+  const auxGeom = kit.geom(new THREE.ExtrudeGeometry(auxRudder, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 1 }));
+  auxGeom.translate(0, -0.38, -0.015);
+  const aux = kit.mesh(auxGeom, mats.black, vane);
+  const vanePivot = new THREE.Group();
+  vanePivot.position.set(0, 1.62, 0);
+  const paddleShape = new THREE.Shape();
+  paddleShape.moveTo(0, 0);
+  paddleShape.lineTo(-0.34, 0.05);
+  paddleShape.lineTo(-0.34, 0.78);
+  paddleShape.lineTo(-0.05, 0.86);
+  paddleShape.closePath();
+  const paddleGeom = kit.geom(new THREE.ExtrudeGeometry(paddleShape, { depth: 0.012, bevelEnabled: false }));
+  paddleGeom.translate(0.02, 0, -0.006);
+  kit.mesh(paddleGeom, mats.orange, vanePivot);
+  vane.add(vanePivot);
+  // brackets to the stern
+  [0.32, 0.8].forEach((y) => {
+    const sec = hullSectionAt(model, 0.012);
+    ([1, -1] as const).forEach((sg) => kit.rod(v3(sec.x - vx, y, sg * 0.05), v3(0, y, 0), 0.016, mats.stainless, vane));
+  });
+  steeringGroup.add(vane);
+
+  return {
+    steeringGroup,
+    parts: { underwater, tiller, vane } as SteeringParts,
+    rudderPivot,
+    vanePivot,
+    aux,
+  };
+}
+
+export interface SailTextureBuilders {
+  main: (triUV: SailTriangleUV) => THREE.Texture;
+  genoa: (triUV: SailTriangleUV) => THREE.Texture;
+}
+
+export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAssembly, sailTextures: SailTextureBuilders): RigAssembly {
+  const { model, mats } = kit;
+  const L = hullDims(model).length;
+  const isCG = model === 'cape-george-36';
+  const deckAt = (x: number, z: number) => deckHeightAt(model, x, z);
+  const steer = buildSteering(kit);
+
+  const rigGroup = new THREE.Group();
+  rigGroup.name = 'rig';
+
+  // ── Main mast, deck-stepped on the coachroof ──
+  const mastH = isCG ? 12.1 : 11.3;
+  const mastX = isCG ? 0.55 : 0.78;
+  const baseY = lay.roofAt(mastX, 0);
+  const topY = baseY + mastH;
+  const mast = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.058, 0.088, mastH, 18)), mats.spar, rigGroup);
+  mast.scale.set(1.3, 1, 1);
+  mast.position.set(mastX, baseY + mastH / 2, 0);
+  kit.box(0.3, 0.08, 0.24, mats.bronze, rigGroup, mastX, baseY + 0.04, 0);
+  kit.box(0.14, 0.12, 0.1, mats.spar, rigGroup, mastX, topY + 0.04, 0);
+
+  // Double spreaders, swept slightly aft
+  const levels = [0.4, 0.7].map((f) => baseY + mastH * f);
+  const spans = [1.0, 0.72];
+  const tips: THREE.Vector3[][] = levels.map((y, i) => ([1, -1] as const).map((sg) => v3(mastX - 0.12, y, sg * spans[i])));
+  levels.forEach((y, i) =>
+    ([0, 1] as const).forEach((k) => kit.rod(v3(mastX, y, 0), tips[i][k], 0.03 - i * 0.004, mats.spar, rigGroup))
+  );
+
+  // Chainplates + turnbuckles, then shrouds routed over the spreader tips
+  const chain = (x: number, sg: number) => {
+    const z = sg * (sheerHalfWidthAt(model, x) - 0.05);
+    const p = v3(x, deckAt(x, z) + 0.02, z);
+    const sec = hullSectionAt(model, x / L + 0.5);
+    kit.box(0.05, 0.34, 0.014, mats.stainless, rigGroup, x, sec.sheerY - 0.1, sg * (sec.point(1)[1] + 0.008));
+    return p;
+  };
+  const shroud = (pts: THREE.Vector3[], r: number) => {
+    for (let k = 0; k < pts.length - 2; k++) kit.rod(pts[k], pts[k + 1], r, mats.wire, rigGroup);
+    // turnbuckle on the last leg
+    const a = pts[pts.length - 2];
+    const b = pts[pts.length - 1];
+    const tb = b.clone().addScaledVector(a.clone().sub(b).normalize(), 0.24);
+    kit.rod(a, tb, r, mats.wire, rigGroup);
+    kit.rod(tb, b, r * 1.9, mats.bronze, rigGroup);
+  };
+  ([1, -1] as const).forEach((sg, si) => {
+    const cap = chain(mastX - 0.12, sg);
+    shroud([v3(mastX, topY - 0.15, 0), tips[1][si], tips[0][si], cap], 0.0085);
+    const fwd = chain(mastX + 0.42, sg);
+    const aft = chain(mastX - 0.62, sg);
+    shroud([v3(mastX, levels[0], 0), fwd], 0.008);
+    shroud([v3(mastX, levels[0], 0), aft], 0.008);
+  });
+
+  // Bowsprit, bobstay, whisker stays, headstays
+  const bow = hullSectionAt(model, 1);
+  const spritRoot = v3(bow.x - 0.72, deckAt(bow.x - 0.72, 0) + 0.12, 0);
+  const spritTip = v3(bow.x + 1.15, bow.sheerY + 0.14, 0);
+  kit.rod(spritRoot, spritTip, 0.068, mats.teak, rigGroup);
+  kit.box(0.12, 0.1, 0.14, mats.bronze, rigGroup, spritTip.x, spritTip.y, 0);
+  kit.rod(spritTip, v3(bow.x - 0.005, 0.15, 0), 0.012, mats.wire, rigGroup);
+  ([1, -1] as const).forEach((sg) => {
+    const sec = hullSectionAt(model, 0.95);
+    kit.rod(spritTip, v3(sec.x, sec.sheerY - 0.05, sg * (sec.point(1)[1] + 0.01)), 0.008, mats.wire, rigGroup);
+  });
+  const forestayTop = v3(mastX + 0.06, topY - 0.25, 0);
+  kit.rod(forestayTop, spritTip, 0.009, mats.wire, rigGroup);
+  const cutterTop = v3(mastX + 0.06, baseY + mastH * 0.72, 0);
+  const cutterFoot = v3(L / 2 - 1.25, deckAt(L / 2 - 1.25, 0) + 0.06, 0);
+  kit.rod(cutterTop, cutterFoot, 0.0085, mats.wire, rigGroup);
+
+  // Mizzen (Endurance 35 ketch) or a single backstay
+  const stern = hullSectionAt(model, 0.004);
+  let mizzen: { x: number; base: number; top: number; boomY: number; boomLen: number } | null = null;
+  if (!isCG) {
+    const mx = -4.32;
+    const mBase = deckAt(mx, 0);
+    const mH = 7.0;
+    mizzen = { x: mx, base: mBase, top: mBase + mH, boomY: mBase + 1.45, boomLen: 2.1 };
+    const mm = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.042, 0.064, mH, 14)), mats.spar, rigGroup);
+    mm.scale.set(1.25, 1, 1);
+    mm.position.set(mx, mBase + mH / 2, 0);
+    const mTips = ([1, -1] as const).map((sg) => v3(mx - 0.06, mBase + mH * 0.55, sg * 0.58));
+    mTips.forEach((t) => kit.rod(v3(mx, t.y, 0), t, 0.02, mats.spar, rigGroup));
+    ([1, -1] as const).forEach((sg, si) => {
+      const z = sg * (sheerHalfWidthAt(model, mx - 0.08) - 0.05);
+      shroud([v3(mx, mBase + mH - 0.1, 0), mTips[si], v3(mx - 0.08, deckAt(mx - 0.08, z) + 0.02, z)], 0.007);
+      kit.rod(v3(mx, mBase + mH - 0.05, 0), v3(stern.x + 0.08, stern.sheerY + 0.04, sg * 0.14), 0.007, mats.wire, rigGroup);
+    });
+    kit.rod(v3(mastX - 0.05, topY - 0.1, 0), v3(mx + 0.04, mBase + mH - 0.05, 0), 0.007, mats.wire, rigGroup);
+  } else {
+    kit.rod(v3(mastX - 0.06, topY - 0.05, 0), v3(stern.x + 0.06, stern.sheerY + 0.05, 0), 0.009, mats.wire, rigGroup);
+  }
+
+  // Masthead: windex + tricolour
+  const windex = new THREE.Group();
+  windex.position.set(mastX, topY + 0.1, 0);
+  kit.rod(v3(0, 0, 0), v3(0, 0.32, 0), 0.006, mats.stainless, windex);
+  const arrow = kit.box(0.42, 0.012, 0.012, mats.black, windex, 0.06, 0.32, 0);
+  arrow.castShadow = false;
+  kit.box(0.08, 0.06, 0.004, mats.orange, windex, -0.12, 0.34, 0);
+  rigGroup.add(windex);
+  kit.box(0.06, 0.07, 0.06, mats.navWhite, rigGroup, mastX + 0.05, topY + 0.13, 0);
+
+  // ── Main boom on a gooseneck pivot (swings with the sheet) ──
+  const boomLen = isCG ? 4.45 : 3.9;
+  const boomY = baseY + 1.0;
+  const boomPivot = new THREE.Group();
+  boomPivot.position.set(mastX - 0.12, boomY, 0);
+  const boomGeom = kit.geom(new THREE.CylinderGeometry(0.05, 0.065, boomLen, 14));
+  boomGeom.rotateZ(Math.PI / 2);
+  const boom = kit.mesh(boomGeom, mats.spar, boomPivot);
+  boom.scale.set(1, 1.35, 1);
+  boom.position.x = -boomLen / 2;
+  kit.rod(v3(0.05, baseY + 0.12 - boomY, 0), v3(-1.15, -0.03, 0), 0.022, mats.stainless, boomPivot);
+  kit.box(0.12, 0.08, 0.08, mats.stainless, boomPivot, -boomLen + 0.06, -0.08, 0);
+  rigGroup.add(boomPivot);
+  const toppingLift = new THREE.Mesh(kit.geom(new THREE.CylinderGeometry(1, 1, 1, 5)), mats.wire);
+  rigGroup.add(toppingLift);
+
+  let mizzenPivot: THREE.Group | null = null;
+  if (mizzen) {
+    mizzenPivot = new THREE.Group();
+    mizzenPivot.position.set(mizzen.x - 0.07, mizzen.boomY, 0);
+    const mg = kit.geom(new THREE.CylinderGeometry(0.038, 0.048, mizzen.boomLen, 12));
+    mg.rotateZ(Math.PI / 2);
+    const mb = kit.mesh(mg, mats.spar, mizzenPivot);
+    mb.position.x = -mizzen.boomLen / 2;
+    rigGroup.add(mizzenPivot);
+  }
+
+  // ── Sails (Isotropic 1:1 Planar UVs on both Mainsail and Yankee Genoa) ──
+  const sailsGroup = new THREE.Group();
+  sailsGroup.name = 'sails';
+  const dacronBump = kit.tex(createDacronBumpTexture());
+  const plainDacronTex = kit.tex(createPlainDacronTexture());
+
+  const mainX = mastX - 0.12;
+  const mainTack = v3(mainX, boomY + 0.07, 0);
+  const mainHead = v3(mainX, topY - 0.35, 0);
+  const mainClew = v3(mainX - boomLen + 0.14, boomY + 0.1, 0);
+
+  const yankeeTack = spritTip.clone().lerp(forestayTop, 0.06);
+  const yankeeHead = spritTip.clone().lerp(forestayTop, 0.95);
+  const yankeeClew = v3(mastX + 0.7, 2.3, 0);
+
+  const mainSailMeta: SailBrandingMeta = {
+    stbdTri: computeSailPlanarFrame(mainTack, mainHead, mainClew, 'starboard').triUV,
+    portTri: computeSailPlanarFrame(mainTack, mainHead, mainClew, 'port').triUV,
+  };
+  const genoaMeta: SailBrandingMeta = {
+    stbdTri: computeSailPlanarFrame(yankeeTack, yankeeHead, yankeeClew, 'starboard').triUV,
+    portTri: computeSailPlanarFrame(yankeeTack, yankeeHead, yankeeClew, 'port').triUV,
+  };
+
+  const makeSailMat = (map: THREE.Texture) =>
+    kit.mat(
+      new THREE.MeshStandardMaterial({
+        map: kit.tex(map),
+        bumpMap: dacronBump,
+        bumpScale: 0.014,
+        roughness: 0.74,
+        metalness: 0.02,
+        side: THREE.FrontSide,
+      })
+    );
+
+  const mainSailStbdMat = makeSailMat(sailTextures.main(mainSailMeta.stbdTri));
+  const mainSailPortMat = makeSailMat(sailTextures.main(mainSailMeta.portTri));
+  const genoaStbdMat = makeSailMat(sailTextures.genoa(genoaMeta.stbdTri));
+  const genoaPortMat = makeSailMat(sailTextures.genoa(genoaMeta.portTri));
+
+  const clothMat = kit.mat(
+    new THREE.MeshStandardMaterial({
+      map: plainDacronTex,
+      bumpMap: dacronBump,
+      bumpScale: 0.012,
+      roughness: 0.78,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  const sails: Array<{ sail: AnimatedSail; jib: boolean }> = [];
+  const addSail = (sail: AnimatedSail, jib: boolean) => {
+    sail.meshes.forEach((m) => sailsGroup.add(m));
+    sail.geometries.forEach((g) => kit.geom(g));
+    sails.push({ sail, jib });
+    return sail;
+  };
+  const main = addSail(
+    new AnimatedSail({
+      kind: 'boom',
+      tack: mainTack,
+      head: mainHead,
+      clew: mainClew,
+      camber: 0.1,
+      roach: 0.08,
+      faces: 'branded',
+      material: { starboard: mainSailStbdMat, port: mainSailPortMat },
+    }),
+    false
+  );
+  const yankee = addSail(
+    new AnimatedSail({
+      kind: 'stay',
+      tack: yankeeTack,
+      head: yankeeHead,
+      clew: yankeeClew,
+      camber: 0.11,
+      faces: 'branded',
+      material: { starboard: genoaStbdMat, port: genoaPortMat },
+    }),
+    true
+  );
+  const staysail = addSail(
+    new AnimatedSail({
+      kind: 'stay',
+      tack: cutterFoot.clone().lerp(cutterTop, 0.05),
+      head: cutterFoot.clone().lerp(cutterTop, 0.93),
+      clew: v3(mastX + 0.45, lay.roofAt(mastX + 0.45, 0) + 0.32, 0),
+      camber: 0.1,
+      faces: 'double',
+      material: clothMat,
+    }),
+    true
+  );
+  let mizzenSail: AnimatedSail | null = null;
+  if (mizzen) {
+    mizzenSail = addSail(
+      new AnimatedSail({
+        kind: 'boom',
+        tack: v3(mizzen.x - 0.07, mizzen.boomY + 0.06, 0),
+        head: v3(mizzen.x - 0.07, mizzen.top - 0.25, 0),
+        clew: v3(mizzen.x - 0.07 - mizzen.boomLen + 0.1, mizzen.boomY + 0.08, 0),
+        camber: 0.09,
+        roach: 0.05,
+        faces: 'double',
+        material: clothMat,
+      }),
+      false
+    );
+  }
+
+  // Running rigging (dynamic): mainsheet, headsail sheets
+  const lineGeom = kit.geom(new THREE.CylinderGeometry(1, 1, 1, 5));
+  const mkLine = (m: THREE.Material) => {
+    const l = new THREE.Mesh(lineGeom, m);
+    sailsGroup.add(l);
+    return l;
+  };
+  const mainsheet = mkLine(mats.rope);
+  const yankeeSheet = mkLine(mats.ropeRed);
+  const staysailSheet = mkLine(mats.rope);
+  const mizzenSheet = mizzen ? mkLine(mats.rope) : null;
+
+  const tmpA = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+  const boomEndLocal = v3(-boomLen + 0.08, -0.06, 0);
+
+  return {
+    rigGroup,
+    sailsGroup,
+    steeringGroup: steer.steeringGroup,
+    steeringParts: steer.parts,
+    mainSailStbdMat,
+    mainSailPortMat,
+    genoaStbdMat,
+    genoaPortMat,
+    mainSailMeta,
+    genoaMeta,
+    animate(f) {
+      const lee = f.lee < 0 ? -1 : 1;
+      boomPivot.rotation.y = lee * f.trim;
+      boomPivot.updateMatrix();
+      main.update({ time: f.time, trim: f.trim, twist: f.twist, lee, flutter: f.flutter, luff: f.luff, power: f.power, hoist: f.hoist });
+      yankee.update({ time: f.time + 0.37, trim: f.jibTrim, twist: f.twist * 1.3, lee, flutter: f.flutter * 1.2, luff: f.luff, power: f.power, hoist: f.hoist });
+      staysail.update({ time: f.time + 0.71, trim: f.jibTrim * 1.15, twist: f.twist, lee, flutter: f.flutter * 0.8, luff: f.luff * 0.7, power: f.power, hoist: f.hoist });
+      if (mizzenSail && mizzenPivot && mizzen) {
+        const mt = f.trim * 1.15;
+        mizzenPivot.rotation.y = lee * mt;
+        mizzenSail.update({ time: f.time + 1.1, trim: mt, twist: f.twist, lee, flutter: f.flutter * 0.8, luff: f.luff, power: f.power, hoist: f.hoist });
+      }
+
+      // topping lift: masthead -> boom end
+      tmpA.copy(boomEndLocal).applyMatrix4(boomPivot.matrix);
+      placeRod(toppingLift, tmpA, tmpB.set(mastX - 0.05, topY - 0.05, 0), 0.004);
+
+      const sheetsOn = f.showSheets && f.hoist > 0.6;
+      mainsheet.visible = sheetsOn;
+      yankeeSheet.visible = sheetsOn;
+      staysailSheet.visible = sheetsOn;
+      if (mizzenSheet) mizzenSheet.visible = sheetsOn;
+      if (sheetsOn) {
+        placeRod(mainsheet, tmpA, tmpB.set(hw.travellerX, hw.travellerY + 0.03, THREE.MathUtils.clamp(tmpA.z * 0.75, -0.55, 0.55)), 0.009);
+        const fy = hw.fairleads[0];
+        placeRod(yankeeSheet, yankee.clewPoint, tmpB.set(fy.x, fy.y, lee * fy.z), 0.008);
+        const fs = hw.fairleads[1];
+        placeRod(staysailSheet, staysail.clewPoint, tmpB.set(fs.x, fs.y, lee * fs.z), 0.008);
+        if (mizzenSheet && mizzenSail && mizzen) {
+          placeRod(mizzenSheet, mizzenSail.clewPoint, tmpB.set(stern.x + 0.25, stern.sheerY + 0.1, 0), 0.007);
+        }
+      }
+
+      // Windex points into the apparent wind; vane paddle feathers in it
+      windex.rotation.y = f.apparentWind;
+      steer.vanePivot.rotation.y = f.apparentWind + 0.05 * Math.sin(f.time * 1.3);
+      steer.rudderPivot.rotation.y = f.rudder;
+      steer.parts.tiller.rotation.y = f.rudder;
+      steer.aux.rotation.y = -f.rudder * 0.8;
+    },
+  };
+}
