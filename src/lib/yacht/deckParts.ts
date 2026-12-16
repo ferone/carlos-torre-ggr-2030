@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COCKPIT, buildDeckGeometry, deckHeightAt, hullDims, sheerCurvePoints } from './hull';
+import { buildDeckGeometry, cockpitBounds, deckHeightAt, hullDims, sheerCurvePoints } from './hull';
 import { type YachtKit, v3 } from './kit';
 import type { YachtModelId } from './types';
 
@@ -27,22 +27,24 @@ const FRONT_RADIUS = 0.75;
 
 export function computeDeckLayout(model: YachtModelId): DeckLayout {
   const L = hullDims(model).length;
-  const cockpitAftX = (COCKPIT.u0 - 0.5) * L;
-  const cockpitFwdX = (COCKPIT.u1 - 0.5) * L;
-  const cockpitHalf = COCKPIT.halfWidth;
-  const soleY = deckHeightAt(model, (cockpitAftX + cockpitFwdX) / 2, cockpitHalf) - COCKPIT.soleDepth;
+  const cp = cockpitBounds(model);
+  const cockpitAftX = (cp.u0 - 0.5) * L;
+  const cockpitFwdX = (cp.u1 - 0.5) * L;
+  const cockpitHalf = cp.halfWidth;
+  const soleY = deckHeightAt(model, (cockpitAftX + cockpitFwdX) / 2, cockpitHalf) - cp.soleDepth;
   const cabinAftX = cockpitFwdX + 0.18;
-  const cabinFwdX = (0.705 - 0.5) * L;
-  const cabinHalfBase = 0.98;
-  const cabinHalfTop = 0.88;
-  const xr = cabinFwdX - FRONT_RADIUS;
+  const cabinFwdX = (model === 'cape-george-36' ? 0.705 : 0.72) - 0.5;
+  const cabinFwdWorldX = cabinFwdX * L;
+  const cabinHalfBase = model === 'cape-george-36' ? 0.98 : 0.94;
+  const cabinHalfTop = model === 'cape-george-36' ? 0.88 : 0.84;
+  const xr = cabinFwdWorldX - FRONT_RADIUS;
 
   const cabinWidthFactor = (x: number) => {
     if (x <= xr) return 1;
     const t = Math.min(1, (x - xr) / FRONT_RADIUS);
     return Math.sqrt(Math.max(0, 1 - t * t));
   };
-  const roofCentre = (x: number) => 1.3 + (0.04 * (x - cabinAftX)) / (cabinFwdX - cabinAftX);
+  const roofCentre = (x: number) => 1.3 + (0.04 * (x - cabinAftX)) / (cabinFwdWorldX - cabinAftX);
   const roofEdgeAt = (x: number) => roofCentre(x) - ROOF_CAMBER;
   const roofAt = (x: number, z: number) => {
     const hw = Math.max(0.01, cabinHalfTop * cabinWidthFactor(x));
@@ -57,10 +59,10 @@ export function computeDeckLayout(model: YachtModelId): DeckLayout {
     soleY,
     benchTopY: soleY + 0.4,
     cabinAftX,
-    cabinFwdX,
+    cabinFwdX: cabinFwdWorldX,
     cabinHalfBase,
     cabinHalfTop,
-    forehatchX: cabinFwdX + 0.78,
+    forehatchX: cabinFwdWorldX + 0.76,
     cabinWidthFactor,
     roofAt,
     roofEdgeAt,
@@ -135,8 +137,25 @@ export function buildDeckAssembly(kit: YachtKit): { deckGroup: THREE.Group; layo
 
   kit.mesh(kit.geom(buildDeckGeometry(model)), mats.deck, deckGroup);
 
-  // Varnished toe rails along both sheers
-  ([1, -1] as const).forEach((s) => kit.tube(sheerCurvePoints(model, s, 0.045, 0.025, 56), 0.038, mats.teak, deckGroup, 112, 6));
+  // Cape George 36: iconic raised solid bulwarks with varnished teak cap rail;
+  // Endurance 35: classic flush varnished teak toerails along both sheers.
+  if (model === 'cape-george-36') {
+    const bulwarkH = 0.13;
+    ([1, -1] as const).forEach((s) => {
+      const basePts = sheerCurvePoints(model, s, -0.01, 0.018, 56);
+      const topPts = sheerCurvePoints(model, s, bulwarkH, 0.022, 56);
+      const rows = basePts.map((b, idx) => {
+        const t = topPts[idx];
+        return s === 1
+          ? [v3(b.x, b.y, b.z + 0.014), v3(t.x, t.y, t.z + 0.014), v3(t.x, t.y, t.z - 0.014), v3(b.x, b.y, b.z - 0.014)]
+          : [v3(b.x, b.y, b.z - 0.014), v3(t.x, t.y, t.z - 0.014), v3(t.x, t.y, t.z + 0.014), v3(b.x, b.y, b.z + 0.014)];
+      });
+      kit.mesh(kit.geom(loft(rows, 2)), mats.gelcoat, deckGroup);
+      kit.tube(sheerCurvePoints(model, s, bulwarkH + 0.016, 0.022, 56), 0.032, mats.teak, deckGroup, 112, 6);
+    });
+  } else {
+    ([1, -1] as const).forEach((s) => kit.tube(sheerCurvePoints(model, s, 0.045, 0.025, 56), 0.038, mats.teak, deckGroup, 112, 6));
+  }
 
   // ── Cockpit well ──
   const cx0 = lay.cockpitAftX;

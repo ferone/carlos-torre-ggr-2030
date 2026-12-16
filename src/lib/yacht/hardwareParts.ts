@@ -185,10 +185,13 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     });
   }
 
-  // ── Mainsheet traveller on a stainless bridge over the aft end of the cockpit ──
-  const travellerX = lay.cockpitAftX - 0.12;
+  // ── Mainsheet traveller on a stainless bridge ──
+  // Cape George 36 cutter: behind the cockpit under the long main boom.
+  // Endurance 35 ketch: on the aft bridge deck just behind the cockpit and ahead of the mizzen mast
+  // so the mainsheet clears both the cockpit helm wheel and the mizzen mast.
+  const travellerX = model === 'cape-george-36' ? lay.cockpitAftX - 0.12 : lay.cockpitAftX - 0.06;
   const tz = Math.min(0.62, sheerHalfWidthAt(model, travellerX) - 0.12);
-  const travellerY = deckAt(travellerX, 0) + 0.32;
+  const travellerY = deckAt(travellerX, 0) + (model === 'cape-george-36' ? 0.32 : 0.22);
   ([1, -1] as const).forEach((s) => kit.rod(v3(travellerX, deckAt(travellerX, s * tz), s * tz), v3(travellerX, travellerY, s * tz), 0.016, mats.stainless, hw));
   kit.rod(v3(travellerX, travellerY, -tz), v3(travellerX, travellerY, tz), 0.02, mats.stainless, hw);
 

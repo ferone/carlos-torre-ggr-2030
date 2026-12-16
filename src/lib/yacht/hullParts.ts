@@ -216,7 +216,7 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   buildCabinSole(kit, 0.33, 0.79, interiorGroup);
 
   // Compression post under the deck-stepped mast
-  const mastX = model === 'cape-george-36' ? 0.55 : 0.78;
+  const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
   kit.rod(v3(mastX, SOLE_Y, 0), v3(mastX, deckHeightAt(model, mastX, 0) - 0.03, 0), 0.055, mats.teak, interiorGroup);
 
   return { hullGroup, interiorGroup };
