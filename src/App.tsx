@@ -185,7 +185,7 @@ export default function App() {
 
         <div className="border-t border-slate-300 pt-3 text-xs text-slate-800">
           <h2 className="font-bold text-sm mb-1">
-            Campaign Budget: {formatEur(FUNDING_PLAN.totalEur)} · {numberWord(FUNDING_PLAN.years)}-year campaign
+            Campaign Budget: {formatEur(FUNDING_PLAN.totalEur)} · {numberWord(FUNDING_PLAN.years)} years of preparation and the race
           </h2>
           <p>
             {FUNDING_COMPOSITION.map(

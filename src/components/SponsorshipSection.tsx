@@ -90,16 +90,16 @@ export function SponsorshipSection({
           <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-2 font-mono-tech text-xs uppercase tracking-[0.18em] text-[#D4A253]">
               <Landmark className="w-4 h-4" />
-              Campaign Budget · {yearsWord}-year campaign
+              Campaign Budget · {yearsWord} years of preparation and the race
             </div>
             <div>
               <div className="font-display text-5xl sm:text-6xl font-semibold text-[#F4F1EA]">
                 {formatEur(FUNDING_PLAN.totalEur)}
               </div>
               <p className="mt-2 text-sm text-[#9CB0C9] leading-relaxed max-w-xl">
-                Funds {yearsWord} years of full-time work on the campaign: buying a pre-1988 yacht, preparing boat and
-                skipper for {CAMPAIGN_META.totalMiles.toLocaleString('en-US')} solo, non-stop miles, and getting both
-                to the finish.
+                Funds {yearsWord} years of full-time preparation and then the race itself: buying a pre-1988 yacht,
+                refitting and testing her, and sailing {CAMPAIGN_META.totalMiles.toLocaleString('en-US')} solo, non-stop
+                miles.
               </p>
             </div>
 
@@ -232,8 +232,7 @@ export function SponsorshipSection({
                   {TITLE_AMOUNT_LABEL}
                 </div>
                 <p className="mt-2 text-xs text-[#F0C97E]">
-                  {shareOfTotal(FUNDING_PLAN.titleMinEur)}% of the {formatEur(FUNDING_PLAN.totalEur, 'short')}{' '}
-                  {yearsWord}-year campaign budget.
+                  {shareOfTotal(FUNDING_PLAN.titleMinEur)}% of the {formatEur(FUNDING_PLAN.totalEur, 'short')} campaign budget.
                 </p>
                 <p className="mt-2 text-xs text-[#9CB0C9] leading-relaxed">
                   Plus mandatory GGR Sponsor Supplement fee of <strong className="text-[#F4F1EA]">AU$14,000</strong>{' '}

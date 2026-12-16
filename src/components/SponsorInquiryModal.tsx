@@ -71,7 +71,7 @@ export function SponsorInquiryModal({
     `GOLDEN GLOBE RACE 2030 — SPONSORSHIP BRIEF`,
     `Campaign Title: ${effectiveBrand} – Carlos Torre – Golden Globe Race`,
     `Selected Tier: ${activeTier}`,
-    `Campaign Budget: ${formatEur(FUNDING_PLAN.totalEur)} over a ${numberWord(FUNDING_PLAN.years)}-year campaign`,
+    `Campaign Budget: ${formatEur(FUNDING_PLAN.totalEur)} for ${numberWord(FUNDING_PLAN.years)} years of preparation and the race`,
     `Funding Plan: ${fundingLine}`,
     `Skipper: ${CAMPAIGN_META.skipperName} (Spain · Provisional 2030 Entrant)`,
     `Yacht Target: Cape George 36 or Endurance 35 (2027 Spanish Refit)`,

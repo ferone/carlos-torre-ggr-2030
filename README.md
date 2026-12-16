@@ -46,7 +46,7 @@ This repository intentionally maintains **two distinct campaign websites** that 
 - Synchronized 1080p animated route video (`public/video/ggr-route.mp4`) paired with an interactive Natural Earth TopoJSON SVG world map (`world-atlas/land-110m.json`), leg selector, and pre-1988 analog navigation deck.
 
 ### 4. Sponsorship Tiers, Pledge Calculator & Printable Dossier
-- A €2,500,000 three-year campaign budget: *Odyssey Partner* exclusive title tier (`€1,500,000+`), Principal Partner (`€500,000`), five Sail Partners (`€100,000` each), Official Suppliers and Supporting Partners (`€10,000–€50,000`). All amounts live in `FUNDING_PLAN` in `src/data/campaignData.ts`. Also: Nautical Mile pledge slider, inquiry modal (copy-to-clipboard + `mailto:`), and `@media print` Executive Sponsorship Dossier PDF layout.
+- A €2,500,000 campaign budget (three years of preparation and the race): *Odyssey Partner* exclusive title tier (`€1,500,000+`), Principal Partner (`€500,000`), five Sail Partners (`€100,000` each), Official Suppliers and Supporting Partners (`€10,000–€50,000`). All amounts live in `FUNDING_PLAN` in `src/data/campaignData.ts`. Also: Nautical Mile pledge slider, inquiry modal (copy-to-clipboard + `mailto:`), and `@media print` Executive Sponsorship Dossier PDF layout.
 
 ---
 

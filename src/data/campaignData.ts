@@ -561,7 +561,7 @@ if (FUNDING_COMPOSITION.reduce((sum, part) => sum + part.amountEur, 0) !== FP.to
 export const BUDGET_COVERS = [
   'Buying the boat and upgrading it: refit, rig, sails and safety equipment',
   `${numberWord(FP.years)[0].toUpperCase()}${numberWord(FP.years).slice(1)} seasons of sea trials: testing and re-testing before the start`,
-  `Carlos working on the campaign full time for ${numberWord(FP.years)} years`,
+  `Carlos working on the campaign full time: ${numberWord(FP.years)} years of preparation, then the race`,
   'Race entry, logistics and telling the story',
   'A contingency reserve, because an old boat and a 30,000-mile course always bring unplanned costs',
 ];
@@ -575,7 +575,7 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
     availability: `${FP.principalPositions} available`,
     inquiryLabel: `Principal Partner (${formatEur(FP.principalEur, 'short')})`,
     summary:
-      `The campaign’s second voice after the title partner: your brand on the hull aft quarters and the crew kit, with its own content, hospitality and speaking programme across the ${numberWord(FP.years)}-year campaign.`,
+      `The campaign’s second voice after the title partner: your brand on the hull aft quarters and the crew kit, with its own content, hospitality and speaking programme across the whole campaign, from the refit to the finish.`,
     deliverables: [
       'Secondary hull branding on the aft quarters & crew foul-weather kit placement',
       'Co-branded campaign stories, film-gate mentions & a content plan for your own channels',
