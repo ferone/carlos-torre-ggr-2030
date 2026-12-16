@@ -6,7 +6,13 @@ export const HULL_STATIONS = 112;
 export const HULL_PROFILE_PTS = 34; // keel bottom (0) .. sheerline (1)
 
 /** Aft end of the full keel (the rudder hangs just aft of it, behind the prop aperture). */
-export const KEEL_AFT_X = -3.55;
+export function keelAftX(model: YachtModelId): number {
+  return model === 'cape-george-36' ? -3.55 : -3.72;
+}
+/** Rudder stock station: aft of the keel aperture (and aft of the mizzen mast on the Endurance 35 ketch). */
+export function rudderStockX(model: YachtModelId): number {
+  return model === 'cape-george-36' ? -3.96 : -4.16;
+}
 /** Float waterline in yacht-local coordinates. The yacht group is raised so this sits on the sea. */
 export const DWL_Y = -0.17;
 /** Painted boot-top line, a few centimetres above the float line. */
@@ -18,7 +24,13 @@ const GARBOARD_Y = -0.28;
 const LOWER_FRACTION = 0.34;
 const DECK_CAMBER = 0.13;
 
-export const COCKPIT = { u0: 0.16, u1: 0.315, halfWidth: 0.66, soleDepth: 0.46 };
+export function cockpitBounds(model: YachtModelId) {
+  // Endurance 35 ketch shifts its cockpit slightly forward so the mizzen steps cleanly aft of the cockpit
+  // and forward of the rudder post (true ketch geometry).
+  return model === 'cape-george-36'
+    ? { u0: 0.16, u1: 0.315, halfWidth: 0.66, soleDepth: 0.46 }
+    : { u0: 0.19, u1: 0.335, halfWidth: 0.64, soleDepth: 0.46 };
+}
 
 interface HullDims {
   length: number;
@@ -30,7 +42,7 @@ interface HullDims {
 export function hullDims(model: YachtModelId): HullDims {
   return model === 'cape-george-36'
     ? { length: 10.97, maxBeam: 3.45, sternTaper: 0.62, keelDepth: 1.3 }
-    : { length: 10.67, maxBeam: 3.35, sternTaper: 0.56, keelDepth: 1.2 };
+    : { length: 10.67, maxBeam: 3.35, sternTaper: 0.54, keelDepth: 1.15 };
 }
 
 export interface HullSection {
@@ -62,7 +74,7 @@ export function hullSectionAt(model: YachtModelId, uRaw: number): HullSection {
   if (u < 0.12) canoeY += 0.66 * Math.pow(1 - u / 0.12, 1.6);
   if (u > 0.82) canoeY += 0.58 * Math.pow((u - 0.82) / 0.18, 1.8);
 
-  const uKeelAft = KEEL_AFT_X / d.length + 0.5;
+  const uKeelAft = keelAftX(model) / d.length + 0.5;
   const keelEnv = smooth(u, uKeelAft, uKeelAft + 0.03) * (1 - smooth(u, 0.6, 0.88));
   const drag = 1 + 0.06 * (1 - smooth(u, uKeelAft, 0.62));
   const keelY = canoeY - d.keelDepth * keelEnv * drag;
@@ -341,13 +353,14 @@ function buildDeckPatch(
 
 /** Teak deck with a real cockpit opening (fore deck, aft deck and two side decks). */
 export function buildDeckGeometry(model: YachtModelId): THREE.BufferGeometry {
+  const cp = cockpitBounds(model);
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  buildDeckPatch(model, 0.004, COCKPIT.u0, positions, uvs, indices);
-  buildDeckPatch(model, COCKPIT.u1, 0.996, positions, uvs, indices);
-  buildDeckPatch(model, COCKPIT.u0, COCKPIT.u1, positions, uvs, indices, COCKPIT.halfWidth, 1);
-  buildDeckPatch(model, COCKPIT.u0, COCKPIT.u1, positions, uvs, indices, COCKPIT.halfWidth, -1);
+  buildDeckPatch(model, 0.004, cp.u0, positions, uvs, indices);
+  buildDeckPatch(model, cp.u1, 0.996, positions, uvs, indices);
+  buildDeckPatch(model, cp.u0, cp.u1, positions, uvs, indices, cp.halfWidth, 1);
+  buildDeckPatch(model, cp.u0, cp.u1, positions, uvs, indices, cp.halfWidth, -1);
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
