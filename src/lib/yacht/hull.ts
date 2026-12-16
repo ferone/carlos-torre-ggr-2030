@@ -215,36 +215,36 @@ export const LINER_INSET = 0.032;
 const LINER_T0 = 0.3;
 
 /**
- * Inner laminate skin, offset inward along the section normal so it can never poke through
- * the outer skin. Runs from the bilge (just above the ballast keel) up to the sheer.
+ * ONE side of the inner laminate skin, offset inward along the section normal so it can never
+ * poke through the outer skin. Splitting starboard/port enables a clean starboard cross-section cutaway.
  */
-export function buildHullLinerGeometry(model: YachtModelId): THREE.BufferGeometry {
+export function buildHullLinerSideGeometry(model: YachtModelId, side: 'starboard' | 'port'): THREE.BufferGeometry {
   const rows = HULL_PROFILE_PTS - Math.floor(LINER_T0 * (HULL_PROFILE_PTS - 1));
-  const cols = rows * 2;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
+  const zSign = side === 'starboard' ? 1 : -1;
 
   for (let i = 0; i <= HULL_STATIONS; i++) {
     const u = i / HULL_STATIONS;
     const sec = hullSectionAt(model, u);
-    for (let j = 0; j < cols; j++) {
-      const port = j < rows;
-      const r = port ? rows - 1 - j : j - rows; // 0 = bilge, rows-1 = sheer
+    for (let r = 0; r < rows; r++) {
       const tHalf = LINER_T0 + (1 - LINER_T0) * (r / (rows - 1));
       const [y, z] = sec.insetPoint(tHalf, LINER_INSET);
-      positions.push(sec.x, y, port ? -z : z);
+      positions.push(sec.x, y, zSign * (r === 0 ? 0.004 : z));
       uvs.push(u * 6, y * 1.5);
     }
   }
 
   for (let i = 0; i < HULL_STATIONS; i++) {
-    for (let j = 0; j < cols - 1; j++) {
-      const a = i * cols + j;
-      const b = (i + 1) * cols + j;
-      const c = (i + 1) * cols + (j + 1);
-      const d = i * cols + (j + 1);
-      indices.push(a, d, b, b, d, c);
+    for (let r = 0; r < rows - 1; r++) {
+      const a = i * rows + r;
+      const b = (i + 1) * rows + r;
+      const c = (i + 1) * rows + (r + 1);
+      const d = i * rows + (r + 1);
+      // Inward-facing normals (opposite of outer hull skin)
+      if (side === 'starboard') indices.push(a, d, b, b, d, c);
+      else indices.push(a, b, d, b, c, d);
     }
   }
 
@@ -256,21 +256,22 @@ export function buildHullLinerGeometry(model: YachtModelId): THREE.BufferGeometr
   return geom;
 }
 
-/** Thin capping strip joining outer skin and liner along the sheer (visible while the deck is off). */
-export function buildSheerRimGeometry(model: YachtModelId): THREE.BufferGeometry {
+/** Thin capping strip joining outer skin and liner along the sheer on ONE side. */
+export function buildSheerRimSideGeometry(model: YachtModelId, side: 'starboard' | 'port'): THREE.BufferGeometry {
   const positions: number[] = [];
   const indices: number[] = [];
+  const zSign = side === 'starboard' ? 1 : -1;
   for (let i = 0; i <= HULL_STATIONS; i++) {
     const sec = hullSectionAt(model, i / HULL_STATIONS);
     const [yo, zo] = sec.point(1);
     const [yi, zi] = sec.insetPoint(1, LINER_INSET);
-    positions.push(sec.x, yo, zo, sec.x, yi, zi, sec.x, yo, -zo, sec.x, yi, -zi);
+    positions.push(sec.x, yo, zSign * zo, sec.x, yi, zSign * zi);
   }
   for (let i = 0; i < HULL_STATIONS; i++) {
-    const a = i * 4;
-    const b = a + 4;
-    indices.push(a, b, a + 1, b, b + 1, a + 1); // starboard, normal up
-    indices.push(a + 2, a + 3, b + 2, b + 2, a + 3, b + 3); // port, normal up
+    const a = i * 2;
+    const b = a + 2;
+    if (side === 'starboard') indices.push(a, b, a + 1, b, b + 1, a + 1);
+    else indices.push(a, a + 1, b, b, a + 1, b + 1);
   }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

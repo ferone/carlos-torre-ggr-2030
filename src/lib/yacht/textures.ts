@@ -110,6 +110,109 @@ export function createEnsignTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Procedural Admiralty-style paper ocean navigation chart for the interior chart table. */
+export function createNavChartTexture(): THREE.CanvasTexture {
+  const W = 512;
+  const H = 384;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  // Parchment ocean chart base
+  ctx.fillStyle = '#F4ECDA';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle bathymetry tint
+  ctx.fillStyle = 'rgba(130, 178, 206, 0.22)';
+  ctx.fillRect(24, 24, W - 48, H - 48);
+
+  // Double neatline border
+  ctx.strokeStyle = '#2B3A4A';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(18, 18, W - 36, H - 36);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(24, 24, W - 48, H - 48);
+
+  // Lat/lon graticule
+  ctx.strokeStyle = 'rgba(43, 58, 74, 0.25)';
+  ctx.lineWidth = 1;
+  for (let x = 64; x < W - 24; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 24);
+    ctx.lineTo(x, H - 24);
+    ctx.stroke();
+  }
+  for (let y = 64; y < H - 24; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(24, y);
+    ctx.lineTo(W - 24, y);
+    ctx.stroke();
+  }
+
+  // Stylized Cape Horn / Southern Ocean landmass silhouette
+  ctx.fillStyle = '#DEC89B';
+  ctx.strokeStyle = '#5D4C34';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(110, 24);
+  ctx.lineTo(190, 24);
+  ctx.lineTo(205, 88);
+  ctx.lineTo(175, 134);
+  ctx.lineTo(132, 122);
+  ctx.lineTo(98, 76);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Compass rose
+  const cx = 372;
+  const cy = 228;
+  ctx.strokeStyle = '#7E2B52';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+    ctx.lineTo(cx + Math.cos(a) * (k % 2 === 0 ? 58 : 44), cy + Math.sin(a) * (k % 2 === 0 ? 58 : 44));
+    ctx.stroke();
+  }
+
+  // Penciled GGR rhumb course track in red/pencil
+  ctx.strokeStyle = '#B8332A';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 5]);
+  ctx.beginPath();
+  ctx.moveTo(46, 265);
+  ctx.quadraticCurveTo(180, 210, 280, 175);
+  ctx.quadraticCurveTo(370, 145, 468, 92);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Pencil position fixes
+  [
+    [135, 224],
+    [258, 182],
+    [388, 136],
+  ].forEach(([px, py]) => {
+    ctx.strokeStyle = '#B8332A';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(px, py, 6, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /** Helper to optionally render an image tinted crisp white or deep navy onto an offscreen canvas. */
 function getTintedLogoCanvas(
   img: HTMLImageElement,

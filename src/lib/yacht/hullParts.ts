@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import {
   LINER_INSET,
-  buildHullLinerGeometry,
+  buildHullLinerSideGeometry,
   buildHullSideGeometry,
-  buildSheerRimGeometry,
+  buildSheerRimSideGeometry,
   deckHeightAt,
   hullDims,
   hullSectionAt,
   type HullSection,
 } from './hull';
+import { CABIN_SOLE_Y, buildFurnishedInterior } from './interiorParts';
 import { type YachtKit, v3 } from './kit';
 
-const SOLE_Y = -0.12;
+const SOLE_Y = CABIN_SOLE_Y;
 const FRAME_T0 = 0.3;
 
 /** tHalf where the inner liner reaches height y (searching upward from the bilge). */
@@ -26,21 +27,25 @@ function tHalfAtInnerY(sec: HullSection, y: number, inset: number): number {
 }
 
 /**
- * Transverse ring frames as one merged, flat-shaded mesh. Each frame is a rectangular
- * section bar that sits ON the liner and stands `depth` inward, following the hull curve
- * from sheer to sheer across the bilge.
+ * Transverse ring frames for ONE side (port includes the bilge floor timber across centerline),
+ * so toggling starboard cross-section cutaway clears the upper starboard ribs cleanly too.
  */
-function buildFramesGeometry(kit: YachtKit, xs: number[], depth: number, thick: number): THREE.BufferGeometry {
+function buildFramesGeometry(
+  kit: YachtKit,
+  xs: number[],
+  depth: number,
+  thick: number,
+  side: 'port' | 'starboard'
+): THREE.BufferGeometry {
   const pos: number[] = [];
   const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
     pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
   };
   const L = hullDims(kit.model).length;
-  const samples = 18;
+  const samples = 16;
 
   for (const x of xs) {
     const sec = hullSectionAt(kit.model, x / L + 0.5);
-    // Path of (y, z, inwardY, inwardZ) from port sheer -> bilge -> starboard sheer
     const path: Array<[number, number, number, number]> = [];
     const sidePts = (sign: number) => {
       const pts: Array<[number, number, number, number]> = [];
@@ -52,17 +57,20 @@ function buildFramesGeometry(kit: YachtKit, xs: number[], depth: number, thick: 
       }
       return pts;
     };
-    const port = sidePts(-1).reverse();
-    const stbd = sidePts(1);
-    path.push(...port);
-    // floor timber across the bilge
-    const pb = port[port.length - 1];
-    const sb = stbd[0];
-    for (let k = 1; k < 4; k++) {
-      const f = k / 4;
-      path.push([THREE.MathUtils.lerp(pb[0], sb[0], f), THREE.MathUtils.lerp(pb[1], sb[1], f), depth, 0]);
+
+    if (side === 'port') {
+      const port = sidePts(-1).reverse();
+      const stbd0 = sidePts(1)[0];
+      const pb = port[port.length - 1];
+      path.push(...port);
+      // Floor timber across the bilge keel sump
+      for (let k = 1; k <= 4; k++) {
+        const f = k / 4;
+        path.push([THREE.MathUtils.lerp(pb[0], stbd0[0], f), THREE.MathUtils.lerp(pb[1], stbd0[1], f), depth, 0]);
+      }
+    } else {
+      path.push(...sidePts(1));
     }
-    path.push(...stbd);
 
     const h = thick * 0.5;
     for (let k = 0; k < path.length - 1; k++) {
@@ -132,8 +140,8 @@ function buildBulkhead(kit: YachtKit, x: number, doorHalf: number, parent: THREE
   kit.mesh(geom, kit.mats.plywood, parent);
 }
 
-/** Teak-and-holly cabin sole: a flat floor clipped to the inside of the hull. */
-function buildCabinSole(kit: YachtKit, u0: number, u1: number, parent: THREE.Object3D) {
+/** Teak-and-holly cabin sole: a flat floor clipped to the inside of the hull with a bilge-tank inspection cutout. */
+function buildCabinSole(kit: YachtKit, u0: number, u1: number, parent: THREE.Object3D, tankWindow?: [number, number]) {
   const inset = LINER_INSET + 0.01;
   const edge: Array<[number, number]> = [];
   for (let k = 0; k <= 24; k++) {
@@ -147,6 +155,18 @@ function buildCabinSole(kit: YachtKit, u0: number, u1: number, parent: THREE.Obj
   for (const [x, z] of edge) shape.lineTo(x, -z);
   for (let k = edge.length - 1; k >= 0; k--) shape.lineTo(edge[k][0], edge[k][1]);
   shape.closePath();
+
+  if (tankWindow) {
+    const [wx0, wx1] = tankWindow;
+    const hole = new THREE.Path();
+    hole.moveTo(wx0, -0.24);
+    hole.lineTo(wx1, -0.24);
+    hole.lineTo(wx1, 0.24);
+    hole.lineTo(wx0, 0.24);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+
   const geom = kit.geom(new THREE.ShapeGeometry(shape));
   geom.rotateX(-Math.PI / 2);
   geom.translate(0, SOLE_Y, 0);
@@ -158,15 +178,19 @@ function buildCabinSole(kit: YachtKit, u0: number, u1: number, parent: THREE.Obj
 export interface HullAssembly {
   hullGroup: THREE.Group;
   interiorGroup: THREE.Group;
+  /** Toggles the starboard shell/liner cutaway so the furnished interior cross-section is fully exposed. */
+  setCutaway(enabled: boolean): void;
 }
 
 export function buildHullAssembly(kit: YachtKit): HullAssembly {
   const { mats, model } = kit;
   const L = hullDims(model).length;
+  const starboardCutawayParts: THREE.Object3D[] = [];
 
   const hullGroup = new THREE.Group();
   hullGroup.name = 'hull';
-  kit.mesh(kit.geom(buildHullSideGeometry(model, 'starboard')), mats.hull, hullGroup);
+  const hullStbd = kit.mesh(kit.geom(buildHullSideGeometry(model, 'starboard')), mats.hull, hullGroup);
+  starboardCutawayParts.push(hullStbd);
   kit.mesh(kit.geom(buildHullSideGeometry(model, 'port')), mats.hull, hullGroup);
 
   // Bronze stem band from the forefoot up the stem
@@ -183,18 +207,26 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   }
   kit.tube(stemPts, 0.022, mats.bronze, hullGroup, 60, 6);
 
-  // ── Interior structure ──
+  // ── Interior structure & furnished accommodation ──
   const interiorGroup = new THREE.Group();
   interiorGroup.name = 'interior';
-  kit.mesh(kit.geom(buildHullLinerGeometry(model)), mats.laminate, interiorGroup);
-  const rim = kit.mesh(kit.geom(buildSheerRimGeometry(model)), mats.gelcoat, interiorGroup);
-  rim.receiveShadow = false;
+  const linerStbd = kit.mesh(kit.geom(buildHullLinerSideGeometry(model, 'starboard')), mats.laminate, interiorGroup);
+  starboardCutawayParts.push(linerStbd);
+  kit.mesh(kit.geom(buildHullLinerSideGeometry(model, 'port')), mats.laminate, interiorGroup);
+
+  const rimStbd = kit.mesh(kit.geom(buildSheerRimSideGeometry(model, 'starboard')), mats.gelcoat, interiorGroup);
+  rimStbd.receiveShadow = false;
+  starboardCutawayParts.push(rimStbd);
+  const rimPort = kit.mesh(kit.geom(buildSheerRimSideGeometry(model, 'port')), mats.gelcoat, interiorGroup);
+  rimPort.receiveShadow = false;
 
   const frameXs: number[] = [];
   for (let u = 0.1; u <= 0.9; u += 0.052) frameXs.push((u - 0.5) * L);
-  kit.mesh(buildFramesGeometry(kit, frameXs, 0.055, 0.045), mats.frame, interiorGroup);
+  kit.mesh(buildFramesGeometry(kit, frameXs, 0.055, 0.045, 'port'), mats.frame, interiorGroup);
+  const framesStbd = kit.mesh(buildFramesGeometry(kit, frameXs, 0.055, 0.045, 'starboard'), mats.frame, interiorGroup);
+  starboardCutawayParts.push(framesStbd);
 
-  // Longitudinal top-hat stringers
+  // Longitudinal top-hat stringers (starboard ones hide cleanly during cross-section cutaway)
   [0.5, 0.66, 0.82].forEach((t) => {
     ([1, -1] as const).forEach((sign) => {
       const pts: THREE.Vector3[] = [];
@@ -204,20 +236,41 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
         const [y, z] = sec.insetPoint(t, LINER_INSET + 0.02);
         pts.push(v3(sec.x, y, sign * z));
       }
-      kit.tube(pts, 0.022, mats.frame, interiorGroup, 60, 6);
+      const str = kit.tube(pts, 0.022, mats.frame, interiorGroup, 60, 6);
+      if (sign === 1) starboardCutawayParts.push(str);
     });
   });
 
-  // Bulkheads: nav/galley, main (at the mast) and vee-berth
-  buildBulkhead(kit, (0.355 - 0.5) * L, 0.3, interiorGroup);
-  buildBulkhead(kit, (0.55 - 0.5) * L, 0.28, interiorGroup);
-  buildBulkhead(kit, (0.8 - 0.5) * L, 0.24, interiorGroup);
+  // Structural bulkheads matching original Cape George 36 / Endurance 35 floorplan
+  const aftX = (0.355 - 0.5) * L;
+  const saloonFwdX = (0.635 - 0.5) * L;
+  const vBerthX = (0.745 - 0.5) * L;
+  const crashX = (0.905 - 0.5) * L;
 
-  buildCabinSole(kit, 0.33, 0.79, interiorGroup);
+  buildBulkhead(kit, aftX, 0.3, interiorGroup);
+  buildBulkhead(kit, saloonFwdX, 0.28, interiorGroup);
+  buildBulkhead(kit, vBerthX, 0.24, interiorGroup);
+  buildBulkhead(kit, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
+
+  // Cabin sole with central bilge-tank cutaway inspection opening in the saloon
+  const tankMidX = (aftX + 1.36 + saloonFwdX) * 0.5;
+  buildCabinSole(kit, 0.35, 0.745, interiorGroup, [tankMidX - 0.58, tankMidX + 0.58]);
 
   // Compression post under the deck-stepped mast
   const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
   kit.rod(v3(mastX, SOLE_Y, 0), v3(mastX, deckHeightAt(model, mastX, 0) - 0.03, 0), 0.055, mats.teak, interiorGroup);
 
-  return { hullGroup, interiorGroup };
+  // Full furnished interior: V-berth, head, wet locker, saloon table & settees, bilge water tanks,
+  // galley (stove/sink), pre-1988 chart & SSB radio station, stairs, marine diesel & fuel tank
+  buildFurnishedInterior(kit, interiorGroup, { aftX, saloonFwdX, vBerthX, crashX });
+
+  return {
+    hullGroup,
+    interiorGroup,
+    setCutaway(enabled: boolean) {
+      starboardCutawayParts.forEach((obj) => {
+        obj.visible = !enabled;
+      });
+    },
+  };
 }
