@@ -16,6 +16,7 @@ import {
   Plus,
   RotateCcw,
   Sailboat,
+  Scissors,
   Sparkles,
   Sun,
   Trash2,
@@ -115,6 +116,81 @@ const ASSEMBLY_STEPS = [
   { threshold: 0.92, stop: 1.0, label: '06 · Ocean Sea Trial' },
 ];
 
+interface InteriorStation extends OrbitState {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+const INTERIOR_STATIONS: InteriorStation[] = [
+  {
+    id: 'vberth',
+    label: '01 · V-Berth & Chain',
+    detail: 'Hull-fitted bow V-berth double bed with under-berth drawers, forward reserve water tank & watertight collision chain locker.',
+    theta: 0.36,
+    phi: 1.12,
+    radius: 3.7,
+    targetX: 3.45,
+    targetY: 0.35,
+    targetZ: 0,
+  },
+  {
+    id: 'head',
+    label: '02 · Head & Wet Locker',
+    detail: 'Manual bronze-pump marine head & stainless basin to port, with ventilated oilskin wet locker opposite to starboard.',
+    theta: 0.28,
+    phi: 1.14,
+    radius: 3.3,
+    targetX: 2.05,
+    targetY: 0.36,
+    targetZ: -0.05,
+  },
+  {
+    id: 'saloon',
+    label: '03 · Saloon & Water Tank',
+    detail: 'Drop-leaf teak saloon table beside the mast post, full-length sea-berths, bulkhead cabin heater & 300L keel-sump freshwater tank.',
+    theta: 0.22,
+    phi: 1.12,
+    radius: 3.8,
+    targetX: 0.55,
+    targetY: 0.24,
+    targetZ: 0,
+  },
+  {
+    id: 'galley',
+    label: '04 · Offshore Galley',
+    detail: 'Port L-galley with gimballed 2-burner stainless stove & oven, crash bar, deep sink with manual brass water pump & icebox.',
+    theta: 0.26,
+    phi: 1.14,
+    radius: 3.2,
+    targetX: -0.85,
+    targetY: 0.42,
+    targetZ: -0.35,
+  },
+  {
+    id: 'nav',
+    label: '05 · Chart & SSB Radio',
+    detail: 'Starboard chart table with paper ocean chart, teak sextant box, red night lamp, HF/SSB & VHF radios, brass clock & barometer.',
+    theta: -0.32,
+    phi: 1.12,
+    radius: 3.0,
+    targetX: -0.82,
+    targetY: 0.48,
+    targetZ: 0.48,
+  },
+  {
+    id: 'engine',
+    label: '06 · Stairs & Diesel',
+    detail: 'Teak companionway stairs, 3-cylinder marine diesel engine, stainless shaft & stuffing box, 220L fuel tank, AGM batteries & quarter berth.',
+    theta: 0.34,
+    phi: 1.14,
+    radius: 3.9,
+    targetX: -2.05,
+    targetY: 0.22,
+    targetZ: 0,
+  },
+];
+
 const STUDIO_FOG = new THREE.Color('#040B14');
 
 export function Yacht3DAssembly({
@@ -139,6 +215,8 @@ export function Yacht3DAssembly({
   const [assembly, setAssembly] = useState(1.0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const [exploded, setExploded] = useState(false);
+  const [cutaway, setCutaway] = useState(false);
+  const [activeRoom, setActiveRoom] = useState<string | null>(null);
   const [lightingMood, setLightingMood] = useState<LightingMood>('dawn');
   const [webglError, setWebglError] = useState(false);
   const [activePreset, setActivePreset] = useState<CameraPreset>('hero');
@@ -154,6 +232,8 @@ export function Yacht3DAssembly({
   const assemblyCurrentRef = useRef(0.16);
   const explodedRef = useRef(false);
   const explodedFactorRef = useRef(0);
+  const cutawayRef = useRef(false);
+  const cutawayFactorRef = useRef(0);
   const hasAutoPlayedOnViewRef = useRef(false);
   const wheelZoomRef = useRef(true);
   const seaLiftRef = useRef(0);
@@ -293,6 +373,10 @@ export function Yacht3DAssembly({
   useEffect(() => {
     explodedRef.current = exploded;
   }, [exploded]);
+
+  useEffect(() => {
+    cutawayRef.current = cutaway;
+  }, [cutaway]);
 
   // Hot-update Exterior Hull, Both Mainsail Faces & Both Genoa Faces whenever brand, logo, options, or hull color changes
   useEffect(() => {
@@ -453,7 +537,9 @@ export function Yacht3DAssembly({
 
     const fill = new THREE.PointLight('#D4A253', 1.1, 24);
     fill.position.set(2, 4.5, 5);
-    scene.add(hemi, sun, rim, fill);
+    const interiorFill = new THREE.PointLight('#FFF0D4', 1.4, 18);
+    interiorFill.position.set(0.4, 3.2, 0.2);
+    scene.add(hemi, sun, rim, fill, interiorFill);
     sceneLightingRef.current = { hemi, sun, rim, fill };
 
     const built = buildComplexYacht(
@@ -669,6 +755,8 @@ export function Yacht3DAssembly({
       const p = assemblyCurrentRef.current;
       explodedFactorRef.current += ((explodedRef.current ? 1 : 0) - explodedFactorRef.current) * damp;
       const exp = explodedFactorRef.current;
+      cutawayFactorRef.current += ((cutawayRef.current ? 1 : 0) - cutawayFactorRef.current) * damp;
+      const cut = cutawayFactorRef.current;
       lerpSeaMood(mood, SEA_MOODS[seaMoodTargetRef.current], 1 - Math.exp(-dt * 1.6));
 
       // ── Build choreography. Liner/framing always share the hull transform, so no
@@ -678,37 +766,39 @@ export function Yacht3DAssembly({
       built.hullGroup.position.y = (1 - hullP) * -1.2;
       built.hullGroup.scale.setScalar(0.84 + 0.16 * hullP);
       const deckP = stage(p, 'deck');
+      built.setCutaway(cut > 0.05);
       built.interiorLinerGroup.position.copy(built.hullGroup.position);
       built.interiorLinerGroup.scale.copy(built.hullGroup.scale);
-      built.interiorLinerGroup.visible = built.hullGroup.visible && (deckP < 0.995 || exp > 0.01);
+      built.interiorLinerGroup.visible = built.hullGroup.visible && (deckP < 0.995 || exp > 0.01 || cut > 0.01);
 
-      built.deckGroup.visible = deckP > 0.01;
-      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 2.2;
+      built.deckGroup.visible = deckP > 0.01 && cut < 0.85;
+      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 2.2 + cut * 2.6;
 
       const hwP = stage(p, 'hardware');
-      built.hardwareGroup.visible = hwP > 0.01;
-      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 4.0;
+      built.hardwareGroup.visible = hwP > 0.01 && cut < 0.85;
+      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 4.0 + cut * 2.6;
 
       const steerP = stage(p, 'steering');
       built.steeringGroup.visible = steerP > 0.01;
       underwater.position.set(-exp * 1.8, -(1 - steerP) * 2.4, 0);
-      tiller.userData.offsetY = (1 - steerP) * 1.6 + exp * 2.2;
+      tiller.userData.offsetY = (1 - steerP) * 1.6 + exp * 2.2 + cut * 2.6;
       vane.position.x = -(1 - steerP) * 2.6 - exp * 2.6 + vane.userData.baseX;
 
       const rigP = stage(p, 'rig');
-      built.rigGroup.visible = rigP > 0.01;
-      built.rigGroup.position.y = (1 - rigP) * 6.0 + exp * 6.0;
+      built.rigGroup.visible = rigP > 0.01 && cut < 0.55;
+      built.rigGroup.position.y = (1 - rigP) * 6.0 + exp * 6.0 + cut * 3.2;
 
       const sailsP = stage(p, 'sails');
-      built.sailsGroup.visible = sailsP > 0.01;
-      built.sailsGroup.position.set(0, exp * 6.0, exp * 2.4);
+      built.sailsGroup.visible = sailsP > 0.01 && cut < 0.35;
+      built.sailsGroup.position.set(0, exp * 6.0 + cut * 3.2, exp * 2.4);
 
       // ── Sea trial: float, sail, heel, pitch and heave on the shared wave field ──
-      const seaP = stage(p, 'sea') * (1 - exp);
+      const seaP = stage(p, 'sea') * (1 - exp) * (1 - cut);
       gridMats.forEach((m) => {
         m.opacity = 0.35 * (1 - seaP);
       });
       blueprintGrid.visible = seaP < 0.96;
+      interiorFill.intensity = 1.65 * (1 - seaP * 0.8) + cut * 1.2;
 
       const speed = mood.speed * seaP;
       travel += speed * dt;
@@ -736,7 +826,7 @@ export function Yacht3DAssembly({
         apparentWind: -0.8 + 0.06 * Math.sin(elapsed * 0.7),
         gust,
         travel,
-        showSheets: exp < 0.05,
+        showSheets: exp < 0.05 && cut < 0.05,
       });
 
       ocean.mesh.visible = seaP > 0.004;
@@ -843,8 +933,21 @@ export function Yacht3DAssembly({
     if (preset === 'interior') {
       setIsAutoPlaying(false);
       setExploded(false);
-      setAssembly(0.16);
+      setCutaway(true);
+      setActiveRoom(null);
+      if (assembly < 0.85) setAssembly(0.9);
+      orbitTargetRef.current = {
+        theta: 0.24,
+        phi: 1.18,
+        radius: 9.2,
+        targetX: 0.45,
+        targetY: 0.32,
+        targetZ: 0,
+      };
+      return;
     }
+    setCutaway(false);
+    setActiveRoom(null);
     orbitTargetRef.current = {
       theta: p.theta,
       phi: p.phi,
@@ -852,6 +955,23 @@ export function Yacht3DAssembly({
       targetX: p.targetX,
       targetY: p.targetY,
       targetZ: p.targetZ,
+    };
+  };
+
+  const focusInteriorStation = (station: InteriorStation) => {
+    setIsAutoPlaying(false);
+    setExploded(false);
+    setCutaway(true);
+    setActivePreset('interior');
+    setActiveRoom(station.id);
+    if (assembly < 0.85) setAssembly(0.9);
+    orbitTargetRef.current = {
+      theta: station.theta,
+      phi: station.phi,
+      radius: station.radius,
+      targetX: station.targetX,
+      targetY: station.targetY,
+      targetZ: station.targetZ,
     };
   };
 
@@ -1085,6 +1205,8 @@ export function Yacht3DAssembly({
                     type="button"
                     onClick={() => {
                       setExploded(false);
+                      setCutaway(false);
+                      setActiveRoom(null);
                       if (assembly >= 0.99 && !isAutoPlaying) {
                         assemblyCurrentRef.current = 0.05;
                         setAssembly(0.05);
@@ -1100,6 +1222,8 @@ export function Yacht3DAssembly({
                     type="button"
                     onClick={() => {
                       setIsAutoPlaying(false);
+                      setCutaway(false);
+                      setActiveRoom(null);
                       setExploded((prev) => !prev);
                       if (assembly < 0.89) {
                         assemblyCurrentRef.current = 0.9;
@@ -1120,6 +1244,41 @@ export function Yacht3DAssembly({
                     onClick={() => {
                       setIsAutoPlaying(false);
                       setExploded(false);
+                      setCutaway((prev) => {
+                        const next = !prev;
+                        if (next) {
+                          setActivePreset('interior');
+                          if (assembly < 0.85) setAssembly(0.9);
+                          orbitTargetRef.current = {
+                            theta: 0.24,
+                            phi: 1.18,
+                            radius: 9.2,
+                            targetX: 0.45,
+                            targetY: 0.32,
+                            targetZ: 0,
+                          };
+                        } else {
+                          setActiveRoom(null);
+                        }
+                        return next;
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs cursor-pointer transition-colors ${
+                      cutaway
+                        ? 'bg-[#157A4B]/25 border-[#4ADE80] text-[#4ADE80] font-semibold'
+                        : 'bg-[#081424]/90 border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    <Scissors className="w-3.5 h-3.5" />
+                    Cross-Section
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAutoPlaying(false);
+                      setExploded(false);
+                      setCutaway(false);
+                      setActiveRoom(null);
                       assemblyCurrentRef.current = 0.16;
                       setAssembly(0.16);
                     }}
@@ -1133,6 +1292,8 @@ export function Yacht3DAssembly({
                     onClick={() => {
                       setIsAutoPlaying(false);
                       setExploded(false);
+                      setCutaway(false);
+                      setActiveRoom(null);
                       assemblyCurrentRef.current = 1.0;
                       setAssembly(1.0);
                     }}
@@ -1145,6 +1306,8 @@ export function Yacht3DAssembly({
                     type="button"
                     onClick={() => {
                       setExploded(false);
+                      setCutaway(false);
+                      setActiveRoom(null);
                       applyPreset('hero');
                     }}
                     className="p-1.5 rounded-full bg-[#081424]/90 border border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA] cursor-pointer"
@@ -1183,6 +1346,8 @@ export function Yacht3DAssembly({
                       onClick={() => {
                         setIsAutoPlaying(false);
                         setExploded(false);
+                        setCutaway(false);
+                        setActiveRoom(null);
                         setAssembly(st.stop);
                       }}
                       className={`text-left px-2 py-1 rounded-lg font-mono-tech text-[10px] border transition-colors cursor-pointer truncate ${
@@ -1196,6 +1361,55 @@ export function Yacht3DAssembly({
                   );
                 })}
               </div>
+
+              {/* Interactive Interior Cross-Section Compartment Explorer */}
+              {cutaway && (
+                <div className="rounded-2xl bg-[#081424]/90 border border-[#4ADE80]/30 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#4ADE80]">
+                      INTERIOR CROSS-SECTION · CLICK ANY COMPARTMENT TO INSPECT
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveRoom(null);
+                        orbitTargetRef.current = {
+                          theta: 0.24,
+                          phi: 1.18,
+                          radius: 9.2,
+                          targetX: 0.45,
+                          targetY: 0.32,
+                          targetZ: 0,
+                        };
+                      }}
+                      className="font-mono-tech text-[10px] text-[#9CB0C9] hover:text-[#F4F1EA] cursor-pointer"
+                    >
+                      Full Cutaway
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+                    {INTERIOR_STATIONS.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => focusInteriorStation(st)}
+                        className={`text-left px-2 py-1.5 rounded-lg font-mono-tech text-[10px] border transition-colors cursor-pointer truncate ${
+                          activeRoom === st.id
+                            ? 'bg-[#157A4B]/25 border-[#4ADE80] text-[#4ADE80] font-semibold'
+                            : 'bg-[#040B14]/75 border-white/10 text-[#9CB0C9] hover:text-[#F4F1EA]'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                  {activeRoom && (
+                    <p className="text-xs text-[#E2E8F0] leading-relaxed pt-0.5">
+                      {INTERIOR_STATIONS.find((s) => s.id === activeRoom)!.detail}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

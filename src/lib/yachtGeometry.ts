@@ -65,6 +65,8 @@ export interface BuiltYachtMeshes {
   /** Half-length and half-beam of the waterplane, for buoyancy sampling. */
   waterHalfLength: number;
   waterHalfBeam: number;
+  /** Hides starboard outer skin & liner for a longitudinal naval cross-section cutaway of the furnished interior. */
+  setCutaway(enabled: boolean): void;
   animate(input: YachtAnimateInput): void;
   disposables: {
     geometries: THREE.BufferGeometry[];
@@ -104,7 +106,7 @@ export function buildComplexYacht(
     createTeakDeckTexture()
   );
 
-  const { hullGroup, interiorGroup } = buildHullAssembly(kit);
+  const { hullGroup, interiorGroup, setCutaway } = buildHullAssembly(kit);
   const { deckGroup, layout } = buildDeckAssembly(kit);
   const hw = buildHardwareAssembly(kit, layout);
   const rig = buildRigAssembly(kit, layout, hw, {
@@ -148,6 +150,7 @@ export function buildComplexYacht(
     floatOffset: -DWL_Y,
     waterHalfLength: Math.min(hullDims(model).length * 0.42, (waterline.xMax - waterline.xMin) / 2),
     waterHalfBeam: mid.halfBeam * 0.85,
+    setCutaway,
     animate(input) {
       rig.animate(input);
     },

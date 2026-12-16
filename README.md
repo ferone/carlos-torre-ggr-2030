@@ -107,10 +107,11 @@ git switch euskadi-ggr-2030  # Basque Government trilingual website
 │           ├── types.ts        # Shared types (YachtModelId, SailTriangleUV, etc.)
 │           ├── kit.ts          # YachtKit disposable tracker & shared PBR materials
 │           ├── hull.ts         # Parametric hull, watertight end-caps, deck, waterline
-│           ├── hullParts.ts    # Outer skin, liner, frames, stringers, bulkheads, sole
+│           ├── hullParts.ts    # Outer skin (cutaway-ready), liner, frames, 4 bulkheads, sole
+│           ├── interiorParts.ts# Furnished V-berth, head, saloon, water tanks, galley, chart/SSB, diesel
 │           ├── deckParts.ts    # Cockpit, benches, bulwarks/toerail, cabin, ports, dodger
-│           ├── hardwareParts.ts# Winches, cleats, windlass, pulpits, lifebuoy, liferaft, ensign
-│           ├── rigParts.ts     # Masts, rigging, rudder, prop, tiller/wheel, hydrovane, sails
+│           ├── hardwareParts.ts# Winches with drum wraps, tracks, organizers, clutches, lifebuoy, liferaft
+│           ├── rigParts.ts     # Masts, rigging, rudder, prop, tiller/wheel, backstay ensign, multi-leg sheets
 │           ├── sails.ts        # AnimatedSail + isotropic 1:1 planar UV projection
 │           ├── textures.ts     # Procedural teak, laminate, hull, 2048px main & genoa textures
 │           ├── ocean.ts        # Gerstner OceanWaveField, WebGL2 ocean/sky shaders, SEA_MOODS
