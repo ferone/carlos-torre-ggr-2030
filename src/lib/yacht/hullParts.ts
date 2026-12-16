@@ -255,25 +255,32 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   buildBulkhead(kit, vBerthX, 0.24, interiorGroup);
   buildBulkhead(kit, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
 
-  // Cabin sole from companionway bulkhead to V-berth bulkhead, with bilge-tank inspection window AFT of the mast step
+  // Continuous teak-and-holly cabin sole from companionway bulkhead to V-berth bulkhead (no open aisle hole)
   const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
   const tankWinX0 = aftX + 0.72;
   const tankWinX1 = mastX - 0.34;
-  buildCabinSole(
-    kit,
-    uAtX(model, aftX),
-    uAtX(model, vBerthX),
-    interiorGroup,
-    tankWinX1 - tankWinX0 > 0.35 ? [tankWinX0, tankWinX1] : undefined
-  );
+  buildCabinSole(kit, uAtX(model, aftX), uAtX(model, vBerthX), interiorGroup);
 
-  // Heavy structural mast-step timber & stainless compression plate bolted directly onto the keel backbone
-  // (mast compression post lands solidly on the keel structure — never floating over a water tank!)
-  const mastStepFloorY = SOLE_Y - 0.34;
-  kit.box(0.46, 0.34, 0.32, mats.teak, interiorGroup, mastX, mastStepFloorY + 0.17, 0);
-  kit.box(0.28, 0.025, 0.24, mats.stainless, interiorGroup, mastX, SOLE_Y + 0.012, 0);
-  // Compression post rising continuously from keel mast-step plate up to underside of coachroof beneath mast step
-  kit.rod(v3(mastX, SOLE_Y + 0.02, 0), v3(mastX, lay.roofAt(mastX, 0) - 0.04, 0), 0.055, mats.teak, interiorGroup);
+  // Flush framed teak bilge inspection hatch cover sitting cleanly over the keel-sump freshwater tank
+  if (tankWinX1 - tankWinX0 > 0.35) {
+    const hatchLen = tankWinX1 - tankWinX0;
+    const hatchMidX = (tankWinX0 + tankWinX1) * 0.5;
+    const hatchW = 0.44;
+    // Dark caulked perimeter trim + flush teak cover plate slightly above SOLE_Y (zero Z-fighting)
+    kit.box(hatchLen + 0.03, 0.008, hatchW + 0.03, mats.black, interiorGroup, hatchMidX, SOLE_Y + 0.004, 0);
+    kit.box(hatchLen, 0.011, hatchW, mats.teak, interiorGroup, hatchMidX, SOLE_Y + 0.007, 0);
+    // Recessed bronze lifting ring pull on the bilge hatch
+    const ring = kit.mesh(kit.geom(new THREE.TorusGeometry(0.024, 0.0045, 8, 18)), mats.bronze, interiorGroup, false);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(hatchMidX + hatchLen * 0.34, SOLE_Y + 0.015, 0);
+  }
+
+  // Heavy structural mast-step timber strictly BELOW the cabin sole (no coplanar Z-fighting!)
+  // plus stainless compression flange sitting cleanly ON TOP of the teak-and-holly sole
+  kit.box(0.46, 0.32, 0.32, mats.teak, interiorGroup, mastX, SOLE_Y - 0.01 - 0.16, 0);
+  kit.box(0.28, 0.024, 0.24, mats.stainless, interiorGroup, mastX, SOLE_Y + 0.014, 0);
+  // Compression post rising continuously from stainless mast-step flange up to coachroof beneath mast step
+  kit.rod(v3(mastX, SOLE_Y + 0.024, 0), v3(mastX, lay.roofAt(mastX, 0) - 0.04, 0), 0.055, mats.teak, interiorGroup);
 
   // Full furnished 3D hull-conforming interior: V-berth, head, wet locker, saloon table & curved settees/shelves,
   // bilge water tanks, port L-galley, starboard chart & SSB radio station, stairs, coaxial diesel & fuel tank

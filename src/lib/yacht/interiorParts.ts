@@ -690,27 +690,40 @@ export function buildFurnishedInterior(
       0
     );
 
-    // Properly routed marine freshwater plumbing: runs strictly UNDER the cabin sole (y = soleY - 0.06)
-    // well inside the bilge (z = -0.34), rises cleanly inside the galley toe-kick behind the cabinet face,
-    // then runs outboard inside the under-sink void straight up into the brass manual hand-pump!
-    const pipeUnderY = soleY - 0.06;
+    // Realistic marine freshwater plumbing: exits from the BOTTOM of the keel-sump tank deep in the bilge,
+    // runs aft well under the sole, then curves smoothly UP hugging the inside of the port hull wall
+    // completely behind the galley cabinet (never crossing the aisle or cabinet front!) to the brass faucet!
+    const pipeBilgeY = tankBotY + 0.025; // bottom outlet of tank (~ -0.305m, deep under cabin sole)
     const sinkPipeX = bh1X + 0.34;
-    const sinkPipeZ = -(0.64 + 0.22 + 0.15);
-    const toeKickZ = -0.68; // just behind the galley cabinet front face (0.64), well inside bilge at soleY!
-    const underSinkY = soleY + 0.34; // inside the widened under-sink cabinet where hull beam is >1.2m!
-    const pTankOut = v3(tankX0, pipeUnderY, -0.08);
-    const pBend1 = v3(sinkPipeX, pipeUnderY, -0.08);
-    const pBend2 = v3(sinkPipeX, pipeUnderY, -0.38);
-    const pBend3 = v3(sinkPipeX, underSinkY, toeKickZ);
-    const pBend4 = v3(sinkPipeX, underSinkY, sinkPipeZ);
+    const sinkPipeZ = -(0.64 + 0.22 + 0.15); // aligns directly under the galley brass hand-pump faucet
+    const pTankBotOut = v3(tankX0, pipeBilgeY, -0.06);
+    const pBilgeAft = v3(sinkPipeX, pipeBilgeY, -0.06);
+    kit.rod(pTankBotOut, pBilgeAft, 0.013, waterPipeMat, parent);
+    // Bronze bottom outlet valve & bilge elbow
+    [pTankBotOut, pBilgeAft].forEach((pt) => {
+      const fit = kit.mesh(kit.geom(new THREE.SphereGeometry(0.02, 10, 8)), mats.bronze, parent, false);
+      fit.position.copy(pt);
+    });
+
+    // Smooth hull-hugging curve rising along the port inner hull wall behind the galley cabinet to under-counter height
+    const counterUnderY = soleY + 0.56;
+    const hullPipePts: THREE.Vector3[] = [pBilgeAft.clone()];
+    for (let k = 1; k <= 8; k++) {
+      const f = k / 8;
+      const py = THREE.MathUtils.lerp(pipeBilgeY, counterUnderY, f);
+      // Hug the exact inner port hull curve (clearance = 0.055m inside liner), staying strictly behind galley front
+      const zCurve = -Math.max(0.08, safeInnerZ(model, sinkPipeX, py, 0.06));
+      hullPipePts.push(v3(sinkPipeX, py, zCurve));
+    }
+    kit.tube(hullPipePts, 0.013, waterPipeMat, parent, 28, 8);
+    // Final neat under-counter horizontal stub & vertical riser straight into the base of the brass hand-pump
+    const pHullTop = hullPipePts[hullPipePts.length - 1];
+    const pUnderFaucet = v3(sinkPipeX, counterUnderY, sinkPipeZ);
     const pFaucetBase = v3(sinkPipeX, soleY + 0.62, sinkPipeZ);
-    kit.rod(pTankOut, pBend1, 0.014, waterPipeMat, parent);
-    kit.rod(pBend1, pBend2, 0.014, waterPipeMat, parent);
-    kit.rod(pBend2, pBend3, 0.014, waterPipeMat, parent);
-    kit.rod(pBend3, pBend4, 0.014, waterPipeMat, parent);
-    kit.rod(pBend4, pFaucetBase, 0.014, waterPipeMat, parent);
-    [pTankOut, pBend1, pBend2, pBend3, pBend4].forEach((pt) => {
-      const elbow = kit.mesh(kit.geom(new THREE.SphereGeometry(0.02, 10, 8)), mats.bronze, parent, false);
+    kit.rod(pHullTop, pUnderFaucet, 0.013, waterPipeMat, parent);
+    kit.rod(pUnderFaucet, pFaucetBase, 0.013, waterPipeMat, parent);
+    [pHullTop, pUnderFaucet].forEach((pt) => {
+      const elbow = kit.mesh(kit.geom(new THREE.SphereGeometry(0.019, 10, 8)), mats.bronze, parent, false);
       elbow.position.copy(pt);
     });
   }
