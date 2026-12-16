@@ -163,15 +163,32 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     kit.tube(lower, 0.006, mats.wire, hw, 80, 5);
   });
 
-  // Horseshoe lifebuoy on the pushpit
+  // Full closed SOLAS orange lifebuoy ring with reflective bands, bracketed onto the port pushpit rail
   {
     const p = sheerPoint(kit, 0.1, 0, 0.06, -1);
-    const buoy = kit.mesh(kit.geom(new THREE.TorusGeometry(0.2, 0.05, 10, 22, Math.PI * 1.5)), mats.orange, hw);
-    buoy.position.set(p.x, deckAt(p.x, p.z) + railH - 0.2, p.z - 0.04);
-    buoy.rotation.z = Math.PI * 0.75;
+    const railY = deckAt(p.x, p.z) + railH;
+    const buoyY = railY - 0.24;
+    const buoyZ = p.z - 0.065;
+    const buoyGroup = new THREE.Group();
+    buoyGroup.position.set(p.x, buoyY, buoyZ);
+    // Complete 360° closed torus lifebuoy ring
+    kit.mesh(kit.geom(new THREE.TorusGeometry(0.21, 0.052, 14, 36, Math.PI * 2)), mats.orange, buoyGroup);
+    // Four SOLAS white reflective collar bands around the ring
+    const tapeGeom = kit.geom(new THREE.CylinderGeometry(0.0545, 0.0545, 0.045, 14));
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4;
+      const band = kit.mesh(tapeGeom, mats.gelcoat, buoyGroup);
+      band.position.set(Math.cos(a) * 0.21, Math.sin(a) * 0.21, 0);
+      band.rotation.z = a;
+    }
+    hw.add(buoyGroup);
+    // Stainless hanger spine clamped to the pushpit top rail with upper & lower hooks holding the ring
+    kit.rod(v3(p.x, railY, p.z), v3(p.x, buoyY - 0.21, p.z), 0.011, mats.stainless, hw);
+    kit.rod(v3(p.x, buoyY + 0.19, p.z), v3(p.x, buoyY + 0.19, buoyZ + 0.01), 0.01, mats.stainless, hw);
+    kit.rod(v3(p.x, buoyY - 0.2, p.z), v3(p.x, buoyY - 0.2, buoyZ + 0.01), 0.01, mats.stainless, hw);
   }
 
-  // Liferaft canister strapped to the cabin top
+  // Liferaft canister in teak cradle chocks, strapped tightly to the cabin top
   {
     const x = lay.cabinAftX + 1.25;
     const y = lay.roofAt(x, 0);
@@ -179,9 +196,16 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     raft.rotation.z = Math.PI / 2;
     raft.position.set(x, y + 0.23, 0);
     [-0.18, 0.18].forEach((dx) => {
-      const strap = kit.mesh(kit.geom(new THREE.TorusGeometry(0.215, 0.012, 6, 24, Math.PI)), mats.black, hw);
+      // Teak cradle chock resting on the cabin roof
+      kit.box(0.05, 0.07, 0.34, mats.teak, hw, x + dx, y + 0.035, 0);
+      // Black securing strap wrapping cleanly over the top of the liferaft canister
+      const strap = kit.mesh(kit.geom(new THREE.TorusGeometry(0.216, 0.012, 8, 28, Math.PI)), mats.black, hw);
       strap.rotation.y = Math.PI / 2;
-      strap.position.set(x + dx, y + 0.02, 0);
+      strap.position.set(x + dx, y + 0.23, 0);
+      // Side tie-down legs connecting the strap ends to the roof padeyes
+      ([-1, 1] as const).forEach((sz) => {
+        kit.rod(v3(x + dx, y + 0.02, sz * 0.216), v3(x + dx, y + 0.23, sz * 0.216), 0.01, mats.black, hw);
+      });
     });
   }
 

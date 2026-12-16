@@ -126,32 +126,55 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
     head.position.y = -0.05;
     kit.tube([v3(0, 0.03, 0), v3(0.45, 0.12, 0), v3(0.95, 0.2, 0), v3(1.35, 0.2, 0)], 0.032, mats.teak, tiller, 24, 8);
   } else {
-    // Classic Endurance 35 Ketch cockpit binnacle pedestal + spoked teak & bronze helm wheel
-    const pedX = lay.cockpitAftX + 0.48;
+    // Classic Endurance 35 Ketch cockpit binnacle pedestal + grounded stainless guard + spoked teak & bronze helm wheel
+    const pedX = lay.cockpitAftX + 0.44;
     const pedY = lay.soleY;
     tiller.position.set(pedX, pedY, 0);
-    const colH = 0.78;
-    const col = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.075, 0.095, colH, 16)), mats.gelcoat, tiller);
+    const colH = 0.8;
+    // Pedestal base flange bolted to cockpit sole + tapered column + bronze compass binnacle
+    kit.mesh(kit.geom(new THREE.CylinderGeometry(0.125, 0.135, 0.03, 18)), mats.stainless, tiller).position.y = 0.015;
+    const col = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.072, 0.095, colH, 16)), mats.gelcoat, tiller);
     col.position.y = colH * 0.5;
+    const binnacleCollar = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.088, 0.082, 0.06, 16)), mats.bronze, tiller);
+    binnacleCollar.position.y = colH + 0.02;
     const binnacle = kit.mesh(kit.geom(new THREE.SphereGeometry(0.085, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)), mats.bronze, tiller);
-    binnacle.position.y = colH;
-    // Stainless wheel guard arch
-    const guardG = kit.geom(new THREE.TorusGeometry(0.14, 0.014, 8, 20, Math.PI));
-    guardG.rotateY(Math.PI / 2);
-    const guard = kit.mesh(guardG, mats.stainless, tiller);
-    guard.position.set(0.08, colH + 0.05, 0);
-    // Spoked helm wheel facing aft toward helmsman
+    binnacle.position.y = colH + 0.045;
+
+    // Grounded stainless steel binnacle guard (continuous U-arch bolted down to cockpit sole + brace to pedestal)
+    const gx = 0.09;
+    const gz = 0.155;
+    const gTopStraight = colH + 0.05;
+    const guardPts: THREE.Vector3[] = [
+      v3(gx, 0.01, -gz),
+      v3(gx, 0.42, -gz),
+      v3(gx, gTopStraight, -gz),
+    ];
+    for (let k = 1; k < 12; k++) {
+      const a = Math.PI - (Math.PI * k) / 12; // pi -> 0 (port to starboard over compass)
+      guardPts.push(v3(gx, gTopStraight + Math.sin(a) * gz, Math.cos(a) * gz));
+    }
+    guardPts.push(v3(gx, gTopStraight, gz), v3(gx, 0.42, gz), v3(gx, 0.01, gz));
+    kit.tube(guardPts, 0.014, mats.stainless, tiller, 48, 8);
+    // Sole mounting flanges + horizontal pedestal brace clamps
+    ([-1, 1] as const).forEach((sg) => {
+      const fl = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.032, 0.036, 0.02, 12)), mats.stainless, tiller);
+      fl.position.set(gx, 0.01, sg * gz);
+      kit.rod(v3(0, colH - 0.08, sg * 0.065), v3(gx, colH - 0.08, sg * gz), 0.011, mats.stainless, tiller);
+    });
+
+    // Spoked helm wheel facing aft toward helmsman (clears shortened side benches completely)
     wheelSpokes = new THREE.Group();
-    wheelSpokes.position.set(-0.11, colH - 0.14, 0);
-    const rimG = kit.geom(new THREE.TorusGeometry(0.36, 0.02, 10, 32));
+    wheelSpokes.position.set(-0.11, colH - 0.1, 0);
+    const wheelR = 0.32;
+    const rimG = kit.geom(new THREE.TorusGeometry(wheelR, 0.019, 10, 32));
     rimG.rotateY(Math.PI / 2);
     kit.mesh(rimG, mats.teak, wheelSpokes);
-    const hubW = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 14)), mats.bronze, wheelSpokes);
+    const hubW = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 14)), mats.bronze, wheelSpokes);
     hubW.rotation.z = Math.PI / 2;
     for (let sp = 0; sp < 6; sp++) {
       const ang = (sp * Math.PI) / 3;
-      const spoke = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.011, 0.014, 0.42, 8)), mats.teak, wheelSpokes);
-      spoke.position.set(0, Math.cos(ang) * 0.21, Math.sin(ang) * 0.21);
+      const spoke = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.01, 0.013, wheelR + 0.06, 8)), mats.teak, wheelSpokes);
+      spoke.position.set(0, Math.cos(ang) * (wheelR * 0.5 + 0.02), Math.sin(ang) * (wheelR * 0.5 + 0.02));
       spoke.rotation.x = ang;
     }
     tiller.add(wheelSpokes);

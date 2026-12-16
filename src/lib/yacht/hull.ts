@@ -177,6 +177,32 @@ export function buildHullSideGeometry(model: YachtModelId, side: 'starboard' | '
     }
   }
 
+  // Watertight end-caps closing the sternpost (i = 0) and stempost (i = HULL_STATIONS) to centerline z = 0
+  const addEndCap = (stationIdx: number, uVal: number, faceAft: boolean) => {
+    const sec = hullSectionAt(model, uVal);
+    const uvU = side === 'starboard' ? uVal : 1 - uVal;
+    const baseOuter = stationIdx * HULL_PROFILE_PTS;
+    const baseCenter = positions.length / 3;
+    for (let j = 0; j < HULL_PROFILE_PTS; j++) {
+      const tHalf = j / (HULL_PROFILE_PTS - 1);
+      const [y] = sec.point(tHalf);
+      positions.push(sec.x, y, 0);
+      uvs.push(uvU, liveryV(y, sec.keelY, sec.sheerY));
+    }
+    // Outward normal: aft (-X) at stern, forward (+X) at bow
+    const flipWinding = (side === 'starboard') !== faceAft;
+    for (let j = 0; j < HULL_PROFILE_PTS - 1; j++) {
+      const o0 = baseOuter + j;
+      const o1 = baseOuter + j + 1;
+      const c0 = baseCenter + j;
+      const c1 = baseCenter + j + 1;
+      if (flipWinding) indices.push(o0, c0, o1, o1, c0, c1);
+      else indices.push(o0, o1, c0, o1, c1, c0);
+    }
+  };
+  addEndCap(0, 0, true);
+  addEndCap(HULL_STATIONS, 1, false);
+
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -328,7 +354,7 @@ function buildDeckPatch(
   const stations = stationsBetween(u0, u1);
   for (const u of stations) {
     const sec = hullSectionAt(model, u);
-    const edge = sec.point(1)[1] * 0.995;
+    const edge = sec.point(1)[1] * 1.002;
     for (let j = 0; j <= across; j++) {
       const f = j / across;
       const z = inner === undefined ? (f * 2 - 1) * edge : side * (inner + (edge - inner) * f);
@@ -357,8 +383,8 @@ export function buildDeckGeometry(model: YachtModelId): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  buildDeckPatch(model, 0.004, cp.u0, positions, uvs, indices);
-  buildDeckPatch(model, cp.u1, 0.996, positions, uvs, indices);
+  buildDeckPatch(model, 0.0, cp.u0, positions, uvs, indices);
+  buildDeckPatch(model, cp.u1, 1.0, positions, uvs, indices);
   buildDeckPatch(model, cp.u0, cp.u1, positions, uvs, indices, cp.halfWidth, 1);
   buildDeckPatch(model, cp.u0, cp.u1, positions, uvs, indices, cp.halfWidth, -1);
   const geom = new THREE.BufferGeometry();
@@ -373,7 +399,7 @@ export function buildDeckGeometry(model: YachtModelId): THREE.BufferGeometry {
 export function sheerCurvePoints(model: YachtModelId, side: 1 | -1, lift = 0, inboard = 0, count = 40): THREE.Vector3[] {
   const pts: THREE.Vector3[] = [];
   for (let i = 0; i <= count; i++) {
-    const u = 0.005 + (0.99 * i) / count;
+    const u = i / count;
     const sec = hullSectionAt(model, u);
     const [y, z] = sec.point(1);
     pts.push(new THREE.Vector3(sec.x, y + lift, side * Math.max(0, z - inboard)));
