@@ -10,6 +10,7 @@ export interface SidePair {
 
 export interface RoutingAnchors {
   yankeeTrack: SidePair;
+  yankeeLead: SidePair;
   staysailTrack: SidePair;
   coamingLead: SidePair;
   primaryWinch: SidePair;
@@ -89,26 +90,36 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   hw.name = 'hardware';
   const deckAt = (x: number, z: number) => deckHeightAt(model, x, z);
 
-  // ── Winches: 2 Primary (Yankee/Genoa) & 2 Secondary (Staysail) on coamings + 2 Coachroof (Halyards/Mainsheet) ──
+  // ── Winches: 2 Primary (Yankee/Genoa) & 2 Secondary (Staysail) on COAMING-TOP WINCH ISLANDS + 2 Coachroof Winches ──
+  // Mounting cockpit winches atop teak coaming islands (authentic Cape George 36 / Endurance 35 layout) ensures
+  // both incoming sheets and cockpit tails clear the coaming wall cleanly with zero collisions.
   const coamZ = lay.cockpitHalf + 0.05;
   const primaryX = lay.cockpitFwdX - 0.25;
   const secondaryX = lay.cockpitAftX + 0.45;
-  const winchZAbs = coamZ + 0.13;
+  const winchZAbs = coamZ;
+  const coamTopY = (x: number, z: number) => deckAt(x, z) + 0.24;
 
-  const primaryStbd = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, winchZAbs), winchZAbs), 1.1, mats.ropeRed);
-  const primaryPort = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, -winchZAbs), -winchZAbs), 1.1, mats.ropeRed);
-  const secondaryStbd = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, winchZAbs), winchZAbs), 0.9, mats.rope);
-  const secondaryPort = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, -winchZAbs), -winchZAbs), 0.9, mats.rope);
+  ([1, -1] as const).forEach((s) => {
+    const z = s * winchZAbs;
+    kit.box(0.28, 0.04, 0.22, mats.teak, hw, primaryX, coamTopY(primaryX, z) - 0.015, z);
+    kit.box(0.24, 0.04, 0.2, mats.teak, hw, secondaryX, coamTopY(secondaryX, z) - 0.015, z);
+  });
 
-  const coachWinchX = lay.cabinAftX + 0.3;
+  const primaryStbd = addWinch(kit, hw, v3(primaryX, coamTopY(primaryX, winchZAbs), winchZAbs), 1.05, mats.ropeRed);
+  const primaryPort = addWinch(kit, hw, v3(primaryX, coamTopY(primaryX, -winchZAbs), -winchZAbs), 1.05, mats.ropeRed);
+  const secondaryStbd = addWinch(kit, hw, v3(secondaryX, coamTopY(secondaryX, winchZAbs), winchZAbs), 0.88, mats.rope);
+  const secondaryPort = addWinch(kit, hw, v3(secondaryX, coamTopY(secondaryX, -winchZAbs), -winchZAbs), 0.88, mats.rope);
+
+  // Coachroof winches, rope clutches & deck organizers positioned strictly FORWARD of the dodger front window
+  // and strictly OUTBOARD of the z = ±0.50 teak grab rails for collision-free halyard & mainsheet routing.
+  const coachWinchX = lay.cabinAftX + 0.38;
   const coachWinchZ = 0.66;
   const coachStbd = addWinch(kit, hw, v3(coachWinchX, lay.roofAt(coachWinchX, coachWinchZ), coachWinchZ), 0.7, mats.rope);
   const coachPort = addWinch(kit, hw, v3(coachWinchX, lay.roofAt(coachWinchX, -coachWinchZ), -coachWinchZ), 0.7, mats.rope);
 
-  // Coachroof deck organizers & rope clutches feeding the halyard / control winches
-  const orgX = lay.cabinAftX + 1.08;
-  const orgZ = 0.64;
-  const clutchX = lay.cabinAftX + 0.56;
+  const orgX = lay.cabinAftX + 1.24;
+  const orgZ = 0.66;
+  const clutchX = lay.cabinAftX + 0.68;
   const clutchZ = 0.66;
   const organizer: SidePair = {
     stbd: v3(orgX, lay.roofAt(orgX, orgZ) + 0.025, orgZ),
@@ -126,16 +137,28 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     kit.box(0.06, 0.022, 0.055, mats.stainless, hw, clutchX - 0.02, cy + 0.05, s * clutchZ);
   });
 
-  // Bronze turning cheek fairleads at forward cockpit coaming corner for smooth staysail sheet lead to secondary winches
-  const leadX = lay.cockpitFwdX + 0.06;
-  const leadZ = coamZ + 0.16;
+  // Aft coachroof-edge bronze cheek turning blocks guiding staysail sheets cleanly off the cabin top to secondary winches
+  const leadX = lay.cabinAftX + 0.08;
+  const leadZ = lay.cabinHalfTop - 0.06;
   const coamingLead: SidePair = {
-    stbd: v3(leadX, deckAt(leadX, leadZ) + 0.045, leadZ),
-    port: v3(leadX, deckAt(leadX, -leadZ) + 0.045, -leadZ),
+    stbd: v3(leadX, lay.roofAt(leadX, leadZ) + 0.045, leadZ),
+    port: v3(leadX, lay.roofAt(leadX, -leadZ) + 0.045, -leadZ),
   };
   ([1, -1] as const).forEach((s) => {
-    const ly = deckAt(leadX, s * leadZ);
+    const ly = lay.roofAt(leadX, s * leadZ);
     kit.box(0.09, 0.035, 0.06, mats.bronze, hw, leadX, ly + 0.02, s * leadZ);
+  });
+
+  // Side-deck bronze turning blocks aft of the cabin trunk corner guiding Yankee sheets cleanly outside the cabin wall to primary winches
+  const yLeadX = lay.cabinAftX - 0.08;
+  const yLeadZ = Math.min(sheerHalfWidthAt(model, yLeadX) - 0.16, lay.cabinHalfBase + 0.16);
+  const yankeeLead: SidePair = {
+    stbd: v3(yLeadX, deckAt(yLeadX, yLeadZ) + 0.05, yLeadZ),
+    port: v3(yLeadX, deckAt(yLeadX, -yLeadZ) + 0.05, -yLeadZ),
+  };
+  ([1, -1] as const).forEach((s) => {
+    const ly = deckAt(yLeadX, s * yLeadZ);
+    kit.box(0.09, 0.035, 0.06, mats.bronze, hw, yLeadX, ly + 0.02, s * yLeadZ);
   });
 
   // Compass binnacle at the forward end of the cockpit (bridge deck)
@@ -307,44 +330,44 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     white.position.set(st.x, st.y + 0.04, 0);
   }
 
-  // ── Genoa (outer) & Staysail (inner) bronze sheet tracks + sliding sheave cars ──
+  // ── Genoa (outer side-deck) & Staysail (inner coachroof-edge) bronze sheet tracks + sliding sheave cars ──
   const yankeeTrackX = -0.62;
-  const yankeeTrackZ = sheerHalfWidthAt(model, yankeeTrackX) - 0.12;
-  const staysailTrackX = 0.42;
-  const staysailTrackZ = Math.min(sheerHalfWidthAt(model, staysailTrackX) - 0.34, lay.cabinHalfBase + 0.24);
+  const yankeeTrackZ = sheerHalfWidthAt(model, yankeeTrackX) - 0.14;
+  const staysailTrackX = (model === 'cape-george-36' ? 0.55 : 0.9) + 0.06;
+  const staysailTrackZ = lay.cabinHalfTop - 0.08;
 
   const yankeeTrack: SidePair = {
     stbd: v3(yankeeTrackX, deckAt(yankeeTrackX, yankeeTrackZ) + 0.065, yankeeTrackZ),
     port: v3(yankeeTrackX, deckAt(yankeeTrackX, -yankeeTrackZ) + 0.065, -yankeeTrackZ),
   };
   const staysailTrack: SidePair = {
-    stbd: v3(staysailTrackX, deckAt(staysailTrackX, staysailTrackZ) + 0.06, staysailTrackZ),
-    port: v3(staysailTrackX, deckAt(staysailTrackX, -staysailTrackZ) + 0.06, -staysailTrackZ),
+    stbd: v3(staysailTrackX, lay.roofAt(staysailTrackX, staysailTrackZ) + 0.06, staysailTrackZ),
+    port: v3(staysailTrackX, lay.roofAt(staysailTrackX, -staysailTrackZ) + 0.06, -staysailTrackZ),
   };
 
   ([
-    [yankeeTrackX, yankeeTrackZ, 0.78],
-    [staysailTrackX, staysailTrackZ, 0.56],
-  ] as const).forEach(([tx, tzAbs, len]) => {
+    [yankeeTrackX, yankeeTrackZ, 0.78, false],
+    [staysailTrackX, staysailTrackZ, 0.56, true],
+  ] as const).forEach(([tx, tzAbs, len, onRoof]) => {
     ([1, -1] as const).forEach((s) => {
-      const yDeck = deckAt(tx, s * tzAbs);
-      // Bronze T-track bolted to side deck
-      kit.box(len, 0.022, 0.038, mats.bronze, hw, tx, yDeck + 0.011, s * tzAbs);
+      const ySurf = onRoof ? lay.roofAt(tx, s * tzAbs) : deckAt(tx, s * tzAbs);
+      // Bronze T-track bolted to side deck (Yankee) or coachroof edge (Staysail)
+      kit.box(len, 0.022, 0.038, mats.bronze, hw, tx, ySurf + 0.011, s * tzAbs);
       // Sliding bronze fairlead car + upright sheave cheek block
-      kit.box(0.09, 0.045, 0.055, mats.bronze, hw, tx, yDeck + 0.04, s * tzAbs);
+      kit.box(0.09, 0.045, 0.055, mats.bronze, hw, tx, ySurf + 0.04, s * tzAbs);
       const sheave = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 12)), mats.black, hw, false);
       sheave.rotation.x = Math.PI / 2;
-      sheave.position.set(tx, yDeck + 0.06, s * tzAbs);
+      sheave.position.set(tx, ySurf + 0.06, s * tzAbs);
     });
   });
 
-  // Tailing drop points inside the cockpit well beside each winch
-  const tailZ = lay.cockpitHalf - 0.14;
+  // Tailing drop points inside the cockpit well beside each coaming-top winch
+  const tailZ = lay.cockpitHalf - 0.12;
   const cockpitTail = {
-    stbdPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, tailZ),
-    portPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
-    stbdSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, tailZ),
-    portSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
+    stbdPrimary: v3(primaryX - 0.06, lay.benchTopY + 0.04, tailZ),
+    portPrimary: v3(primaryX - 0.06, lay.benchTopY + 0.04, -tailZ),
+    stbdSecondary: v3(secondaryX - 0.06, lay.benchTopY + 0.04, tailZ),
+    portSecondary: v3(secondaryX - 0.06, lay.benchTopY + 0.04, -tailZ),
   };
 
   return {
@@ -353,6 +376,7 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     travellerY,
     routing: {
       yankeeTrack,
+      yankeeLead,
       staysailTrack,
       coamingLead,
       primaryWinch: { stbd: primaryStbd, port: primaryPort },

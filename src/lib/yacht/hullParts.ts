@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { computeDeckLayout } from './deckParts';
+import { computeDeckLayout, type DeckLayout, interiorCeilingAt } from './deckParts';
 import {
   LINER_INSET,
   buildHullLinerSideGeometry,
   buildHullSideGeometry,
   buildSheerRimSideGeometry,
-  deckHeightAt,
   hullDims,
   hullSectionAt,
   uAtX,
@@ -99,15 +98,20 @@ function buildFramesGeometry(
 }
 
 /**
- * Plywood bulkhead filling the hull section at x, from the cabin sole to the deck, with one center doorway
- * or three doors (port aft berth, center engine/companionway, starboard aft berth).
+ * Structural marine plywood bulkhead following the hull cross-section and rising all the way
+ * to the TRUE interior ceiling (`interiorCeilingAt`: vaulted cabin trunk roof inside the trunk,
+ * cambered deck outside) so walk-through cabin doors are full standing height.
  */
 function buildBulkhead(
   kit: YachtKit,
+  lay: DeckLayout,
   x: number,
   doorHalf: number,
   parent: THREE.Object3D,
-  sideDoors?: { innerZ: number; outerZ: number; sillY: number }
+  opts?: {
+    sideDoors?: { innerZ: number; outerZ: number };
+    centerEngineBay?: { engineTopY: number; stairBotY: number };
+  }
 ) {
   const L = hullDims(kit.model).length;
   const sec = hullSectionAt(kit.model, x / L + 0.5);
@@ -123,20 +127,32 @@ function buildBulkhead(
   // starboard side bottom -> top
   shape.moveTo(side[0].x, side[0].y);
   side.forEach((p) => shape.lineTo(p.x, p.y));
-  // across under the cambered deck
+  // across under the true vaulted interior ceiling (cabin trunk roof + sloping walls + cambered side decks)
   const topZ = side[side.length - 1].x;
-  for (let k = 1; k < 12; k++) {
-    const z = topZ - (2 * topZ * k) / 12;
-    shape.lineTo(z, deckHeightAt(kit.model, x, z) - 0.035);
+  const topSteps = 32;
+  for (let k = 1; k < topSteps; k++) {
+    const z = topZ - (2 * topZ * k) / topSteps;
+    shape.lineTo(z, interiorCeilingAt(kit.model, lay, x, z));
   }
   // port side top -> bottom
   for (let k = side.length - 1; k >= 0; k--) shape.lineTo(-side[k].x, side[k].y);
   shape.closePath();
 
-  const addArchedHole = (zLeft: number, zRight: number, yBot: number, yTop: number) => {
+  const trimX = x + 0.018;
+  const addDoorTrim = (zL: number, zR: number, yBot: number, yTop: number) => {
+    const h = yTop - yBot;
+    const w = zR - zL;
+    const zM = (zL + zR) * 0.5;
+    if (h < 0.18 || w < 0.16) return;
+    kit.box(0.014, 0.024, w + 0.044, kit.mats.teak, parent, trimX, yBot - 0.01, zM);
+    kit.box(0.014, h * 0.78, 0.022, kit.mats.teak, parent, trimX, yBot + h * 0.39, zL - 0.011);
+    kit.box(0.014, h * 0.78, 0.022, kit.mats.teak, parent, trimX, yBot + h * 0.39, zR + 0.011);
+  };
+
+  const addArchedHole = (zLeft: number, zRight: number, yBot: number, yTop: number, withTrim = true) => {
     const half = (zRight - zLeft) * 0.5;
     const zMid = (zLeft + zRight) * 0.5;
-    const archR = Math.min(half, (yTop - yBot) * 0.35);
+    const archR = Math.min(half, (yTop - yBot) * 0.22);
     if (half < 0.08 || yTop - yBot < 0.2) return;
     const hole = new THREE.Path();
     hole.moveTo(zLeft, yBot);
@@ -146,41 +162,37 @@ function buildBulkhead(
     hole.quadraticCurveTo(zLeft, yTop, zLeft, yTop - archR);
     hole.closePath();
     shape.holes.push(hole);
+    if (withTrim) addDoorTrim(zLeft, zRight, yBot, yTop);
   };
 
   if (doorHalf > 0) {
-    const doorTop = Math.min(deckHeightAt(kit.model, x, 0) - 0.16, SOLE_Y + 1.5);
-    addArchedHole(-doorHalf, doorHalf, SOLE_Y + 0.12, doorTop);
+    const ceilEdge = Math.min(
+      interiorCeilingAt(kit.model, lay, x, -doorHalf),
+      interiorCeilingAt(kit.model, lay, x, doorHalf)
+    );
+    if (opts?.centerEngineBay) {
+      // Lower compact engine-room mechanical door beneath the companionway stairs
+      addArchedHole(-doorHalf, doorHalf, SOLE_Y + 0.03, opts.centerEngineBay.engineTopY, true);
+      // Upper companionway stairwell portal above the stairs up to the cabin ceiling
+      addArchedHole(-doorHalf - 0.02, doorHalf + 0.02, opts.centerEngineBay.stairBotY, ceilEdge - 0.06, false);
+    } else {
+      // Full-height standing walk-through cabin doorway (nearly floor-to-ceiling!)
+      const doorTop = Math.min(ceilEdge - 0.08, SOLE_Y + 1.52);
+      addArchedHole(-doorHalf, doorHalf, SOLE_Y + 0.03, doorTop, true);
+    }
   }
 
-  if (sideDoors) {
-    const { innerZ, outerZ, sillY } = sideDoors;
+  if (opts?.sideDoors) {
+    const { innerZ, outerZ } = opts.sideDoors;
     const maxAllowedZ = Math.min(outerZ, topZ - 0.14);
     const sideTop = Math.min(
-      deckHeightAt(kit.model, x, maxAllowedZ) - 0.12,
-      deckHeightAt(kit.model, x, innerZ) - 0.12,
-      SOLE_Y + 0.84
+      interiorCeilingAt(kit.model, lay, x, maxAllowedZ) - 0.08,
+      interiorCeilingAt(kit.model, lay, x, innerZ) - 0.08,
+      SOLE_Y + 1.44
     );
-    // Starboard aft single-bed compartment door + Port aft single-bed compartment door
-    addArchedHole(innerZ, maxAllowedZ, sillY, sideTop);
-    addArchedHole(-maxAllowedZ, -innerZ, sillY, sideTop);
-
-    // Varnished teak doorway trim jambs & sills on the main-cabin side so all 3 doors read crisply
-    const trimX = x + 0.018;
-    const addDoorTrim = (zL: number, zR: number, yBot: number, yTop: number) => {
-      const h = yTop - yBot;
-      const w = zR - zL;
-      const zM = (zL + zR) * 0.5;
-      kit.box(0.014, 0.024, w + 0.04, kit.mats.teak, parent, trimX, yBot - 0.01, zM);
-      kit.box(0.014, h * 0.72, 0.022, kit.mats.teak, parent, trimX, yBot + h * 0.36, zL - 0.01);
-      kit.box(0.014, h * 0.72, 0.022, kit.mats.teak, parent, trimX, yBot + h * 0.36, zR + 0.01);
-    };
-    if (doorHalf > 0) {
-      const doorTop = Math.min(deckHeightAt(kit.model, x, 0) - 0.16, SOLE_Y + 1.5);
-      addDoorTrim(-doorHalf, doorHalf, SOLE_Y + 0.12, doorTop);
-    }
-    addDoorTrim(innerZ, maxAllowedZ, sillY, sideTop);
-    addDoorTrim(-maxAllowedZ, -innerZ, sillY, sideTop);
+    // Full-height standing walk-through doors into Port & Starboard aft single-bed cabins!
+    addArchedHole(innerZ, maxAllowedZ, SOLE_Y + 0.03, sideTop, true);
+    addArchedHole(-maxAllowedZ, -innerZ, SOLE_Y + 0.03, sideTop, true);
   }
 
   const geom = kit.geom(new THREE.ExtrudeGeometry(shape, { depth: 0.024, bevelEnabled: false, curveSegments: 6 }));
@@ -290,24 +302,30 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
     });
   });
 
-  // Structural bulkheads aligned directly with exterior cabin layout (companionway wall = lay.cabinAftX!)
+  // Structural bulkheads positioned inside the full-height raised cabin trunk so every walk-through door is standing height!
   const lay = computeDeckLayout(model);
-  const aftX = lay.cabinAftX;
-  const saloonFwdX = (0.635 - 0.5) * L;
-  const vBerthX = (0.745 - 0.5) * L;
+  // 3-door aft bulkhead sits 0.34m forward of cabinAftX inside the full-height cabin trunk,
+  // creating standing-height entry vestibules into both Port & Starboard aft single-bed cabins!
+  const aftX = lay.cabinAftX + 0.34;
+  const saloonFwdX = (0.625 - 0.5) * L;
+  // V-berth bulkhead tucked right beneath the forward cabin trunk roof for tall walk-through access!
+  const vBerthX = lay.cabinFwdX - 0.16;
   const crashX = (0.905 - 0.5) * L;
 
-  // Aft bulkhead has 3 doors: Port single berth cabin, Center engine/companionway bay, Starboard single berth cabin
-  buildBulkhead(kit, aftX, 0.26, interiorGroup, { innerZ: 0.44, outerZ: 0.82, sillY: SOLE_Y + 0.16 });
-  buildBulkhead(kit, saloonFwdX, 0.28, interiorGroup);
-  buildBulkhead(kit, vBerthX, 0.24, interiorGroup);
-  buildBulkhead(kit, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
+  // Aft bulkhead: TWO tall standing walk-through aft-cabin doors + ONE lower compact center engine-room door beneath stairs
+  buildBulkhead(kit, lay, aftX, 0.25, interiorGroup, {
+    sideDoors: { innerZ: 0.44, outerZ: 0.82 },
+    centerEngineBay: { engineTopY: SOLE_Y + 0.5, stairBotY: SOLE_Y + 0.66 },
+  });
+  buildBulkhead(kit, lay, saloonFwdX, 0.28, interiorGroup);
+  buildBulkhead(kit, lay, vBerthX, 0.25, interiorGroup);
+  buildBulkhead(kit, lay, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
 
-  // Continuous teak-and-holly cabin sole from companionway bulkhead to V-berth bulkhead (no open aisle hole)
+  // Continuous teak-and-holly cabin sole from aft cabin vestibules (cabinAftX) all the way to V-berth bulkhead
   const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
-  const tankWinX0 = aftX + 0.72;
+  const tankWinX0 = aftX + 0.56;
   const tankWinX1 = mastX - 0.34;
-  buildCabinSole(kit, uAtX(model, aftX), uAtX(model, vBerthX), interiorGroup);
+  buildCabinSole(kit, uAtX(model, lay.cabinAftX), uAtX(model, vBerthX), interiorGroup);
 
   // Flush framed teak bilge inspection hatch cover sitting cleanly over the keel-sump freshwater tank
   if (tankWinX1 - tankWinX0 > 0.35) {

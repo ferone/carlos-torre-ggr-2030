@@ -551,15 +551,15 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   const mainsheetTail = mkChain(5, mats.rope); // Boom end -> gooseneck -> mast base stbd -> organizer -> clutch -> stbd coachroof winch
   const mainHalyard = mkChain(4, mats.rope); // Mast head -> mast base port -> organizer -> clutch -> port coachroof winch
 
-  // Yankee / Genoa working (lee) + lazy (windward) sheets -> BOTH Primary (forward) coaming winches
-  const yankeeWorkLegs = mkChain(3, mats.ropeRed); // clew -> lee track car -> lee primary winch -> cockpit tail
-  const yankeeLazyLegs = mkChain(4, mats.ropeRed); // clew -> bow stay pass -> windward track car -> windward primary winch -> cockpit tail
+  // Yankee / Genoa working (lee) + lazy (windward) sheets -> BOTH Primary (forward) coaming-top winches
+  const yankeeWorkLegs = mkChain(4, mats.ropeRed); // clew -> lee track car -> lee deck fairlead -> lee primary winch -> cockpit tail
+  const yankeeLazyLegs = mkChain(7, mats.ropeRed); // clew -> fwd around staysail luff -> windward side deck -> windward track -> fairlead -> primary winch -> tail
 
-  // Cutter Staysail working (lee) + lazy (windward) sheets -> BOTH Secondary (aft) coaming winches
-  const staysailWorkLegs = mkChain(4, mats.rope); // clew -> lee inner track -> coaming lead -> lee secondary winch -> cockpit tail
-  const staysailLazyLegs = mkChain(4, mats.rope); // clew -> windward inner track -> coaming lead -> windward secondary winch -> cockpit tail
+  // Cutter Staysail working (lee) + lazy (windward) sheets -> BOTH Secondary (aft) coaming-top winches
+  const staysailWorkLegs = mkChain(4, mats.rope); // clew -> lee coachroof track -> aft coachroof cheek block -> lee secondary winch -> cockpit tail
+  const staysailLazyLegs = mkChain(5, mats.rope); // clew -> fwd of mast / aft of staysail -> windward coachroof track -> cheek block -> secondary winch -> tail
 
-  // Endurance 35 Ketch: 2:1 mizzen sheet tackle + stern lead to cockpit cleat
+  // Endurance 35 Ketch: 2:1 mizzen sheet tackle + forward lead under mizzen boom to mizzen mast-base cleat
   const mizzenSheetLegs = mizzen ? mkChain(3, mats.rope) : null;
 
   const placePolyline = (segments: THREE.Mesh[], pts: THREE.Vector3[], radius: number) => {
@@ -572,11 +572,15 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   const tmpB = new THREE.Vector3();
   const tmpGoose = new THREE.Vector3();
   const tmpTrav = new THREE.Vector3();
-  const tmpLazyBow = new THREE.Vector3();
+  const tmpLazyBow1 = new THREE.Vector3();
+  const tmpLazyBow2 = new THREE.Vector3();
+  const tmpLazySide = new THREE.Vector3();
+  const tmpStayLazy = new THREE.Vector3();
   const tmpFallTop = new THREE.Vector3();
   const tmpFallBot = new THREE.Vector3();
   const tmpMizA = new THREE.Vector3();
   const tmpMizB = new THREE.Vector3();
+  const tmpMizCleat = new THREE.Vector3();
   const boomEndLocal = v3(-boomLen + 0.08, -0.06, 0);
   const boomGooseLocal = v3(-0.06, -0.08, 0);
   const ensignPos = ensignGeom.attributes.position as THREE.BufferAttribute;
@@ -648,32 +652,41 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
           0.007
         );
 
-        // 3. Yankee / Genoa sheets (red braid) -> Primary (forward) cockpit coaming winches
+        // 3. Yankee / Genoa sheets (red braid) -> Primary (forward) coaming-top winches
         placePolyline(
           yankeeWorkLegs,
           [
             yankee.clewPoint,
             rt.yankeeTrack[leeKey],
+            rt.yankeeLead[leeKey],
             rt.primaryWinch[leeKey],
             leeKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
           ],
           0.0085
         );
-        // Lazy (windward) Yankee sheet sweeps cleanly around the fore-stay to the windward track & primary winch
-        tmpLazyBow.set(cutterFoot.x - 0.55, 1.95, -lee * 0.58);
+        // Lazy (windward) Yankee sheet sweeps strictly FORWARD around the front of the staysail inner forestay,
+        // then cleanly aft along the windward side deck OUTSIDE shrouds & cabin trunk to the windward primary winch!
+        const sideTurnX = lay.cabinFwdX - 0.95;
+        const sideTurnZ = -lee * (sheerHalfWidthAt(model, sideTurnX) - 0.14);
+        tmpLazyBow1.set(cutterFoot.x + 0.42, 1.68, lee * 0.24);
+        tmpLazyBow2.set(cutterFoot.x + 0.46, 1.56, -lee * 0.34);
+        tmpLazySide.set(sideTurnX, deckAt(sideTurnX, sideTurnZ) + 0.26, sideTurnZ);
         placePolyline(
           yankeeLazyLegs,
           [
             yankee.clewPoint,
-            tmpLazyBow,
+            tmpLazyBow1,
+            tmpLazyBow2,
+            tmpLazySide,
             rt.yankeeTrack[windKey],
+            rt.yankeeLead[windKey],
             rt.primaryWinch[windKey],
             windKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
           ],
           0.0072
         );
 
-        // 4. Cutter Staysail sheets (cream braid) -> Secondary (aft) cockpit coaming winches
+        // 4. Cutter Staysail sheets (cream braid) -> coachroof inner tracks -> aft coachroof cheek blocks -> Secondary coaming-top winches
         placePolyline(
           staysailWorkLegs,
           [
@@ -685,10 +698,14 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
           ],
           0.008
         );
+        // Lazy (windward) staysail sheet passes cleanly in the clear slot BEHIND the staysail leech,
+        // IN FRONT OF the main mast, and strictly ABOVE the cabin trunk roof to the windward coachroof track!
+        tmpStayLazy.set(mastX + 0.24, lay.roofAt(mastX + 0.24, 0) + 0.26, -lee * 0.22);
         placePolyline(
           staysailLazyLegs,
           [
             staysail.clewPoint,
+            tmpStayLazy,
             rt.staysailTrack[windKey],
             rt.coamingLead[windKey],
             rt.secondaryWinch[windKey],
@@ -697,13 +714,14 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
           0.0068
         );
 
-        // 5. Endurance 35 Ketch 2:1 Mizzen sheet tackle + forward tail to aft cockpit edge
+        // 5. Endurance 35 Ketch 2:1 Mizzen sheet tackle + forward hauling lead to mizzen mast-base cleat (never crosses cockpit coaming!)
         if (mizzenSheetLegs && mizzenSail && mizzen) {
-          tmpMizA.set(stern.x + 0.25, stern.sheerY + 0.08, -0.02);
-          tmpMizB.set(stern.x + 0.25, stern.sheerY + 0.08, 0.02);
+          tmpMizA.set(stern.x + 0.25, stern.sheerY + 0.08, -0.025);
+          tmpMizB.set(stern.x + 0.25, stern.sheerY + 0.08, 0.025);
+          tmpMizCleat.set(mizzen.x + 0.08, mizzen.base + 0.24, 0.14);
           placeRod(mizzenSheetLegs[0], mizzenSail.clewPoint, tmpMizA, 0.0065);
           placeRod(mizzenSheetLegs[1], mizzenSail.clewPoint, tmpMizB, 0.0065);
-          placeRod(mizzenSheetLegs[2], tmpMizB, rt.secondaryWinch.stbd, 0.006);
+          placeRod(mizzenSheetLegs[2], tmpMizB, tmpMizCleat, 0.006);
         }
       }
 

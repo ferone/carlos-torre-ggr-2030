@@ -106,8 +106,12 @@ export function buildComplexYacht(
     createTeakDeckTexture()
   );
 
-  const { hullGroup, interiorGroup, setCutaway } = buildHullAssembly(kit);
-  const { deckGroup, layout } = buildDeckAssembly(kit);
+  const { hullGroup, interiorGroup, setCutaway: setHullCutaway } = buildHullAssembly(kit);
+  const { deckGroup, layout, setCutaway: setDeckCutaway } = buildDeckAssembly(kit);
+  const setCutaway = (enabled: boolean) => {
+    setHullCutaway(enabled);
+    setDeckCutaway(enabled);
+  };
   const hw = buildHardwareAssembly(kit, layout);
   const rig = buildRigAssembly(kit, layout, hw, {
     main: (triUV) =>

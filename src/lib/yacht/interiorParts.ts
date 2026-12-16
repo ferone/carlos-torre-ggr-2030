@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { computeDeckLayout, type DeckLayout } from './deckParts';
+import { computeDeckLayout, type DeckLayout, interiorCeilingAt } from './deckParts';
 import {
   LINER_INSET,
   cockpitBounds,
@@ -337,11 +337,11 @@ export function buildFurnishedInterior(
   const chartTex = kit.tex(createNavChartTexture());
   const chartMat = kit.mat(new THREE.MeshStandardMaterial({ map: chartTex, roughness: 0.85 }));
 
-  const bh1X = bulkheads.aftX; // aligned directly with exterior cabin trunk aft wall (lay.cabinAftX)
+  const bh1X = bulkheads.aftX; // 3-door aft cabin bulkhead inside the full-height cabin trunk (cabinAftX + 0.34)
   const bh2X = bulkheads.saloonFwdX; // forward saloon / head bulkhead
-  const bh3X = bulkheads.vBerthX; // V-berth bulkhead
+  const bh3X = bulkheads.vBerthX; // V-berth bulkhead (beneath forward cabin trunk roof)
   const bh4X = bulkheads.crashX; // watertight bow crash bulkhead
-  const saloonAftX = bh1X + 1.38; // transition between galley/nav and main saloon
+  const saloonAftX = bh1X + 1.22; // transition between galley/nav and main saloon
   // Shared inboard galley edge so plumbing and cabinetry stay permanently aligned (wide aisle + clear port aft door)
   const galleyInnerZ = 0.84;
 
@@ -673,7 +673,7 @@ export function buildFurnishedInterior(
 
     // ── KEEL-SUMP MAIN FRESHWATER TANK (260L, located strictly AFT of the solid keel mast step!) ──
     // Leaves the mast compression post at `mastX` firmly supported on the solid keel backbone!
-    const tankX0 = bh1X + 0.72;
+    const tankX0 = bh1X + 0.56;
     const tankX1 = mastX - 0.34;
     const tankMidX = (tankX0 + tankX1) * 0.5;
     const tankLen = Math.max(0.65, tankX1 - tankX0);
@@ -773,11 +773,13 @@ export function buildFurnishedInterior(
 
     // Gimballed 2-burner stainless marine stove & oven nestled cleanly inside the outboard galley
     const stoveX = gMid + 0.1;
-    const stoveMaxZ = safeBoxMaxZ(model, stoveX - 0.22, stoveX + 0.22, soleY + 0.18, counterY + 0.06, 0.08);
-    const stoveDepth = Math.min(0.38, Math.max(0.24, stoveMaxZ - innerZ - 0.04));
-    const stoveZ = -(innerZ + stoveDepth * 0.5 + 0.02);
-    kit.box(0.44, 0.4, stoveDepth, mats.stainless, parent, stoveX, counterY - 0.18, stoveZ);
-    kit.box(0.34, 0.22, 0.02, mats.black, parent, stoveX, counterY - 0.2, stoveZ + stoveDepth * 0.5 + 0.006);
+    const stoveH = 0.34;
+    const stoveY = counterY - stoveH * 0.5 - 0.01;
+    const stoveMaxZ = safeBoxMaxZ(model, stoveX - 0.22, stoveX + 0.22, stoveY - stoveH * 0.5, counterY + 0.06, 0.08);
+    const stoveDepth = Math.min(0.36, Math.max(0.18, stoveMaxZ - innerZ - 0.03));
+    const stoveZ = -(innerZ + stoveDepth * 0.5 + 0.015);
+    kit.box(0.44, stoveH, stoveDepth, mats.stainless, parent, stoveX, stoveY, stoveZ);
+    kit.box(0.34, 0.19, 0.02, mats.black, parent, stoveX, stoveY - 0.01, stoveZ + stoveDepth * 0.5 + 0.006);
     kit.rod(
       v3(stoveX - 0.13, counterY - 0.06, stoveZ + stoveDepth * 0.5 + 0.025),
       v3(stoveX + 0.13, counterY - 0.06, stoveZ + stoveDepth * 0.5 + 0.025),
@@ -932,23 +934,24 @@ export function buildFurnishedInterior(
 
   // ── 7. COMPANIONWAY STAIRS, COAXIAL MARINE DIESEL ENGINE & DRIVETRAIN, FUEL TANK & QUARTER BERTH ──
   {
-    // Solid teak companionway stairs descending cleanly FORWARD from cabinAftX bulkhead down to cabin sole
+    // Solid teak companionway stairs descending cleanly FORWARD from exterior cockpit hatch (cabinAftX)
+    // through the upper stairwell portal of the 3-door aft bulkhead (above the lower center engine-room door) to the sole!
     const topX = cabinAftX + 0.04;
-    const topY = deckHeightAt(model, cabinAftX, 0) + 0.02;
-    const botX = cabinAftX + 0.66;
+    const topY = deckHeightAt(model, cabinAftX, 0) + 0.14;
+    const botX = bh1X + 0.44;
     const botY = soleY + 0.02;
-    const stairHalfW = 0.22;
+    const stairHalfW = 0.21;
 
     ([-1, 1] as const).forEach((sg) => {
       kit.rod(v3(topX, topY, sg * stairHalfW), v3(botX, botY, sg * stairHalfW), 0.022, mats.teak, parent);
-      kit.rod(v3(topX, topY + 0.22, sg * (stairHalfW + 0.02)), v3(botX - 0.06, botY + 0.38, sg * (stairHalfW + 0.02)), 0.011, mats.bronze, parent);
+      kit.rod(v3(topX, topY + 0.26, sg * (stairHalfW + 0.02)), v3(botX - 0.06, botY + 0.42, sg * (stairHalfW + 0.02)), 0.011, mats.bronze, parent);
     });
-    for (let step = 1; step <= 4; step++) {
-      const f = step / 5;
+    for (let step = 1; step <= 5; step++) {
+      const f = step / 6;
       const sx = THREE.MathUtils.lerp(topX, botX, f);
       const sy = THREE.MathUtils.lerp(topY, botY, f);
-      kit.box(0.15, 0.03, stairHalfW * 2 - 0.02, mats.teak, parent, sx, sy, 0);
-      kit.box(0.014, 0.032, stairHalfW * 2 - 0.02, mats.bronze, parent, sx + 0.074, sy + 0.002, 0);
+      kit.box(0.14, 0.03, stairHalfW * 2 - 0.02, mats.teak, parent, sx, sy, 0);
+      kit.box(0.014, 0.032, stairHalfW * 2 - 0.02, mats.bronze, parent, sx + 0.068, sy + 0.002, 0);
     }
 
     // ── AFT MECHANICAL BAY (STRICTLY BEHIND COMPANIONWAY BULKHEAD DOOR, RIGHT NEXT TO DIESEL TANK!) ──
@@ -1020,18 +1023,24 @@ export function buildFurnishedInterior(
     });
 
     // ── TWO LONGITUDINAL ENGINE-ROOM SEPARATION WALLS (|z| = 0.38) + PORT & STARBOARD AFT SINGLE BED CABINS ──
-    // Completely isolate the central diesel engine & fuel tank from BOTH port and starboard single sea-berths!
+    // Walls run continuously from aft cockpit to the 3-door bulkhead (`bh1X - 0.012`), rising all the way to the
+    // full cabin trunk ceiling in the standing entry vestibules (`cabinAftX .. bh1X`) and under the cockpit benches aft!
     const qb0 = cockpitAftX + 0.3;
-    const qb1 = bh1X - 0.012; // seals flush against aft face of the 3-door cabin bulkhead
+    const wallEndX = bh1X - 0.012; // seals flush against aft face of the 3-door cabin bulkhead
+    const bedFwdX = cabinAftX + 0.04; // leaves a full-standing-height entry vestibule behind each tall aft cabin door!
     const wallZ = 0.38;
-    if (qb1 - qb0 > 0.5) {
+    if (wallEndX - qb0 > 0.5) {
       // Longitudinal plywood/insulated separation bulkheads on both sides of the central engine & fuel tank bay
       ([-1, 1] as const).forEach((sg) => {
         const wallPts: Array<[number, number, number]> = [];
-        const steps = 10;
+        const steps = 14;
         for (let k = 0; k <= steps; k++) {
-          const wx = qb0 + ((qb1 - qb0) * k) / steps;
-          const yCeil = safeCeilingY(model, lay, wx, sg * wallZ, 0.04);
+          const wx = qb0 + ((wallEndX - qb0) * k) / steps;
+          // Follow exact underside of cockpit sole/bench aft of cabinAftX, and full vaulted cabin ceiling forward of cabinAftX!
+          const yCeil =
+            wx >= cabinAftX + 0.02
+              ? interiorCeilingAt(model, lay, wx, sg * wallZ) - 0.02
+              : safeCeilingY(model, lay, wx, sg * wallZ, 0.04);
           // Bottom stays safely inside bilge hull curve at |z| = wallZ + 0.03
           let yFloor = soleY - 0.08;
           while (yFloor < yCeil - 0.1 && safeInnerZ(model, wx, yFloor, 0.06) < wallZ + 0.03) {
@@ -1063,7 +1072,8 @@ export function buildFurnishedInterior(
         kit.mesh(kit.geom(wallGeom), mats.plywood, parent);
       });
 
-      // Port & Starboard Aft Single-Bed Compartments (one single hull-conforming bed on EACH side of the engine room!)
+      // Port & Starboard Aft Single-Bed Compartments (one single hull-conforming bed on EACH side of the engine room,
+      // accessed upright through the full-height standing entry vestibule behind each side door!)
       (['port', 'stbd'] as const).forEach((side) => {
         const sg = side === 'stbd' ? 1 : -1;
         const bedInnerZ = wallZ + 0.016;
@@ -1072,7 +1082,7 @@ export function buildFurnishedInterior(
           kit,
           side,
           qb0,
-          qb1,
+          bedFwdX,
           bedBaseY,
           () => bedBaseY + 0.04,
           () => bedInnerZ,
@@ -1085,7 +1095,7 @@ export function buildFurnishedInterior(
           kit,
           side,
           qb0 + 0.02,
-          qb1 - 0.02,
+          bedFwdX - 0.02,
           bedBaseY + 0.04,
           (x, z) => Math.min(bedBaseY + 0.13, safeCeilingY(model, lay, x, z, 0.08)),
           () => bedInnerZ,
@@ -1095,8 +1105,8 @@ export function buildFurnishedInterior(
         );
         if (qbCush) kit.mesh(qbCush, navyCushion, parent);
 
-        // Crisp pillow at the forward head of each single aft bed (accessible through its own aft bulkhead door!)
-        const pilX = qb1 - 0.24;
+        // Crisp pillow at the forward head of each single aft bed (accessible upright through its tall aft cabin door!)
+        const pilX = bedFwdX - 0.22;
         const pilOutZ = safeInnerZ(model, pilX, bedBaseY + 0.18, 0.09);
         const pilW = Math.min(0.32, Math.max(0.16, pilOutZ - bedInnerZ - 0.06));
         if (pilW > 0.15) {

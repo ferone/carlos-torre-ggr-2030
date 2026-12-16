@@ -161,12 +161,12 @@ const CAMERA_PRESETS: Record<CameraPreset, { label: LocalizedText } & OrbitState
     targetZ: 0.05,
   },
   interior: {
-    label: { es: 'Interior Casco', eu: 'Krosko Barnea', en: 'Interior Hull' },
-    theta: -0.78,
-    phi: 0.88,
-    radius: 7.2,
-    targetX: 0.35,
-    targetY: 0.35,
+    label: { es: 'Corte Interior', eu: 'Barne Ebakidura', en: 'Interior Cutaway' },
+    theta: 0.14,
+    phi: 1.32,
+    radius: 8.6,
+    targetX: 0.25,
+    targetY: 0.56,
     targetZ: 0,
   },
   stern: {
@@ -213,11 +213,11 @@ const INTERIOR_STATIONS: InteriorStation[] = [
       eu: 'Brankako V formako ohe bikoitza, tiraderak, aurreko ur-depositua eta katearen konpartimentu estankoa.',
       en: 'Hull-fitted bow V-berth double bed with drawers, forward reserve water tank & watertight collision chain locker.',
     },
-    theta: 0.36,
-    phi: 1.12,
-    radius: 3.7,
-    targetX: 3.45,
-    targetY: 0.35,
+    theta: 0.22,
+    phi: 1.28,
+    radius: 3.6,
+    targetX: 3.2,
+    targetY: 0.48,
     targetZ: 0,
   },
   {
@@ -228,71 +228,71 @@ const INTERIOR_STATIONS: InteriorStation[] = [
       eu: 'Brontzezko ponpa eskuzko komun marino bat ababorrean eta ur-arropen armairua istriborrean.',
       en: 'Manual bronze-pump marine head & stainless basin to port, with ventilated oilskin wet locker opposite to starboard.',
     },
-    theta: 0.28,
-    phi: 1.14,
-    radius: 3.3,
-    targetX: 2.05,
-    targetY: 0.36,
+    theta: 0.18,
+    phi: 1.3,
+    radius: 3.2,
+    targetX: 1.85,
+    targetY: 0.52,
     targetZ: -0.05,
   },
   {
     id: 'saloon',
-    label: { es: '03 · Salón y Tanque Agua', eu: '03 · Aretoa eta Ur-Depositua', en: '03 · Saloon & Water Tank' },
+    label: { es: '03 · Salón y Techo', eu: '03 · Aretoa eta Sabaia', en: '03 · Saloon & Ceiling' },
     detail: {
-      es: 'Mesa abatible de teca junto al puntal del palo, literas de guardia con estiba, estufa oceánica y tanque de agua dulce (300 L) en sentina.',
-      eu: 'Tekazko mahai tolesgarria, guardiako literak, berogailu ozeanikoa eta 300 L-ko ur gezaren depositua sentinan.',
-      en: 'Drop-leaf teak saloon table beside the mast post, full-length sea-berths, bulkhead cabin heater & 300L keel-sump freshwater tank.',
+      es: 'Techo interior abovedado con baos de teca, portillos de bronce, mesa abatible, estanterías curvas y tanque de agua bajo el suelo.',
+      eu: 'Tekazko habedun sabai gangatua, brontzezko portilloak, mahai tolesgarria, apal kurbatuak eta zolako ur-depositua.',
+      en: 'Vaulted Herreshoff deckhead with teak beams, oval bronze portlights, drop-leaf saloon table, settees, curved stowage shelves & bilge water tank.',
     },
-    theta: 0.22,
-    phi: 1.12,
-    radius: 3.8,
-    targetX: 0.55,
-    targetY: 0.24,
+    theta: 0.14,
+    phi: 1.32,
+    radius: 3.7,
+    targetX: 0.45,
+    targetY: 0.52,
     targetZ: 0,
   },
   {
     id: 'galley',
     label: { es: '04 · Cocina Basculante', eu: '04 · Sukalde Baskulatzailea', en: '04 · Offshore Galley' },
     detail: {
-      es: 'Cocina en L a babor con fogón-horno cardán inoxidable, barra de protección, fregadero con bomba manual de bronce y nevera.',
-      eu: 'Ababorreko L-sukaldea cardan labearekin, brontzezko eskuzko ur-ponpa harraskarekin eta hozkailu isolatuarekin.',
-      en: 'Port L-galley with gimballed 2-burner stainless stove & oven, crash bar, deep sink with manual brass water pump & icebox.',
+      es: 'Cocina en L ceñida al casco a babor con fogón cardán, fregadero y tubería de agua dulce ajustada a la curva del casco.',
+      eu: 'Ababorreko kroskora itsatsitako L-sukaldea cardan labearekin, harraskarekin eta kroskoaren kurba jarraitzen duen ur-hodiarekin.',
+      en: 'Port L-galley tucked close to the hull with gimballed 2-burner stove, crash bar, stainless sink & hull-hugging brass hand-pump water line.',
     },
-    theta: 0.26,
-    phi: 1.14,
+    theta: 0.18,
+    phi: 1.3,
     radius: 3.2,
-    targetX: -0.85,
-    targetY: 0.42,
+    targetX: -0.82,
+    targetY: 0.56,
     targetZ: -0.35,
   },
   {
     id: 'nav',
     label: { es: '05 · Cartas y Radio SSB', eu: '05 · Kartak eta SSB Irratia', en: '05 · Chart & SSB Radio' },
     detail: {
-      es: 'Mesa de cartas a estribor con carta náutica en papel, caja de sextante, luz roja nocturna, radio HF/SSB, VHF, reloj y barómetro.',
-      eu: 'Istriborreko karta-mahaia paperezko kartarekin, sextantearekin, gaueko argi gorriarekin eta HF/SSB + VHF irratiekin.',
-      en: 'Starboard chart table with paper ocean chart, teak sextant box, red night lamp, HF/SSB & VHF radios, brass clock & barometer.',
+      es: 'Mesa de cartas compacta a estribor con consola vertical de radio HF/SSB y VHF hasta el casco, reloj, barómetro y luz roja.',
+      eu: 'Istriborreko karta-mahai trinkoa eta kroskoraino doan HF/SSB + VHF irrati-kontsola bertikala, erlojua eta barometroa.',
+      en: 'Compact starboard chart desk & full-depth hull-conforming HF/SSB + VHF radio console, brass clock, barometer & red night lamp.',
     },
-    theta: -0.32,
-    phi: 1.12,
-    radius: 3.0,
-    targetX: -0.82,
-    targetY: 0.48,
+    theta: -0.24,
+    phi: 1.28,
+    radius: 3.1,
+    targetX: -0.8,
+    targetY: 0.58,
     targetZ: 0.48,
   },
   {
     id: 'engine',
-    label: { es: '06 · Escalera y Motor', eu: '06 · Eskailera eta Motorra', en: '06 · Stairs & Diesel' },
+    label: { es: '06 · 3 Puertas, Camarotes y Motor', eu: '06 · 3 Ateak, Ganberak eta Motorra', en: '06 · 3 Doors, Aft Cabins & Diesel' },
     detail: {
-      es: 'Escalera de teca con pasamanos de bronce, motor diésel marino de 3 cilindros, eje a hélice, tanque de gasoil (220 L) y baterías.',
-      eu: 'Tekazko eskailera, 3 zilindroko itsas diesel motorra, helizearen ardatza, 220 L-ko erregai-depositua eta bateriak.',
-      en: 'Teak companionway stairs, 3-cylinder marine diesel engine, stainless shaft & stuffing box, 220L fuel tank, AGM batteries & quarter berth.',
+      es: 'Mamparo de 3 puertas: dos camarotes individuales de popa con puertas de pie flanqueando la sala central aislada del motor diésel y gasoil.',
+      eu: '3 ateko trenkada: zutik sartzeko popako bi banakako ganbera, erdiko diesel motor eta erregai gela isolatuaren alboetan.',
+      en: '3-door aft bulkhead: twin standing walk-through single-bed aft cabins flanking the isolated central 3-cylinder marine diesel & fuel bay.',
     },
-    theta: 0.34,
-    phi: 1.14,
-    radius: 3.9,
-    targetX: -2.05,
-    targetY: 0.22,
+    theta: 0.22,
+    phi: 1.3,
+    radius: 4.0,
+    targetX: -2.0,
+    targetY: 0.48,
     targetZ: 0,
   },
 ];
@@ -892,17 +892,18 @@ export function Yacht3DAssembly({
       built.interiorLinerGroup.scale.copy(built.hullGroup.scale);
       built.interiorLinerGroup.visible = built.hullGroup.visible && (deckP < 0.995 || exp > 0.01 || cut > 0.01);
 
-      built.deckGroup.visible = deckP > 0.01 && cut < 0.85;
-      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 2.2 + cut * 2.6;
+      // Keep port deck, port cabin trunk windows, and full vaulted interior ceiling IN PLACE during Cross-Section!
+      built.deckGroup.visible = deckP > 0.01;
+      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 2.2;
 
       const hwP = stage(p, 'hardware');
-      built.hardwareGroup.visible = hwP > 0.01 && cut < 0.85;
-      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 4.0 + cut * 2.6;
+      built.hardwareGroup.visible = hwP > 0.01 && cut < 0.55;
+      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 4.0 + cut * 2.2;
 
       const steerP = stage(p, 'steering');
       built.steeringGroup.visible = steerP > 0.01;
       underwater.position.set(-exp * 1.8, -(1 - steerP) * 2.4, 0);
-      tiller.userData.offsetY = (1 - steerP) * 1.6 + exp * 2.2 + cut * 2.6;
+      tiller.userData.offsetY = (1 - steerP) * 1.6 + exp * 2.2;
       vane.position.x = -(1 - steerP) * 2.6 - exp * 2.6 + vane.userData.baseX;
 
       const rigP = stage(p, 'rig');
@@ -919,7 +920,7 @@ export function Yacht3DAssembly({
         m.opacity = 0.35 * (1 - seaP);
       });
       blueprintGrid.visible = seaP < 0.96;
-      interiorFill.intensity = 1.65 * (1 - seaP * 0.8) + cut * 1.2;
+      interiorFill.intensity = 1.65 * (1 - seaP * 0.8) + cut * 2.2;
 
       const speed = mood.speed * seaP;
       travel += speed * dt;
@@ -1057,11 +1058,11 @@ export function Yacht3DAssembly({
       setActiveRoom(null);
       if (assembly < 0.85) setAssembly(0.9);
       orbitTargetRef.current = {
-        theta: 0.24,
-        phi: 1.18,
-        radius: 9.2,
-        targetX: 0.45,
-        targetY: 0.32,
+        theta: 0.14,
+        phi: 1.32,
+        radius: 8.6,
+        targetX: 0.25,
+        targetY: 0.56,
         targetZ: 0,
       };
       return;
@@ -1373,11 +1374,11 @@ export function Yacht3DAssembly({
                           setActivePreset('interior');
                           if (assembly < 0.85) setAssembly(0.9);
                           orbitTargetRef.current = {
-                            theta: 0.24,
-                            phi: 1.18,
-                            radius: 9.2,
-                            targetX: 0.45,
-                            targetY: 0.32,
+                            theta: 0.14,
+                            phi: 1.32,
+                            radius: 8.6,
+                            targetX: 0.25,
+                            targetY: 0.56,
                             targetZ: 0,
                           };
                         } else {
