@@ -735,6 +735,7 @@ export function Yacht3DAssembly({
         rudder,
         apparentWind: -0.8 + 0.06 * Math.sin(elapsed * 0.7),
         gust,
+        travel,
         showSheets: exp < 0.05,
       });
 

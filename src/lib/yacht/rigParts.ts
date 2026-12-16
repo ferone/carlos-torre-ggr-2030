@@ -25,6 +25,8 @@ export interface YachtAnimateInput {
   /** Direction the apparent wind blows toward, as a rotation.y for objects streaming along -X. */
   apparentWind: number;
   gust: number;
+  /** Cumulative distance sailed through the water (m), drives freewheeling propeller autorotation. */
+  travel: number;
   /** Sheets are hidden while the blueprint is exploded. */
   showSheets: boolean;
 }
@@ -194,6 +196,7 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
     steeringGroup,
     parts: { underwater, tiller, vane } as SteeringParts,
     rudderPivot,
+    prop,
     wheelSpokes,
     vanePivot,
     aux,
@@ -524,6 +527,8 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       // Windex points into the apparent wind; vane paddle feathers in it
       windex.rotation.y = f.apparentWind;
       steer.vanePivot.rotation.y = f.apparentWind + 0.05 * Math.sin(f.time * 1.3);
+      // Freewheeling propeller autorotates smoothly with water flow past the hull (gearbox in neutral under sail)
+      steer.prop.rotation.x = f.travel * 5.2;
       steer.rudderPivot.rotation.y = f.rudder;
       if (steer.wheelSpokes) {
         steer.wheelSpokes.rotation.x = f.rudder * 3.2;
