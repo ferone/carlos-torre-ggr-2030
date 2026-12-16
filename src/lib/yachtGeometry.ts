@@ -150,7 +150,6 @@ export function buildComplexYacht(
     waterHalfBeam: mid.halfBeam * 0.85,
     animate(input) {
       rig.animate(input);
-      hw.animate(input.time, input.apparentWind, input.gust);
     },
     disposables: { geometries: kit.geometries, materials: kit.materials, textures: kit.textures },
   };

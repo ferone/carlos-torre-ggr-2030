@@ -4,7 +4,7 @@ import type { DeckLayout } from './deckParts';
 import type { HardwareAssembly } from './hardwareParts';
 import { type YachtKit, placeRod, v3 } from './kit';
 import { AnimatedSail, computeSailPlanarFrame } from './sails';
-import { createDacronBumpTexture, createPlainDacronTexture } from './textures';
+import { createDacronBumpTexture, createEnsignTexture, createPlainDacronTexture } from './textures';
 import type { SailBrandingMeta, SailTriangleUV } from './types';
 
 export interface YachtAnimateInput {
@@ -309,6 +309,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   // Mizzen (Endurance 35 Ketch: stepped aft of cockpit & FORWARD of rudder stock) or backstay (Cape George 36 Cutter)
   const stern = hullSectionAt(model, 0.004);
   let mizzen: { x: number; base: number; top: number; boomY: number; boomLen: number } | null = null;
+  let ensignAnchor: THREE.Vector3;
   if (!isCG) {
     // True Ketch geometry: mx (-3.60m) is aft of cockpit (-3.31m) and FORWARD of rudder stock (-4.16m)
     const mx = lay.cockpitAftX - 0.28;
@@ -332,9 +333,42 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
     });
     // Triatic stay linking main masthead to mizzen masthead
     kit.rod(v3(mastX - 0.05, topY - 0.1, 0), v3(mx + 0.04, mBase + mH - 0.05, 0), 0.007, mats.wire, rigGroup);
+    // Tie Spanish ensign directly onto the starboard mizzen backstay wire (no stern flagstaff)
+    const mBackBot = v3(stern.x + 0.12, stern.sheerY + 0.04, 0.16);
+    const mBackTop = v3(mx, mBase + mH - 0.05, 0);
+    ensignAnchor = mBackBot.clone().lerp(mBackTop, 0.34);
   } else {
-    kit.rod(v3(mastX - 0.06, topY - 0.05, 0), v3(stern.x + 0.06, stern.sheerY + 0.05, 0), 0.009, mats.wire, rigGroup);
+    const backTop = v3(mastX - 0.06, topY - 0.05, 0);
+    const backBot = v3(stern.x + 0.06, stern.sheerY + 0.05, 0);
+    kit.rod(backTop, backBot, 0.009, mats.wire, rigGroup);
+    // Tie Spanish ensign directly onto the main backstay wire (classic offshore ocean setup, no stick)
+    ensignAnchor = backBot.clone().lerp(backTop, 0.22);
   }
+
+  // Animated Spanish ensign seized directly onto the backstay wire
+  const ensignTex = kit.tex(createEnsignTexture());
+  const ensignMat = kit.mat(new THREE.MeshStandardMaterial({ map: ensignTex, roughness: 0.8, side: THREE.DoubleSide }));
+  const ensignGeom = kit.geom(new THREE.PlaneGeometry(0.46, 0.3, 12, 4));
+  ensignGeom.translate(-0.23, 0, 0);
+  const ensignBase = Float32Array.from(ensignGeom.attributes.position.array as Float32Array);
+  const ensignMesh = new THREE.Mesh(ensignGeom, ensignMat);
+  ensignMesh.castShadow = true;
+  const ensignPivot = new THREE.Group();
+  ensignPivot.position.copy(ensignAnchor);
+  ensignPivot.add(ensignMesh);
+  // Two stainless halyard shackles/seizings clamping the hoist onto the backstay wire
+  ([-0.13, 0.13] as const).forEach((dy) => {
+    const seizing = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.015, 0.015, 0.024, 10)), mats.stainless, ensignPivot, false);
+    seizing.position.set(0, dy, 0);
+  });
+  rigGroup.add(ensignPivot);
+
+  // Mast-base bronze turning blocks for halyards & boom-led mainsheet
+  const mastBasePort = v3(mastX - 0.08, baseY + 0.055, -0.14);
+  const mastBaseStbd = v3(mastX - 0.08, baseY + 0.055, 0.14);
+  ([mastBasePort, mastBaseStbd] as const).forEach((p) => {
+    kit.box(0.08, 0.05, 0.05, mats.bronze, rigGroup, p.x, p.y, p.z);
+  });
 
   // Masthead: windex + tricolour
   const windex = new THREE.Group();
@@ -486,21 +520,57 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
     );
   }
 
-  // Running rigging (dynamic): mainsheet, headsail sheets
+  // ── Running rigging (dynamic): realistic multi-leg sheets to all 4 cockpit winches + coachroof halyard/mainsheet winches ──
   const lineGeom = kit.geom(new THREE.CylinderGeometry(1, 1, 1, 5));
+  const runningLines: THREE.Object3D[] = [];
   const mkLine = (m: THREE.Material) => {
     const l = new THREE.Mesh(lineGeom, m);
     sailsGroup.add(l);
+    runningLines.push(l);
     return l;
   };
-  const mainsheet = mkLine(mats.rope);
-  const yankeeSheet = mkLine(mats.ropeRed);
-  const staysailSheet = mkLine(mats.rope);
-  const mizzenSheet = mizzen ? mkLine(mats.rope) : null;
+  const mkChain = (count: number, m: THREE.Material) => Array.from({ length: count }, () => mkLine(m));
+
+  // Bronze mainsheet blocks (4:1 purchase): upper double block at boom end + lower sliding traveller car block
+  const boomBlock = kit.box(0.08, 0.09, 0.06, mats.bronze, sailsGroup);
+  const travCarBlock = kit.box(0.09, 0.075, 0.07, mats.bronze, sailsGroup);
+  runningLines.push(boomBlock, travCarBlock);
+
+  const mainsheetFalls = mkChain(4, mats.rope); // 4-part tackle between boom block & traveller car
+  const mainsheetTail = mkChain(5, mats.rope); // Boom end -> gooseneck -> mast base stbd -> organizer -> clutch -> stbd coachroof winch
+  const mainHalyard = mkChain(4, mats.rope); // Mast head -> mast base port -> organizer -> clutch -> port coachroof winch
+
+  // Yankee / Genoa working (lee) + lazy (windward) sheets -> BOTH Primary (forward) coaming winches
+  const yankeeWorkLegs = mkChain(3, mats.ropeRed); // clew -> lee track car -> lee primary winch -> cockpit tail
+  const yankeeLazyLegs = mkChain(4, mats.ropeRed); // clew -> bow stay pass -> windward track car -> windward primary winch -> cockpit tail
+
+  // Cutter Staysail working (lee) + lazy (windward) sheets -> BOTH Secondary (aft) coaming winches
+  const staysailWorkLegs = mkChain(4, mats.rope); // clew -> lee inner track -> coaming lead -> lee secondary winch -> cockpit tail
+  const staysailLazyLegs = mkChain(4, mats.rope); // clew -> windward inner track -> coaming lead -> windward secondary winch -> cockpit tail
+
+  // Endurance 35 Ketch: 2:1 mizzen sheet tackle + stern lead to cockpit cleat
+  const mizzenSheetLegs = mizzen ? mkChain(3, mats.rope) : null;
+
+  const placePolyline = (segments: THREE.Mesh[], pts: THREE.Vector3[], radius: number) => {
+    for (let i = 0; i < segments.length; i++) {
+      placeRod(segments[i], pts[i], pts[i + 1], radius);
+    }
+  };
 
   const tmpA = new THREE.Vector3();
   const tmpB = new THREE.Vector3();
+  const tmpGoose = new THREE.Vector3();
+  const tmpTrav = new THREE.Vector3();
+  const tmpLazyBow = new THREE.Vector3();
+  const tmpFallTop = new THREE.Vector3();
+  const tmpFallBot = new THREE.Vector3();
+  const tmpMizA = new THREE.Vector3();
+  const tmpMizB = new THREE.Vector3();
   const boomEndLocal = v3(-boomLen + 0.08, -0.06, 0);
+  const boomGooseLocal = v3(-0.06, -0.08, 0);
+  const ensignPos = ensignGeom.attributes.position as THREE.BufferAttribute;
+  const ensignArr = ensignPos.array as Float32Array;
+  const rt = hw.routing;
 
   return {
     rigGroup,
@@ -532,20 +602,110 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       placeRod(toppingLift, tmpA, tmpB.set(mastX - 0.05, topY - 0.05, 0), 0.004);
 
       const sheetsOn = f.showSheets && f.hoist > 0.6;
-      mainsheet.visible = sheetsOn;
-      yankeeSheet.visible = sheetsOn;
-      staysailSheet.visible = sheetsOn;
-      if (mizzenSheet) mizzenSheet.visible = sheetsOn;
+      runningLines.forEach((obj) => {
+        obj.visible = sheetsOn;
+      });
+
       if (sheetsOn) {
-        placeRod(mainsheet, tmpA, tmpB.set(hw.travellerX, hw.travellerY + 0.03, THREE.MathUtils.clamp(tmpA.z * 0.75, -0.55, 0.55)), 0.009);
-        const fy = hw.fairleads[0];
-        placeRod(yankeeSheet, yankee.clewPoint, tmpB.set(fy.x, fy.y, lee * fy.z), 0.008);
-        const fs = hw.fairleads[1];
-        placeRod(staysailSheet, staysail.clewPoint, tmpB.set(fs.x, fs.y, lee * fs.z), 0.008);
-        if (mizzenSheet && mizzenSail && mizzen) {
-          placeRod(mizzenSheet, mizzenSail.clewPoint, tmpB.set(stern.x + 0.25, stern.sheerY + 0.1, 0), 0.007);
+        const leeKey: 'port' | 'stbd' = lee < 0 ? 'port' : 'stbd';
+        const windKey: 'port' | 'stbd' = lee < 0 ? 'stbd' : 'port';
+
+        // 1. 4:1 Mainsheet tackle between boom-end double block and sliding traveller car
+        tmpTrav.set(hw.travellerX, hw.travellerY + 0.04, THREE.MathUtils.clamp(tmpA.z * 0.75, -0.55, 0.55));
+        boomBlock.position.copy(tmpA).add(v3(0, -0.05, 0));
+        travCarBlock.position.copy(tmpTrav);
+        const fallOffsets = [-0.024, -0.008, 0.008, 0.024];
+        fallOffsets.forEach((off, idx) => {
+          tmpFallTop.set(boomBlock.position.x + off * 0.5, boomBlock.position.y - 0.035, boomBlock.position.z + off);
+          tmpFallBot.set(tmpTrav.x + off * 0.5, tmpTrav.y + 0.035, tmpTrav.z + off);
+          placeRod(mainsheetFalls[idx], tmpFallTop, tmpFallBot, 0.0065);
+        });
+
+        // Mainsheet hauling line routed forward under boom -> gooseneck -> mast base stbd -> organizer -> clutch -> stbd coachroof winch
+        tmpGoose.copy(boomGooseLocal).applyMatrix4(boomPivot.matrix);
+        placePolyline(
+          mainsheetTail,
+          [boomBlock.position, tmpGoose, mastBaseStbd, rt.organizer.stbd, rt.clutch.stbd, rt.coachroofWinch.stbd],
+          0.0075
+        );
+
+        // 2. Main halyard routed down mast -> mast base port -> organizer -> clutch -> port coachroof winch
+        tmpB.set(mastX - 0.08, main.headPoint.y, -0.07);
+        placePolyline(
+          mainHalyard,
+          [tmpB, mastBasePort, rt.organizer.port, rt.clutch.port, rt.coachroofWinch.port],
+          0.007
+        );
+
+        // 3. Yankee / Genoa sheets (red braid) -> Primary (forward) cockpit coaming winches
+        placePolyline(
+          yankeeWorkLegs,
+          [
+            yankee.clewPoint,
+            rt.yankeeTrack[leeKey],
+            rt.primaryWinch[leeKey],
+            leeKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
+          ],
+          0.0085
+        );
+        // Lazy (windward) Yankee sheet sweeps cleanly around the fore-stay to the windward track & primary winch
+        tmpLazyBow.set(cutterFoot.x - 0.55, 1.95, -lee * 0.58);
+        placePolyline(
+          yankeeLazyLegs,
+          [
+            yankee.clewPoint,
+            tmpLazyBow,
+            rt.yankeeTrack[windKey],
+            rt.primaryWinch[windKey],
+            windKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
+          ],
+          0.0072
+        );
+
+        // 4. Cutter Staysail sheets (cream braid) -> Secondary (aft) cockpit coaming winches
+        placePolyline(
+          staysailWorkLegs,
+          [
+            staysail.clewPoint,
+            rt.staysailTrack[leeKey],
+            rt.coamingLead[leeKey],
+            rt.secondaryWinch[leeKey],
+            leeKey === 'port' ? rt.cockpitTail.portSecondary : rt.cockpitTail.stbdSecondary,
+          ],
+          0.008
+        );
+        placePolyline(
+          staysailLazyLegs,
+          [
+            staysail.clewPoint,
+            rt.staysailTrack[windKey],
+            rt.coamingLead[windKey],
+            rt.secondaryWinch[windKey],
+            windKey === 'port' ? rt.cockpitTail.portSecondary : rt.cockpitTail.stbdSecondary,
+          ],
+          0.0068
+        );
+
+        // 5. Endurance 35 Ketch 2:1 Mizzen sheet tackle + forward tail to aft cockpit edge
+        if (mizzenSheetLegs && mizzenSail && mizzen) {
+          tmpMizA.set(stern.x + 0.25, stern.sheerY + 0.08, -0.02);
+          tmpMizB.set(stern.x + 0.25, stern.sheerY + 0.08, 0.02);
+          placeRod(mizzenSheetLegs[0], mizzenSail.clewPoint, tmpMizA, 0.0065);
+          placeRod(mizzenSheetLegs[1], mizzenSail.clewPoint, tmpMizB, 0.0065);
+          placeRod(mizzenSheetLegs[2], tmpMizB, rt.secondaryWinch.stbd, 0.006);
         }
       }
+
+      // Animated Spanish ensign streaming from the backstay wire
+      ensignPivot.rotation.y = f.apparentWind;
+      for (let i = 0; i < ensignArr.length; i += 3) {
+        const x = ensignBase[i];
+        const frac = -x / 0.46;
+        ensignArr[i + 2] = ensignBase[i + 2] + frac * (0.045 + 0.03 * f.gust) * Math.sin(f.time * 9 + frac * 7 + ensignBase[i + 1] * 3);
+        ensignArr[i + 1] = ensignBase[i + 1] - frac * frac * 0.028;
+      }
+      ensignPos.needsUpdate = true;
+      ensignGeom.computeVertexNormals();
 
       // Windex points into the apparent wind; vane paddle feathers in it
       windex.rotation.y = f.apparentWind;
