@@ -1,4 +1,6 @@
-import type { LocalizedText } from '../lib/i18n';
+// Type-only on purpose: src/lib/i18n.ts value-imports this module, so a value
+// import in the other direction would create a runtime cycle.
+import type { Lang, LocalizedText } from '../lib/i18n';
 
 export interface MorphStage {
   id: number;
@@ -58,14 +60,37 @@ export interface SponsorshipBenefit {
   highlight: LocalizedText;
 }
 
+export type SupportingTierId =
+  | 'co-anchor-bbk'
+  | 'sail-partner'
+  | 'basque-cluster-supplier'
+  | 'cultural-institutional-partner';
+
 export interface SupportingTier {
-  id: string;
+  id: SupportingTierId;
   name: LocalizedText;
   badge: LocalizedText;
+  /** Cash amount, built from FUNDING_PLAN. Absent for the in-kind tier. */
+  price?: LocalizedText;
+  /** Short terms shown with the price, or instead of it for the in-kind tier. */
+  terms: LocalizedText;
+  /** How many of these partnerships exist, built from FUNDING_PLAN. Absent when not limited. */
+  availability?: LocalizedText;
+  /** One line for lists and the inquiry form: "price · terms", or the terms alone. */
   allocation: LocalizedText;
   summary: LocalizedText;
   deliverables: LocalizedText[];
-  accent: 'brass' | 'flare' | 'mist';
+  accent: 'brass' | 'chalk' | 'flare' | 'mist';
+}
+
+export interface FundingShare {
+  id: 'title' | 'principal' | 'sail';
+  label: LocalizedText;
+  amount: LocalizedText;
+  eur: number;
+  /** Share of FUNDING_PLAN.totalEur, in whole percent. */
+  pct: number;
+  share: LocalizedText;
 }
 
 export interface LineageChapter {
@@ -111,6 +136,69 @@ export const CAMPAIGN_META = {
   instagramUrl: 'https://www.instagram.com/carlosgoldenglobe/',
   youtubeUrl: 'https://www.youtube.com/@carlosgoldenglobe',
 };
+
+/**
+ * The funding plan. Every sponsorship price and count shown on the site is
+ * derived from this object: change a figure here and the tier cards, the
+ * budget block, the inquiry form, its summary and the print brief follow.
+ * Nautical-mile pledges are separate (NAUTICAL_MILE_MILESTONES).
+ */
+export const FUNDING_PLAN = {
+  /** What the campaign must raise in total. */
+  totalEur: 2_500_000,
+  /** Years of full-time campaign work that total pays for. */
+  years: 3,
+  /** Seasons of sea trials before the start. */
+  seaTrialSeasons: 3,
+  /** Tier 1 · Title alliance: the minimum asked ("from"). */
+  titleMinEur: 1_500_000,
+  /** Tier 2 · Co-anchor partner. */
+  principalEur: 500_000,
+  principalPositions: 1,
+  /** Tier 3 · Sail partners: amount for each position. */
+  sailPartnerEur: 100_000,
+  sailPartnerPositions: 5,
+  /** Tier 5 · Cultural, municipal and club partners. */
+  supportingMinEur: 10_000,
+  supportingMaxEur: 50_000,
+} as const;
+
+// Number notation, per language, as the copy in this file already writes it:
+// Spanish and English euro amounts group thousands with a comma, Basque with a
+// dot; Spanish and Basque write decimals with a comma ("1,2M"), English with a
+// point. Change a separator here and every amount on the site follows.
+const NUMBER_NOTATION: Record<Lang, { group: string; decimal: string }> = {
+  es: { group: '.', decimal: ',' },
+  eu: { group: '.', decimal: ',' },
+  en: { group: ',', decimal: '.' },
+};
+
+/**
+ * Formats a euro amount in the notation of the given language.
+ * 'full' writes every digit ("€1,234,000" in English); 'short' abbreviates
+ * from one million up ("€1.2M") and is meant for narrow labels.
+ */
+export function formatEur(amount: number, lang: Lang, style: 'full' | 'short' = 'full'): string {
+  const { group, decimal } = NUMBER_NOTATION[lang];
+  if (style === 'short' && amount >= 1_000_000) {
+    const millions = Math.round(amount / 100_000) / 10;
+    return `€${String(millions).replace('.', decimal)}M`;
+  }
+  return `€${String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, group)}`;
+}
+
+/** Builds a text in the three languages from one template. */
+function perLang(build: (lang: Lang) => string): LocalizedText {
+  return { es: build('es'), eu: build('eu'), en: build('en') };
+}
+
+function availabilityText(positions: number): LocalizedText {
+  return {
+    es: positions === 1 ? '1 plaza disponible' : `${positions} plazas disponibles`,
+    eu: positions === 1 ? 'Leku bakarra eskuragarri' : `${positions} leku eskuragarri`,
+    en: `${positions} available`,
+  };
+}
 
 export const BASQUE_LINEAGE: LineageChapter[] = [
   {
@@ -250,7 +338,7 @@ export const BASQUE_LINEAGE: LineageChapter[] = [
       en: 'Minnehaha Euskadi: The Third Chapter',
     },
     narrative: {
-      es: 'Frente a la electrónica satelital actual, la Golden Globe Race exige regresar al año original de 1968 a bordo de cascos clásicos anteriores a 1988. Si Carlos adquiere el campeón Cape George 36 Minnehaha (vencedor de la edición 2022–23), respetar su nombre histórico sumando Euskadi —Minnehaha Euskadi— reactiva con enorme elegancia y eficiencia presupuestaria la llama encendida en 1993.',
+      es: 'Frente a la electrónica satelital actual, la Golden Globe Race exige regresar al año original de 1968 a bordo de cascos clásicos anteriores a 1988. Si Carlos adquiere el campeón Cape George 36 Minnehaha (vencedor de la edición 2022–23), respetar su nombre histórico sumando Euskadi —Minnehaha Euskadi— reactiva con enorme elegancia la llama encendida en 1993.',
       eu: 'Gaur egungo satelite-elektronikaren aurrean, Golden Globe Racek 1968ko arau garbietara itzultzea eskatzen du, 1988 aurreko diseinuko krosko klasikoetan. 2022–23ko garaile izandako Cape George 36 Minnehaha ontzia eskuratuz gero, bere izen historikoa errespetatu eta Euskadi gehituz —Minnehaha Euskadi—, 1993ko sugarra berpizten da.',
       en: 'Unlike modern satellite-routed foils, the Golden Globe Race locks onboard technology back to 1968 inside pre-1988 full-keel yachts. Pairing a proven hull like champion Cape George 36 Minnehaha with Euskadi—Minnehaha Euskadi—honors maritime tradition while reigniting the 1993 spark for a global audience.',
     },
@@ -1228,24 +1316,24 @@ export const ODYSSEY_BENEFITS: SponsorshipBenefit[] = [
   },
 ];
 
-export const SUPPORTING_TIERS: SupportingTier[] = [
+const CO_ANCHOR_TIER_NAME: LocalizedText = {
+  es: 'Co-Patrono “Modelo BBK”',
+  eu: 'Ko-Babesle “BBK Eredua”',
+  en: 'Co-Anchor Partner (“BBK Model”)',
+};
+
+const SUPPORTING_TIER_DEFS: Array<Omit<SupportingTier, 'allocation'>> = [
   {
     id: 'co-anchor-bbk',
-    name: {
-      es: 'Co-Patrono “Modelo BBK”',
-      eu: 'Ko-Babesle “BBK Eredua”',
-      en: 'Co-Anchor Partner (“BBK Model”)',
-    },
+    name: CO_ANCHOR_TIER_NAME,
     badge: {
       es: 'ALIANZA HISTÓRICA 1993',
-      eu: '1993KO ALIANTZA BERRITUA',
-      en: 'RENEWED 1993 ALLIANCE',
+      eu: '1993KO ALIANTZA HISTORIKOA',
+      en: 'HISTORIC 1993 ALLIANCE',
     },
-    allocation: {
-      es: '€50,000 – €95,000 · Co-Denominación',
-      eu: '€50.000 – €95.000 · Ko-Izena',
-      en: '€50,000 – €95,000 · Co-Naming',
-    },
+    price: perLang((lang) => formatEur(FUNDING_PLAN.principalEur, lang)),
+    terms: { es: 'Co-Denominación', eu: 'Ko-Izena', en: 'Co-Naming' },
+    availability: availabilityText(FUNDING_PLAN.principalPositions),
     summary: {
       es: 'Al igual que BBK acompañó al Gobierno Vasco en el Euskadi Europa 93 BBK, una fundación, entidad financiera o grupo tractor vasco comparte protagonismo en casco y relato.',
       eu: '1993an BBK-k Eusko Jaurlaritzarekin egin bezala, euskal fundazio edo talde industrial batek protagonismoa partekatzen du kroskoan eta kontakizunean.',
@@ -1256,6 +1344,11 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
         es: 'Presencia co-titular en aletas del casco y traje oceánico del patrón',
         eu: 'Kroskoaren atzealdean eta patroiaren ekipoan baterako presentzia',
         en: 'Co-headline placement on aft hull quarters & skipper ocean foulies',
+      },
+      {
+        es: 'Contenido de marca compartida durante toda la campaña: refit, pruebas de mar y regata',
+        eu: 'Marka partekatuko edukia kanpaina osoan: refita, itsas probak eta lasterketa',
+        en: 'Co-branded content throughout the campaign: refit, sea trials and race',
       },
       {
         es: 'Ciclo conjunto de conferencias y actos en Itsasmuseum Bilbao / Donostia',
@@ -1276,6 +1369,52 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
     accent: 'brass',
   },
   {
+    id: 'sail-partner',
+    name: {
+      es: 'Socio de Vela',
+      eu: 'Bela Bazkidea',
+      en: 'Sail Partner',
+    },
+    badge: {
+      es: 'VELAMEN',
+      eu: 'BELAK',
+      en: 'SAIL WARDROBE',
+    },
+    price: perLang((lang) => formatEur(FUNDING_PLAN.sailPartnerEur, lang)),
+    terms: { es: 'Por Socio', eu: 'Bazkide Bakoitzeko', en: 'Per Partner' },
+    availability: availabilityText(FUNDING_PLAN.sailPartnerPositions),
+    // The sail-logo promise has not been checked against the Notice of Race:
+    // every sentence that makes it must keep the organiser's-rules condition.
+    summary: {
+      es: 'El logotipo del socio va en una de las velas del barco, además de la vela mayor de la Alianza Título y nunca en su lugar, sujeto a las normas de publicidad del organizador de la regata. Se ve en la cobertura de la salida y la llegada, en las imágenes de cine y dron y en los contenidos propios de la campaña.',
+      eu: 'Bazkidearen logoa ontziaren beletako batean doa, Izenburu Aliantzaren bela nagusiaz gain eta inoiz ez haren ordez, lasterketaren antolatzailearen publizitate-arauen mende. Irteerako eta helmugako estalduran, zinema- eta drone-irudietan eta kanpainaren beraren edukietan ikusten da.',
+      en: 'The partner’s logo is carried on one of the boat’s sails, in addition to the Title Alliance’s mainsail and never replacing it, subject to the race organiser’s advertising rules. It is seen in the start and finish coverage, in film and drone footage and in the campaign’s own content.',
+    },
+    deliverables: [
+      {
+        es: 'Logotipo en una vela: vela de proa, trinqueta o vela de portantes, en la posición acordada con la campaña, sujeto a las normas de publicidad del organizador de la regata',
+        eu: 'Logoa bela batean: brankako bela, trinketa edo popako haizerako bela, kanpainarekin adostutako kokapenean, lasterketaren antolatzailearen publizitate-arauen mende',
+        en: 'Logo on one sail: a headsail, the staysail or a downwind sail, in a position agreed with the campaign, subject to the race organiser’s advertising rules',
+      },
+      {
+        es: 'Logotipo y ficha del socio en la web y las redes sociales de la campaña',
+        eu: 'Logoa eta bazkidearen fitxa kanpainaren webgunean eta sare sozialetan',
+        en: 'Logo and partner profile on the campaign website and social channels',
+      },
+      {
+        es: 'Invitaciones a la hospitalidad de la campaña en la salida y la llegada, en Les Sables-d’Olonne',
+        eu: 'Kanpainaren harrera-ekitaldietarako gonbidapenak Les Sables-d’Olonneko irteeran eta helmugan',
+        en: 'Invitations to the campaign’s hospitality at the start and finish in Les Sables-d’Olonne',
+      },
+      {
+        es: 'Derecho a usar una selección de fotografía y vídeo de la campaña en la comunicación propia del socio',
+        eu: 'Kanpainako argazki eta bideo sorta bat bazkidearen beraren komunikazioan erabiltzeko eskubidea',
+        en: 'Right to use a selection of campaign photography and film in the partner’s own communications',
+      },
+    ],
+    accent: 'chalk',
+  },
+  {
     id: 'basque-cluster-supplier',
     name: {
       es: 'Proveedor Oficial Clúster Naval Vasco',
@@ -1287,7 +1426,7 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
       eu: 'KATEGORIA ESKLUSIBOA',
       en: 'CATEGORY EXCLUSIVITY',
     },
-    allocation: {
+    terms: {
       es: 'Equipamiento Técnico / Suministros + Activación',
       eu: 'Ekipamendu Teknikoa / Hornidura + Aktibazioa',
       en: 'Equipment, Sails, Gear or Nutrition + Activation',
@@ -1333,11 +1472,11 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
       eu: 'LURRALDE SAREA EUSKADI',
       en: 'BASQUE NETWORK TIER',
     },
-    allocation: {
-      es: '€5,000 – €20,000 / Convenio Institucional',
-      eu: '€5.000 – €20.000 / Erakunde Hitzarmena',
-      en: '€5,000 – €20,000 / Institutional Accord',
-    },
+    price: perLang(
+      (lang) =>
+        `${formatEur(FUNDING_PLAN.supportingMinEur, lang)} – ${formatEur(FUNDING_PLAN.supportingMaxEur, lang)}`
+    ),
+    terms: { es: 'Convenio Institucional', eu: 'Erakunde Hitzarmena', en: 'Institutional Accord' },
     summary: {
       es: 'Diseñado para puertos históricos, ayuntamientos costeros, clubes náuticos y entidades culturales que deseen formar parte oficial de la gesta y acoger al barco tras el refit.',
       eu: 'Portu historiko, kostaldeko udal, klub nautiko eta kultur elkarteentzat pentsatua, zeharkaldian eta aurkezpenetan parte hartzeko.',
@@ -1366,6 +1505,85 @@ export const SUPPORTING_TIERS: SupportingTier[] = [
       },
     ],
     accent: 'mist',
+  },
+];
+
+export const SUPPORTING_TIERS: SupportingTier[] = SUPPORTING_TIER_DEFS.map((tier) => {
+  const { price, terms } = tier;
+  return {
+    ...tier,
+    allocation: price ? perLang((lang) => `${price[lang]} · ${terms[lang]}`) : terms,
+  };
+});
+
+const fundingShare = (
+  id: FundingShare['id'],
+  eur: number,
+  label: LocalizedText,
+  amount: LocalizedText
+): FundingShare => {
+  const pct = Math.round((eur / FUNDING_PLAN.totalEur) * 100);
+  // Percent notation as this file already writes it: "30%" in Spanish and English, "%30" in Basque.
+  return { id, eur, label, amount, pct, share: { es: `${pct}%`, eu: `%${pct}`, en: `${pct}%` } };
+};
+
+/** The three parts that add up to FUNDING_PLAN.totalEur, in the order they are drawn. */
+export const FUNDING_SHARES: FundingShare[] = [
+  fundingShare(
+    'title',
+    FUNDING_PLAN.titleMinEur,
+    { es: 'Alianza Título', eu: 'Izenburu Aliantza', en: 'Title Alliance' },
+    {
+      es: `desde ${formatEur(FUNDING_PLAN.titleMinEur, 'es')}`,
+      eu: `gutxienez ${formatEur(FUNDING_PLAN.titleMinEur, 'eu')}`,
+      en: `from ${formatEur(FUNDING_PLAN.titleMinEur, 'en')}`,
+    }
+  ),
+  fundingShare(
+    'principal',
+    FUNDING_PLAN.principalEur,
+    CO_ANCHOR_TIER_NAME,
+    perLang((lang) => formatEur(FUNDING_PLAN.principalEur, lang))
+  ),
+  fundingShare(
+    'sail',
+    FUNDING_PLAN.sailPartnerPositions * FUNDING_PLAN.sailPartnerEur,
+    { es: 'Socios de Vela', eu: 'Bela Bazkideak', en: 'Sail Partners' },
+    perLang((lang) => `${FUNDING_PLAN.sailPartnerPositions} × ${formatEur(FUNDING_PLAN.sailPartnerEur, lang)}`)
+  ),
+];
+
+// The three commitments must add up to the campaign total. Change them together.
+if (FUNDING_SHARES.reduce((sum, part) => sum + part.eur, 0) !== FUNDING_PLAN.totalEur) {
+  console.warn('FUNDING_PLAN: title, co-anchor and sail-partner amounts do not add up to totalEur.');
+}
+
+/** What the budget pays for. Categories only: the owner has given no split by category. */
+export const BUDGET_COVERS: LocalizedText[] = [
+  {
+    es: 'La compra del barco y su puesta a punto: refit, aparejo, velas y equipo de seguridad',
+    eu: 'Ontzia erostea eta hobetzea: refita, aparailua, belak eta segurtasun-ekipamendua',
+    en: 'Buying the boat and upgrading her: refit, rig, sails and safety equipment',
+  },
+  {
+    es: `${FUNDING_PLAN.seaTrialSeasons} temporadas de pruebas de mar: probar y volver a probar antes de la salida`,
+    eu: `${FUNDING_PLAN.seaTrialSeasons} denboraldi itsas probetan: probatu eta berriro probatu irteeraren aurretik`,
+    en: `${FUNDING_PLAN.seaTrialSeasons} seasons of sea trials: testing and re-testing before the start`,
+  },
+  {
+    es: `El patrón dedicado a la campaña a tiempo completo durante ${FUNDING_PLAN.years} años`,
+    eu: `Patroia kanpainan lanaldi osoz, ${FUNDING_PLAN.years} urtez`,
+    en: `The skipper working on the campaign full time for ${FUNDING_PLAN.years} years`,
+  },
+  {
+    es: 'La inscripción en la regata, la logística y el relato de la campaña',
+    eu: 'Lasterketako izen-ematea, logistika eta kanpainaren kontakizuna',
+    en: 'Race entry, logistics and telling the story of the campaign',
+  },
+  {
+    es: 'Una reserva para imprevistos, porque un barco veterano y un recorrido de 30.000 millas siempre traen costes no previstos',
+    eu: 'Ezustekoetarako erreserba, ontzi zahar batek eta 30.000 miliako ibilbide batek beti dakartzatelako aurreikusi gabeko kostuak',
+    en: 'A contingency reserve, because an old boat and a 30,000-mile course always bring unplanned costs',
   },
 ];
 

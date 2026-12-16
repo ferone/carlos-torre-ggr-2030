@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { CAMPAIGN_META, ODYSSEY_BENEFITS, SUPPORTING_TIERS } from './data/campaignData';
+import {
+  BUDGET_COVERS,
+  CAMPAIGN_META,
+  FUNDING_SHARES,
+  ODYSSEY_BENEFITS,
+  SUPPORTING_TIERS,
+} from './data/campaignData';
+import { TITLE_INQUIRY_TIER, type InquiryTierId } from './data/inquiryTiers';
 import { t, UI_COPY, type Lang } from './lib/i18n';
 import { DEFAULT_GENOA_EMBLEM, SAMPLE_SPONSOR_EMBLEMS } from './lib/sponsorEmblems';
 import { DEFAULT_LOGO_OPTIONS, type LogoRenderOptions } from './lib/yachtGeometry';
@@ -28,16 +35,17 @@ export default function App() {
   const [genoaLogoName, setGenoaLogoName] = useState(DEFAULT_GENOA_EMBLEM.label);
   const [logoOptions, setLogoOptions] = useState<LogoRenderOptions>(DEFAULT_LOGO_OPTIONS);
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState('');
+  const [selectedTier, setSelectedTier] = useState<InquiryTierId>(TITLE_INQUIRY_TIER.id);
+  const [tierDetail, setTierDetail] = useState('');
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const openSponsorModal = (tierName?: string) => {
-    setSelectedTier(
-      tierName || `${t(UI_COPY.sponsorship.flagshipTitle, lang)} (€150k–€250k+)`
-    );
+  // Buttons that name no tier open the form on the title tier.
+  const openSponsorModal = (tierId: InquiryTierId = TITLE_INQUIRY_TIER.id, detail = '') => {
+    setSelectedTier(tierId);
+    setTierDetail(detail);
     setModalOpen(true);
   };
 
@@ -118,7 +126,8 @@ export default function App() {
       <SponsorInquiryModal
         lang={lang}
         isOpen={modalOpen}
-        initialTier={selectedTier}
+        initialTierId={selectedTier}
+        tierDetail={tierDetail}
         brandName={brandName}
         sponsorLogoDataUrl={sponsorLogoDataUrl}
         onBrandNameChange={setBrandName}
@@ -166,13 +175,35 @@ export default function App() {
           <div>
             <h2 className="font-bold text-sm mb-1">Audited Growth, Pre-1988/1968 Rules &amp; Tiers</h2>
             <p>
-              PR Value: €213M in 2022–23 (+30% vs 2018&apos;s $185M), 240,000 Les Sables visitors, 19M web views, plus 2026 live GGR Window surge. Budget: €150,000 – €250,000+ (+ AU$14k / AU$22k GGR fee).
+              PR Value: €213M in 2022–23 (+30% vs 2018&apos;s $185M), 240,000 Les Sables visitors, 19M web views, plus 2026 live GGR Window surge.
             </p>
+            <p className="mt-2">
+              <strong>
+                {t(UI_COPY.sponsorship.budget.eyebrow, lang)}: {t(UI_COPY.sponsorship.budget.total, lang)} ·{' '}
+                {t(UI_COPY.sponsorship.budget.duration, lang)}
+              </strong>
+            </p>
+            <ul className="list-disc pl-4 mt-1 space-y-1">
+              {FUNDING_SHARES.map((share) => (
+                <li key={share.id}>
+                  <strong>{t(share.label, lang)}:</strong> {t(share.amount, lang)} ({t(share.share, lang)})
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1">{t(UI_COPY.sponsorship.budget.topUpNote, lang)}</p>
+            <p className="mt-1">{t(UI_COPY.sponsorship.investmentNote, lang)}</p>
             <ul className="list-disc pl-4 mt-2 space-y-1">
               {SUPPORTING_TIERS.map((tier) => (
                 <li key={tier.id}>
                   <strong>{t(tier.name, lang)}:</strong> {t(tier.allocation, lang)}
+                  {tier.availability ? ` · ${t(tier.availability, lang)}` : ''}. {t(tier.deliverables[0], lang)}.
                 </li>
+              ))}
+            </ul>
+            <h2 className="font-bold text-sm mt-3 mb-1">{t(UI_COPY.sponsorship.budget.coversHeading, lang)}</h2>
+            <ul className="list-disc pl-4 space-y-1">
+              {BUDGET_COVERS.map((item) => (
+                <li key={item.en}>{t(item, lang)}</li>
               ))}
             </ul>
             <p className="mt-3">

@@ -10,13 +10,16 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CAMPAIGN_META, SUPPORTING_TIERS } from '../data/campaignData';
+import { CAMPAIGN_META, FUNDING_SHARES } from '../data/campaignData';
+import { INQUIRY_TIERS, TITLE_INQUIRY_TIER, type InquiryTierId } from '../data/inquiryTiers';
 import { t, UI_COPY, type Lang } from '../lib/i18n';
 
 interface SponsorInquiryModalProps {
   lang: Lang;
   isOpen: boolean;
-  initialTier: string;
+  initialTierId: InquiryTierId;
+  /** Detail for the tier the form was opened with, e.g. a nautical-mile pledge "250 NM (€2,500)". */
+  tierDetail?: string;
   brandName: string;
   sponsorLogoDataUrl?: string | null;
   onBrandNameChange: (val: string) => void;
@@ -26,19 +29,14 @@ interface SponsorInquiryModalProps {
 export function SponsorInquiryModal({
   lang,
   isOpen,
-  initialTier,
+  initialTierId,
+  tierDetail,
   brandName,
   sponsorLogoDataUrl,
   onBrandNameChange,
   onClose,
 }: SponsorInquiryModalProps) {
-  const tierOptions = [
-    `${t(UI_COPY.sponsorship.flagshipTitle, lang)} (€150k–€250k+)`,
-    ...SUPPORTING_TIERS.map((tier) => `${t(tier.name, lang)} (${t(tier.allocation, lang)})`),
-    t(UI_COPY.sponsorship.patronTitle, lang),
-  ];
-
-  const [selectedTier, setSelectedTier] = useState(initialTier || tierOptions[0]);
+  const [selectedTierId, setSelectedTierId] = useState<InquiryTierId>(initialTierId);
   const [contactName, setContactName] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
@@ -47,22 +45,32 @@ export function SponsorInquiryModal({
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedTier(initialTier || tierOptions[0]);
+      setSelectedTierId(initialTierId);
       setSubmitted(false);
     }
-  }, [initialTier, isOpen]);
+  }, [initialTierId, isOpen]);
 
   if (!isOpen) return null;
 
   const effectiveBrand = brandName.trim() || 'MINNEHAHA EUSKADI';
-  const activeTier = selectedTier || initialTier || tierOptions[0];
-  const allOptions = tierOptions.includes(activeTier) ? tierOptions : [activeTier, ...tierOptions];
+  const activeTier = INQUIRY_TIERS.find((tier) => tier.id === selectedTierId) ?? TITLE_INQUIRY_TIER;
+  // The detail belongs to the tier the form was opened with; it is dropped if the visitor picks another.
+  const activeDetail = tierDetail && activeTier.id === initialTierId ? tierDetail : '';
+  const activeTierLabel = activeDetail
+    ? `${t(activeTier.label, lang)} — ${activeDetail}`
+    : t(activeTier.label, lang);
+  const fundingPlanLine = [
+    `${t(UI_COPY.sponsorship.budget.eyebrow, lang)}: ${t(UI_COPY.sponsorship.budget.total, lang)}`,
+    t(UI_COPY.sponsorship.budget.duration, lang),
+    ...FUNDING_SHARES.map((share) => `${t(share.label, lang)}: ${t(share.amount, lang)}`),
+  ].join(' · ');
 
   const briefSummary = [
     `GOLDEN GLOBE RACE 2030 — EUSKADI INSTITUTIONAL BRIEF`,
     `Proposed Identity: ${effectiveBrand} – Carlos Torre – Golden Globe Race 2030`,
     `Lineage: Juan Sebastián Elcano (1522) -> José Luis de Ugarte (Euskadi Europa 93 BBK, 1992–93) -> Carlos Torre (2030)`,
-    `Selected Tier: ${activeTier}`,
+    `Selected Tier: ${activeTierLabel}`,
+    fundingPlanLine,
     `GGR Rule Compliance: Pre-1988 Full-Keel Hull Design (Cape George 36 Minnehaha / Endurance 35) · Strictly 1968 Technology`,
     `Start Port: Les Sables-d'Olonne, France (September 8, 2030) · 30,000 NM Non-Stop Solo`,
     `Audience Growth: €213M PR Value in 2022–23 (+30%), 240K Village Visitors, 2026 GGR Window Live Surge`,
@@ -207,16 +215,22 @@ export function SponsorInquiryModal({
                     {t(UI_COPY.modal.fieldTier, lang)}
                   </label>
                   <select
-                    value={activeTier}
-                    onChange={(e) => setSelectedTier(e.target.value)}
+                    value={activeTier.id}
+                    onChange={(e) => {
+                      const next = INQUIRY_TIERS.find((tier) => tier.id === e.target.value);
+                      if (next) setSelectedTierId(next.id);
+                    }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
                   >
-                    {allOptions.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
+                    {INQUIRY_TIERS.map((tier) => (
+                      <option key={tier.id} value={tier.id}>
+                        {t(tier.label, lang)}
                       </option>
                     ))}
                   </select>
+                  {activeDetail && (
+                    <div className="mt-1.5 font-mono-tech text-[11px] text-[#F0C97E]">{activeDetail}</div>
+                  )}
                 </div>
               </div>
 

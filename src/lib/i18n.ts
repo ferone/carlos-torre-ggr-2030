@@ -1,3 +1,5 @@
+import { FUNDING_PLAN, formatEur } from '../data/campaignData';
+
 export type Lang = 'es' | 'eu' | 'en';
 
 export interface LocalizedText {
@@ -404,9 +406,9 @@ export const UI_COPY = {
     headline1: { es: 'Una Alianza Histórica para', eu: 'Aliantza Historiko Bat', en: 'An Iconic Flagship Alliance' },
     headline2: { es: 'Proyectar Euskadi al Mundo', eu: 'Euskadi Mundura Zabaltzeko', en: 'to Project Euskadi Globally' },
     subtitle: {
-      es: 'En 1992, el respaldo conjunto del Gobierno Vasco y BBK convirtió al Euskadi Europa 93 BBK en un símbolo nacional inolvidable. Hoy proponemos reeditar aquella visión con un presupuesto auditado, coste eficiente y retorno cultural y turístico durante años.',
-      eu: '1992an Eusko Jaurlaritzaren eta BBKren babesak Euskadi Europa 93 BBK herri-ikur ahaztezin bihurtu zuen. Gaur ikuspegi hura berritzea proposatzen dugu: aurrekontu zehatzarekin, kostu eraginkorrean eta urte luzeetako itzulera kultural zein turistikoarekin.',
-      en: 'In 1992, the joint backing of the Basque Government and BBK turned Euskadi Europa 93 BBK into a defining national symbol. Here is a disciplined blueprint to renew that vision for 2026–2031.',
+      es: `En 1992, el respaldo conjunto del Gobierno Vasco y BBK convirtió al Euskadi Europa 93 BBK en un símbolo nacional inolvidable. Hoy proponemos reeditar aquella visión con una campaña de ${FUNDING_PLAN.years} años presupuestada en ${formatEur(FUNDING_PLAN.totalEur, 'es')}, financiada entre varios socios y con retorno cultural y turístico durante años.`,
+      eu: `1992an Eusko Jaurlaritzaren eta BBKren babesak Euskadi Europa 93 BBK herri-ikur ahaztezin bihurtu zuen. Gaur ikuspegi hura berritzea proposatzen dugu: ${FUNDING_PLAN.years} urteko kanpaina (aurrekontua: ${formatEur(FUNDING_PLAN.totalEur, 'eu')}), hainbat bazkideren artean finantzatua, urte luzeetako itzulera kultural eta turistikoarekin.`,
+      en: `In 1992, the joint backing of the Basque Government and BBK turned Euskadi Europa 93 BBK into a defining national symbol. Today we propose to renew that vision with a ${FUNDING_PLAN.years}-year campaign budgeted at ${formatEur(FUNDING_PLAN.totalEur, 'en')}, funded by several partners together, with a cultural and tourism return that lasts for years.`,
     },
     flagshipBadge: {
       es: 'PROPUESTA PRINCIPAL · PATRONATO EUSKADI ODYSSEY',
@@ -419,9 +421,9 @@ export const UI_COPY = {
       en: '“Minnehaha Euskadi” Flagship Institutional Partnership',
     },
     flagshipDesc: {
-      es: 'Una inversión pública o público-privada extraordinariamente eficiente frente a las campañas modernas de IMOCA: cinco años de presencia internacional vinculando el prestigio de Euskadi con Elcano, José Luis de Ugarte y la aventura humana más exigente del océano.',
-      eu: 'Gaur egungo IMOCA kanpainekin alderatuta askoz kostu txikiagoko inbertsio publiko edo publiko-pribatua: bost urteko nazioarteko oihartzuna Euskadiren izena Elkano, José Luis de Ugarte eta itsas abentura gorenarekin lotuz.',
-      en: 'A fraction of a modern IMOCA campaign budget buying five years of global diplomacy—anchoring the Basque Country brand across Elcano’s heritage, Ugarte’s 1993 precedent, and 250+ days of non-stop coverage.',
+      es: 'Una inversión pública o público-privada que hace posible una campaña completa: la compra y puesta a punto del barco, las pruebas de mar, la regata y su relato. Vincula el nombre de Euskadi con Elcano, José Luis de Ugarte y la aventura humana más exigente del océano, desde el primer día de refit hasta la línea de llegada.',
+      eu: 'Kanpaina oso bat ahalbidetzen duen inbertsio publiko edo publiko-pribatua: ontzia erostea eta prestatzea, itsas probak, lasterketa eta haren kontakizuna. Euskadiren izena Elkano, José Luis de Ugarte eta itsas abentura gorenarekin lotzen du, refitaren lehen egunetik helmugaraino.',
+      en: 'A public or public-private investment that makes a complete campaign possible: buying and preparing the boat, the sea trials, the race and its story. It links Euskadi’s name with Elcano, José Luis de Ugarte and the most demanding human adventure on the ocean, from the first day of the refit to the finish line.',
     },
     previewLabel: {
       es: 'Pabellón Oficial en Clasificación GGR y Casco (editable en vivo)',
@@ -434,11 +436,16 @@ export const UI_COPY = {
       en: 'Edit crest & preview in 3D on the exterior hull →',
     },
     investmentTitle: {
-      es: 'Presupuesto Estimado Alianza Título',
-      eu: 'Izenburu Aliantzaren Aurrekontua',
-      en: 'Title Alliance Investment Frame',
+      es: 'Inversión Alianza Título',
+      eu: 'Izenburu Aliantzaren Inbertsioa',
+      en: 'Title Alliance Investment',
     },
-    investmentRange: '€150,000 – €250,000+',
+    // "From" the title minimum: the trailing plus sign is the "from".
+    investmentRange: {
+      es: `${formatEur(FUNDING_PLAN.titleMinEur, 'es')}+`,
+      eu: `${formatEur(FUNDING_PLAN.titleMinEur, 'eu')}+`,
+      en: `${formatEur(FUNDING_PLAN.titleMinEur, 'en')}+`,
+    },
     investmentNote: {
       es: 'Más suplemento obligatorio GGR de patrocinador (AU$14.000 estándar / AU$22.000 tardío). Actualmente en fase de cierre del presupuesto detallado partida por partida antes de la adquisición del casco.',
       eu: 'Gehi GGR babesle-tasa ofiziala (AU$14.000 / AU$22.000 berandututa). Une honetan ontzia erosi aurreko aurrekontu zehatzaren lanketa-fasean.',
@@ -470,6 +477,27 @@ export const UI_COPY = {
         eu: 'Eredurik sendoenak ez dio zama osoa erakunde bakarrari ezartzen: zutabe instituzionala (Eusko Jaurlaritza / Basque Country), euskal finantza- edo industria-erakunde nagusi batekin (BBK / Kutxabank eredua) eta euskal hornitzaile teknikoekin uztartua.',
         en: 'Instead of one entity carrying 100% of the budget, a public anchor (Basque Government / Basque Country) co-leads alongside a flagship Basque foundation or industrial champion—mirroring 1992’s Basque Government + BBK alliance.',
       },
+    },
+    budget: {
+      eyebrow: { es: 'Presupuesto de Campaña', eu: 'Kanpainaren Aurrekontua', en: 'Campaign Budget' },
+      total: {
+        es: formatEur(FUNDING_PLAN.totalEur, 'es'),
+        eu: formatEur(FUNDING_PLAN.totalEur, 'eu'),
+        en: formatEur(FUNDING_PLAN.totalEur, 'en'),
+      },
+      duration: {
+        es: `Campaña de ${FUNDING_PLAN.years} años`,
+        eu: `${FUNDING_PLAN.years} urteko kanpaina`,
+        en: `${FUNDING_PLAN.years}-year campaign`,
+      },
+      fundingHeading: { es: 'Cómo se financia', eu: 'Nola finantzatzen den', en: 'How it is funded' },
+      totalLabel: { es: 'Total', eu: 'Guztira', en: 'Total' },
+      topUpNote: {
+        es: 'Los proveedores oficiales, los socios culturales, municipales y de clubes y las millas náuticas apadrinadas se suman a esta cifra y refuerzan la reserva para imprevistos.',
+        eu: 'Hornitzaile ofizialak, kultur bazkideak, udalak eta klubak eta babestutako itsas miliak kopuru horri gehitzen zaizkio, eta ezustekoetarako erreserba indartzen dute.',
+        en: 'Official suppliers, cultural, municipal and club partners and sponsored nautical miles come on top of this figure and add to the reserve for unplanned costs.',
+      },
+      coversHeading: { es: 'Qué cubre el presupuesto', eu: 'Zer estaltzen duen aurrekontuak', en: 'What the budget covers' },
     },
     portfolioEyebrow: { es: 'Co-Financiación Público-Privada', eu: 'Kofinantzaketa Publiko-Pribatua', en: 'Public-Private Co-Anchor Portfolio' },
     portfolioTitle: { es: 'Niveles de Participación para Entidades y Empresas Vascas', eu: 'Euskal Erakunde eta Enpresentzako Partaidetza Mailak', en: 'Structured Tiers for Co-Anchors & Basque Cluster Partners' },

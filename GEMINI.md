@@ -37,13 +37,13 @@ When updating `src/components/Yacht3DAssembly.tsx`, apply equivalent changes to 
   - `brandName`, `sponsorLogoDataUrl`, `sponsorLogoName`
   - `genoaLogoDataUrl`, `genoaLogoName`
   - `logoOptions` (`LogoRenderOptions`: `scale`, `hullTone`, `sailTone`, `showNameWithLogo`)
-  - `modalOpen`, `selectedTier` (and `lang` on `euskadi-ggr-2030`)
+  - `modalOpen`, `selectedTier` (an `InquiryTierId`), `tierDetail` (and `lang` on `euskadi-ggr-2030`)
 - **`src/data/campaignData.ts`** holds all static campaign copy, `YACHT_SPECS`, `HULL_SWATCHES`, `MORPH_STAGES`, `ROUTE_LEGS`, `ODYSSEY_BENEFITS`, and `SUPPORTING_TIERS`.
   - Coupling alerts:
     - `MORPH_STAGES[].image` maps to `public/images/sequence/stage-N.webp`; ocean-phase ramp in `ScrollMorphStage.tsx` uses `(scaled - 2.6) / 1.2`.
     - `ROUTE_LEGS[].videoTimestampSec` seeks into `public/video/ggr-route.mp4`.
     - `SVG_ROUTE_COORDS` in `RaceCourseSection.tsx` mirrors `RAW_WAYPOINTS` in `scripts/render_route_video.py`.
-    - Tier label strings passed to `SponsorInquiryModal` should stay aligned with `TIER_OPTIONS` inside `SponsorInquiryModal.tsx`.
+    - Inquiry tiers are passed to `SponsorInquiryModal` as ids (`InquiryTierId`); its options come from `INQUIRY_TIERS` in `src/data/inquiryTiers.ts`, and every tier price and count derives from `FUNDING_PLAN` in `campaignData.ts`.
 - **Print-to-PDF Dossier:** `App.tsx` renders `<aside className="hidden print-only-brief">`. `@media print` in `src/index.css` hides `nav`, `video`, `canvas`, and `.no-print`, turning `window.print()` into an Executive Sponsorship Brief.
 
 ---
