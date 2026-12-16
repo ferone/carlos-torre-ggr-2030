@@ -982,22 +982,35 @@ export function buildFurnishedInterior(
     gear.position.set(-0.31, 0, 0);
     parent.add(engGroup);
 
-    // Flexible angle-changing marine CV / thrust coupling (Aquadrive / Python-Drive style) at `drive.gearOut`
-    const cvBoot = kit.mesh(kit.geom(new THREE.SphereGeometry(0.062, 14, 12)), mats.black, parent);
-    cvBoot.position.copy(drive.gearOut);
-    const flangeFwd = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.058, 0.058, 0.028, 14)), mats.bronze, parent);
-    flangeFwd.position.copy(drive.gearOut).add(v3(0.036, 0.002, 0));
-    flangeFwd.rotation.z = Math.PI / 2 + drive.engineTilt;
-    const flangeAft = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.052, 0.052, 0.028, 14)), mats.bronze, parent);
-    flangeAft.position.copy(drive.gearOut).addScaledVector(drive.axisDir, -0.045);
-    flangeAft.rotation.z = Math.PI / 2 + drive.shaftAngle;
+    // 1) Upper CV coupling at horizontal gearbox output (`drive.gearOut`) -> transitions down onto steep middle shaft
+    const upperCvBoot = kit.mesh(kit.geom(new THREE.SphereGeometry(0.058, 14, 12)), mats.black, parent);
+    upperCvBoot.position.copy(drive.gearOut);
+    const upperFlangeFwd = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.055, 0.055, 0.026, 14)), mats.bronze, parent);
+    upperFlangeFwd.position.copy(drive.gearOut).add(v3(0.036, 0, 0));
+    upperFlangeFwd.rotation.z = Math.PI / 2;
+    const upperFlangeAft = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.048, 0.048, 0.026, 14)), mats.bronze, parent);
+    upperFlangeAft.position.copy(drive.gearOut).addScaledVector(drive.midDir, -0.044);
+    upperFlangeAft.rotation.z = Math.PI / 2 + drive.midAngle;
 
-    // Continuous stainless propeller shaft running straight from CV coupling -> stuffing box -> keel stern-tube exit
-    kit.rod(drive.gearOut, drive.sternExit, 0.024, mats.stainless, parent);
-    // Bronze stern-tube stuffing box (packing gland) coaxially mounted on the inclined shaft
-    const gland = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.048, 0.048, 0.12, 12)), mats.bronze, parent);
+    // 2) Steeply inclined middle cardan transmission shaft (`gearOut` -> `lowerJoint`)
+    kit.rod(drive.gearOut, drive.lowerJoint, 0.024, mats.stainless, parent);
+
+    // 3) Lower CV joint & bronze thrust bearing (`drive.lowerJoint`) -> transitions back to 100% HORIZONTAL tail shaft!
+    const lowerCvBoot = kit.mesh(kit.geom(new THREE.SphereGeometry(0.046, 14, 12)), mats.black, parent);
+    lowerCvBoot.position.copy(drive.lowerJoint);
+    const lowerFlangeFwd = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.042, 0.042, 0.024, 14)), mats.bronze, parent);
+    lowerFlangeFwd.position.copy(drive.lowerJoint).addScaledVector(drive.midDir, 0.038);
+    lowerFlangeFwd.rotation.z = Math.PI / 2 + drive.midAngle;
+    const lowerFlangeAft = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.044, 0.044, 0.028, 14)), mats.bronze, parent);
+    lowerFlangeAft.position.copy(drive.lowerJoint).add(v3(-0.038, 0, 0));
+    lowerFlangeAft.rotation.z = Math.PI / 2;
+
+    // 4) Horizontal stainless tail shaft running strictly level (`y = propPos.y`) from `lowerJoint` -> `sternExit`
+    kit.rod(drive.lowerJoint, drive.sternExit, 0.024, mats.stainless, parent);
+    // Horizontal bronze stern-tube stuffing box (packing gland) coaxially mounted on the level tail shaft
+    const gland = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.042, 0.042, 0.1, 12)), mats.bronze, parent);
     gland.position.copy(drive.stuffingBox);
-    gland.rotation.z = Math.PI / 2 + drive.shaftAngle;
+    gland.rotation.z = Math.PI / 2;
 
     // Aft Stainless Diesel Fuel Tank (~220L) right aft of & next to the diesel engine (above the inclined prop shaft)
     const fuelX = drive.gearOut.x - 0.36;

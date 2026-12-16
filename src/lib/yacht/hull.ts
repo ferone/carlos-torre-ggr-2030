@@ -15,29 +15,36 @@ export function rudderStockX(model: YachtModelId): number {
 }
 
 export interface DrivetrainLayout {
-  /** Exact 3D center of the 3-blade bronze propeller hub in the keel-rudder aperture. */
+  /** Exact 3D center of the horizontal 3-blade bronze propeller hub in the keel-rudder aperture. */
   propPos: THREE.Vector3;
-  /** Point where the stainless shaft exits the keel deadwood stern tube. */
+  /** Point where the horizontal stainless propeller shaft exits the keel deadwood stern tube. */
   sternExit: THREE.Vector3;
-  /** Bronze stuffing box (packing gland) inside the aft bilge. */
+  /** Horizontal bronze stuffing box (packing gland) inside the aft keel sump. */
   stuffingBox: THREE.Vector3;
-  /** Flexible angle-changing CV coupling at the marine gearbox output flange (inside aft mechanical bay). */
+  /** Lower CV joint & thrust bearing transitioning the steep middle cardan shaft onto the horizontal propeller shaft. */
+  lowerJoint: THREE.Vector3;
+  /** Upper CV coupling at the horizontal marine gearbox output flange (inside aft mechanical bay). */
   gearOut: THREE.Vector3;
   /** Center of the 3-cylinder marine diesel engine block, aft of the companionway bulkhead next to the fuel tank. */
   engineCenter: THREE.Vector3;
-  /** Mild engine bed inclination (rad) — the CV coupling handles the angle transition to the prop shaft. */
+  /** Horizontal engine bed inclination (0 rad). */
   engineTilt: number;
-  /** Propeller shaft inclination angle (rad, positive tilts forward end up around +Z). */
+  /** Steep inclination angle (rad) of the middle cardan transmission shaft (`gearOut` -> `lowerJoint`). */
+  midAngle: number;
+  /** Unit vector along the middle cardan shaft pointing from `lowerJoint` toward `gearOut`. */
+  midDir: THREE.Vector3;
+  /** Final propeller shaft inclination angle (0 rad — strictly horizontal to the helix!). */
   shaftAngle: number;
-  /** Unit vector pointing forward-and-up along the propeller shaft axis from propeller toward CV coupling. */
+  /** Unit vector along the horizontal propeller tail shaft (+X). */
   axisDir: THREE.Vector3;
 }
 
 /**
- * Single source of truth for the marine diesel -> angled CV coupling -> stuffing box -> stern tube -> propeller
- * drivetrain, shared by `interiorParts.ts` and `rigParts.ts`.
- * The engine sits strictly AFT of the companionway bulkhead inside the under-cockpit mechanical bay
- * right beside the diesel fuel tank; a flexible marine CV coupling changes angle onto the straight prop shaft.
+ * Single source of truth for the 3-section double-CV marine transmission:
+ * 1) Horizontal marine diesel engine + gearbox (`engineTilt = 0`) -> Upper CV Joint (`gearOut`)
+ * 2) Steeply inclined middle cardan transmission shaft (`gearOut` -> `lowerJoint`)
+ * 3) Lower CV Joint + thrust bearing (`lowerJoint`) -> horizontal stuffing box -> horizontal stern tube -> HORIZONTAL helix (`propPos`).
+ * Shared by `interiorParts.ts` and `rigParts.ts`.
  */
 export function drivetrainLayout(model: YachtModelId): DrivetrainLayout {
   const L = hullDims(model).length;
@@ -51,32 +58,36 @@ export function drivetrainLayout(model: YachtModelId): DrivetrainLayout {
   const propY = THREE.MathUtils.lerp(topAt0, yBot, 0.28);
   const propPos = new THREE.Vector3(propX, propY, 0);
 
-  // Engine sits strictly inside the under-cockpit mechanical bay, aft of the companionway bulkhead (cabinAftX)
+  // 1) Horizontal marine diesel engine strictly inside the under-cockpit mechanical bay
   const engineCenter = new THREE.Vector3(cabinAftX - 0.56, -0.31, 0);
-  const engineTilt = 0.08; // ~4.5 deg near-level diesel on aft engine bearers
-  // Gearbox output & angle-changing flexible CV coupling aft of engine block
-  const gearOut = new THREE.Vector3(
-    engineCenter.x - 0.42 * Math.cos(engineTilt),
-    engineCenter.y - 0.42 * Math.sin(engineTilt),
-    0
-  );
+  const engineTilt = 0; // horizontal engine & gearbox output
+  const gearOut = new THREE.Vector3(engineCenter.x - 0.42, engineCenter.y, 0);
 
-  // Straight coaxial propeller shaft line from underwater propeller hub straight to the CV coupling
-  const shaftVec = gearOut.clone().sub(propPos);
-  const shaftLen = shaftVec.length();
-  const axisDir = shaftVec.clone().normalize();
-  const shaftAngle = Math.atan2(axisDir.y, axisDir.x);
+  // 2) Lower CV joint inside the deep keel sump at exact horizontal propeller height (`propY`),
+  // so the middle cardan shaft carries the steep vertical drop while the tail shaft & helix stay 100% horizontal!
+  const lowerJointX = Math.min(gearOut.x - 0.36, kAftX + 0.52);
+  const lowerJoint = new THREE.Vector3(lowerJointX, propY, 0);
 
-  const sternExit = propPos.clone().addScaledVector(axisDir, Math.min(0.4, shaftLen * 0.36));
-  const stuffingBox = propPos.clone().addScaledVector(axisDir, shaftLen * 0.72);
+  const midVec = gearOut.clone().sub(lowerJoint);
+  const midDir = midVec.clone().normalize();
+  const midAngle = Math.atan2(midDir.y, midDir.x);
+
+  // 3) Strictly horizontal propeller tail shaft (shaftAngle = 0, axisDir = +X)
+  const sternExit = new THREE.Vector3(kAftX + 0.14, propY, 0);
+  const stuffingBox = new THREE.Vector3((lowerJointX + sternExit.x) * 0.5, propY, 0);
+  const axisDir = new THREE.Vector3(1, 0, 0);
+  const shaftAngle = 0;
 
   return {
     propPos,
     sternExit,
     stuffingBox,
+    lowerJoint,
     gearOut,
     engineCenter,
     engineTilt,
+    midAngle,
+    midDir,
     shaftAngle,
     axisDir,
   };
