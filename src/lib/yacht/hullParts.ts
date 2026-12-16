@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { computeDeckLayout } from './deckParts';
 import {
   LINER_INSET,
   buildHullLinerSideGeometry,
@@ -7,6 +8,7 @@ import {
   deckHeightAt,
   hullDims,
   hullSectionAt,
+  uAtX,
   type HullSection,
 } from './hull';
 import { CABIN_SOLE_Y, buildFurnishedInterior } from './interiorParts';
@@ -241,8 +243,9 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
     });
   });
 
-  // Structural bulkheads matching original Cape George 36 / Endurance 35 floorplan
-  const aftX = (0.355 - 0.5) * L;
+  // Structural bulkheads aligned directly with exterior cabin layout (companionway wall = lay.cabinAftX!)
+  const lay = computeDeckLayout(model);
+  const aftX = lay.cabinAftX;
   const saloonFwdX = (0.635 - 0.5) * L;
   const vBerthX = (0.745 - 0.5) * L;
   const crashX = (0.905 - 0.5) * L;
@@ -252,16 +255,17 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   buildBulkhead(kit, vBerthX, 0.24, interiorGroup);
   buildBulkhead(kit, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
 
-  // Cabin sole with central bilge-tank cutaway inspection opening in the saloon
-  const tankMidX = (aftX + 1.36 + saloonFwdX) * 0.5;
-  buildCabinSole(kit, 0.35, 0.745, interiorGroup, [tankMidX - 0.58, tankMidX + 0.58]);
+  // Cabin sole from companionway bulkhead to V-berth bulkhead, with saloon bilge-tank inspection window
+  const saloonAftX = aftX + 1.38;
+  const tankMidX = (saloonAftX + saloonFwdX) * 0.5;
+  buildCabinSole(kit, uAtX(model, aftX), uAtX(model, vBerthX), interiorGroup, [tankMidX - 0.58, tankMidX + 0.58]);
 
-  // Compression post under the deck-stepped mast
+  // Compression post rising continuously from cabin sole up to the underside of the coachroof beneath the mast step
   const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
-  kit.rod(v3(mastX, SOLE_Y, 0), v3(mastX, deckHeightAt(model, mastX, 0) - 0.03, 0), 0.055, mats.teak, interiorGroup);
+  kit.rod(v3(mastX, SOLE_Y, 0), v3(mastX, lay.roofAt(mastX, 0) - 0.04, 0), 0.055, mats.teak, interiorGroup);
 
-  // Full furnished interior: V-berth, head, wet locker, saloon table & settees, bilge water tanks,
-  // galley (stove/sink), pre-1988 chart & SSB radio station, stairs, marine diesel & fuel tank
+  // Full furnished 3D hull-conforming interior: V-berth, head, wet locker, saloon table & curved settees/shelves,
+  // bilge water tanks, port L-galley, starboard chart & SSB radio station, stairs, coaxial diesel & fuel tank
   buildFurnishedInterior(kit, interiorGroup, { aftX, saloonFwdX, vBerthX, crashX });
 
   return {

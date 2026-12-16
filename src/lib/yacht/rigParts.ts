@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { deckHeightAt, hullDims, hullSectionAt, keelAftX, keelBottomAt, rudderStockX, sheerHalfWidthAt } from './hull';
+import { deckHeightAt, drivetrainLayout, hullDims, hullSectionAt, keelAftX, keelBottomAt, rudderStockX, sheerHalfWidthAt } from './hull';
 import type { DeckLayout } from './deckParts';
 import type { HardwareAssembly } from './hardwareParts';
 import { type YachtKit, placeRod, v3 } from './kit';
@@ -96,13 +96,18 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
   // Heavy bronze heel shoe bridging from keel foot aft under the rudder heel
   kit.rod(v3(kAftX + 0.32, yBot - 0.05, 0), v3(stockX - 0.08, yBot - 0.05, 0), 0.034, mats.bronze, underwater);
 
-  // 3-blade bronze propeller tucked cleanly inside the keel-rudder aperture
-  const propX = (kAftX + stockX) * 0.5 + 0.02;
-  const propY = THREE.MathUtils.lerp(topAt(0), yBot, 0.42);
+  // 3-blade bronze propeller tucked cleanly inside the keel-rudder aperture, coaxial with engine drivetrain!
+  const drive = drivetrainLayout(model);
+  const propAxisGroup = new THREE.Group();
+  propAxisGroup.position.copy(drive.propPos);
+  propAxisGroup.rotation.z = drive.shaftAngle;
   const prop = new THREE.Group();
-  prop.position.set(propX, propY, 0);
-  const hub = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.05, 0.065, 0.16, 12)), mats.bronze, prop);
+  const hub = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.048, 0.064, 0.16, 12)), mats.bronze, prop);
   hub.rotation.z = Math.PI / 2;
+  // Streamlined bronze propeller spinner nut on aft end of hub
+  const nut = kit.mesh(kit.geom(new THREE.ConeGeometry(0.048, 0.07, 12)), mats.bronze, prop);
+  nut.rotation.z = Math.PI / 2;
+  nut.position.x = -0.115;
   const bladeGeom = kit.geom(new THREE.SphereGeometry(1, 12, 8));
   for (let b = 0; b < 3; b++) {
     const a = (b * Math.PI * 2) / 3;
@@ -112,8 +117,14 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
     blade.rotation.x = a;
     blade.rotation.y = 0.5;
   }
-  underwater.add(prop);
-  kit.rod(v3(kAftX + 0.3, propY, 0), v3(propX + 0.06, propY, 0), 0.025, mats.stainless, underwater);
+  propAxisGroup.add(prop);
+  underwater.add(propAxisGroup);
+  // External stern-tube shaft running coaxially from keel deadwood exit straight into the propeller hub
+  kit.rod(drive.sternExit, drive.propPos, 0.024, mats.stainless, underwater);
+  // Bronze stern-tube bearing boss where the shaft exits the keel sternpost
+  const boss = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.045, 0.052, 0.09, 12)), mats.bronze, underwater);
+  boss.position.copy(drive.sternExit);
+  boss.rotation.z = Math.PI / 2 + drive.shaftAngle;
   steeringGroup.add(underwater);
 
   // ── Helm: Curved teak tiller on Cape George 36 Cutter; spoked wheel pedestal on Endurance 35 Ketch ──
