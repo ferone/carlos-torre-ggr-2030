@@ -88,7 +88,7 @@ const CAMERA_PRESETS: Record<CameraPreset, OrbitState & { label: string }> = {
   hullLogo: { label: 'Hull Logo', theta: 0.08, phi: 1.42, radius: 8.6, targetX: 0.65, targetY: 0.45, targetZ: 0 },
   portSide: { label: 'Port Exterior', theta: 2.96, phi: 1.38, radius: 18.8, targetX: 0.2, targetY: 3.4, targetZ: 0 },
   cockpit: { label: 'Cockpit', theta: -0.92, phi: 1.02, radius: 4.2, targetX: -2.7, targetY: 1.2, targetZ: 0.05 },
-  interior: { label: 'Interior Hull', theta: -0.78, phi: 0.88, radius: 7.4, targetX: 0.35, targetY: 0.35, targetZ: 0 },
+  interior: { label: 'Interior Cutaway', theta: 0.14, phi: 1.32, radius: 8.6, targetX: 0.25, targetY: 0.56, targetZ: 0 },
   stern: { label: 'Windvane Stern', theta: -0.95, phi: 1.25, radius: 13.5, targetX: -2.4, targetY: 2.1, targetZ: 0 },
   bow: { label: 'Bow & Rig', theta: 1.1, phi: 1.26, radius: 14.5, targetX: 2.2, targetY: 3.0, targetZ: 0 },
 };
@@ -127,66 +127,66 @@ const INTERIOR_STATIONS: InteriorStation[] = [
     id: 'vberth',
     label: '01 · V-Berth & Chain',
     detail: 'Hull-fitted bow V-berth double bed with under-berth drawers, forward reserve water tank & watertight collision chain locker.',
-    theta: 0.36,
-    phi: 1.12,
-    radius: 3.7,
-    targetX: 3.45,
-    targetY: 0.35,
+    theta: 0.22,
+    phi: 1.28,
+    radius: 3.6,
+    targetX: 3.2,
+    targetY: 0.48,
     targetZ: 0,
   },
   {
     id: 'head',
     label: '02 · Head & Wet Locker',
     detail: 'Manual bronze-pump marine head & stainless basin to port, with ventilated oilskin wet locker opposite to starboard.',
-    theta: 0.28,
-    phi: 1.14,
-    radius: 3.3,
-    targetX: 2.05,
-    targetY: 0.36,
+    theta: 0.18,
+    phi: 1.3,
+    radius: 3.2,
+    targetX: 1.85,
+    targetY: 0.52,
     targetZ: -0.05,
   },
   {
     id: 'saloon',
-    label: '03 · Saloon & Water Tank',
-    detail: 'Drop-leaf teak saloon table beside the mast post, full-length sea-berths, bulkhead cabin heater & 300L keel-sump freshwater tank.',
-    theta: 0.22,
-    phi: 1.12,
-    radius: 3.8,
-    targetX: 0.55,
-    targetY: 0.24,
+    label: '03 · Saloon & Ceiling',
+    detail: 'Vaulted Herreshoff deckhead with teak beams, oval bronze portlights, drop-leaf saloon table, settees, curved stowage shelves & bilge water tank.',
+    theta: 0.14,
+    phi: 1.32,
+    radius: 3.7,
+    targetX: 0.45,
+    targetY: 0.52,
     targetZ: 0,
   },
   {
     id: 'galley',
     label: '04 · Offshore Galley',
-    detail: 'Port L-galley with gimballed 2-burner stainless stove & oven, crash bar, deep sink with manual brass water pump & icebox.',
-    theta: 0.26,
-    phi: 1.14,
+    detail: 'Port L-galley tucked close to the hull with gimballed 2-burner stove, crash bar, stainless sink & hull-hugging brass hand-pump water line.',
+    theta: 0.18,
+    phi: 1.3,
     radius: 3.2,
-    targetX: -0.85,
-    targetY: 0.42,
+    targetX: -0.82,
+    targetY: 0.56,
     targetZ: -0.35,
   },
   {
     id: 'nav',
     label: '05 · Chart & SSB Radio',
-    detail: 'Starboard chart table with paper ocean chart, teak sextant box, red night lamp, HF/SSB & VHF radios, brass clock & barometer.',
-    theta: -0.32,
-    phi: 1.12,
-    radius: 3.0,
-    targetX: -0.82,
-    targetY: 0.48,
+    detail: 'Compact starboard chart desk & full-depth hull-conforming HF/SSB + VHF radio console, brass clock, barometer & red night lamp.',
+    theta: -0.24,
+    phi: 1.28,
+    radius: 3.1,
+    targetX: -0.8,
+    targetY: 0.58,
     targetZ: 0.48,
   },
   {
     id: 'engine',
-    label: '06 · Stairs & Diesel',
-    detail: 'Teak companionway stairs, 3-cylinder marine diesel engine, stainless shaft & stuffing box, 220L fuel tank, AGM batteries & quarter berth.',
-    theta: 0.34,
-    phi: 1.14,
-    radius: 3.9,
-    targetX: -2.05,
-    targetY: 0.22,
+    label: '06 · 3 Doors, Aft Cabins & Diesel',
+    detail: '3-door aft bulkhead: twin standing walk-through single-bed aft cabins flanking the isolated central 3-cylinder marine diesel & fuel bay.',
+    theta: 0.22,
+    phi: 1.3,
+    radius: 4.0,
+    targetX: -2.0,
+    targetY: 0.48,
     targetZ: 0,
   },
 ];
@@ -771,17 +771,19 @@ export function Yacht3DAssembly({
       built.interiorLinerGroup.scale.copy(built.hullGroup.scale);
       built.interiorLinerGroup.visible = built.hullGroup.visible && (deckP < 0.995 || exp > 0.01 || cut > 0.01);
 
-      built.deckGroup.visible = deckP > 0.01 && cut < 0.85;
-      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 2.2 + cut * 2.6;
+      // Keep the port deck, port cabin trunk windows, and full vaulted interior ceiling IN PLACE during Cross-Section!
+      // `built.setCutaway(true)` slices away ONLY the starboard outer hull, starboard deck, starboard cabin wall & roof edge.
+      built.deckGroup.visible = deckP > 0.01;
+      built.deckGroup.position.y = (1 - deckP) * 3.2 + exp * 2.2;
 
       const hwP = stage(p, 'hardware');
-      built.hardwareGroup.visible = hwP > 0.01 && cut < 0.85;
-      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 4.0 + cut * 2.6;
+      built.hardwareGroup.visible = hwP > 0.01 && cut < 0.55;
+      built.hardwareGroup.position.y = (1 - hwP) * 4.0 + exp * 4.0 + cut * 2.2;
 
       const steerP = stage(p, 'steering');
       built.steeringGroup.visible = steerP > 0.01;
       underwater.position.set(-exp * 1.8, -(1 - steerP) * 2.4, 0);
-      tiller.userData.offsetY = (1 - steerP) * 1.6 + exp * 2.2 + cut * 2.6;
+      tiller.userData.offsetY = (1 - steerP) * 1.6 + exp * 2.2;
       vane.position.x = -(1 - steerP) * 2.6 - exp * 2.6 + vane.userData.baseX;
 
       const rigP = stage(p, 'rig');
@@ -798,7 +800,7 @@ export function Yacht3DAssembly({
         m.opacity = 0.35 * (1 - seaP);
       });
       blueprintGrid.visible = seaP < 0.96;
-      interiorFill.intensity = 1.65 * (1 - seaP * 0.8) + cut * 1.2;
+      interiorFill.intensity = 1.65 * (1 - seaP * 0.8) + cut * 2.2;
 
       const speed = mood.speed * seaP;
       travel += speed * dt;
@@ -937,11 +939,11 @@ export function Yacht3DAssembly({
       setActiveRoom(null);
       if (assembly < 0.85) setAssembly(0.9);
       orbitTargetRef.current = {
-        theta: 0.24,
-        phi: 1.18,
-        radius: 9.2,
-        targetX: 0.45,
-        targetY: 0.32,
+        theta: 0.14,
+        phi: 1.32,
+        radius: 8.6,
+        targetX: 0.25,
+        targetY: 0.56,
         targetZ: 0,
       };
       return;
@@ -1250,11 +1252,11 @@ export function Yacht3DAssembly({
                           setActivePreset('interior');
                           if (assembly < 0.85) setAssembly(0.9);
                           orbitTargetRef.current = {
-                            theta: 0.24,
-                            phi: 1.18,
-                            radius: 9.2,
-                            targetX: 0.45,
-                            targetY: 0.32,
+                            theta: 0.14,
+                            phi: 1.32,
+                            radius: 8.6,
+                            targetX: 0.25,
+                            targetY: 0.56,
                             targetZ: 0,
                           };
                         } else {

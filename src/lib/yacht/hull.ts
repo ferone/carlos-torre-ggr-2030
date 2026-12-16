@@ -405,8 +405,8 @@ function stationsBetween(u0: number, u1: number, step = 1 / HULL_STATIONS): numb
 }
 
 /**
- * A deck patch between stations u0..u1. With `inner` undefined it spans the full beam;
- * otherwise it is a side-deck strip from |z| = inner out to the sheer on `side`.
+ * A deck patch between stations u0..u1.
+ * When `sideFilter` is set, only builds the starboard (`1`) or port (`-1`) half (`z` from 0 or `inner` to sheer).
  */
 function buildDeckPatch(
   model: YachtModelId,
@@ -444,6 +444,75 @@ function buildDeckPatch(
       else indices.push(a, b, d, b, c, d);
     }
   }
+}
+
+/**
+ * ONE side ('starboard' or 'port') of the teak deck, split cleanly down z = 0 for full-ceiling
+ * cross-section cutaways, with REAL cutouts for both the cockpit well AND the cabin trunk so
+ * standing headroom rises uninterrupted from the cabin sole straight up to the vaulted coachroof ceiling.
+ */
+export function buildDeckSideGeometry(
+  model: YachtModelId,
+  sideName: 'starboard' | 'port',
+  cabinCutout?: { aftX: number; fwdX: number; halfBaseAt: (x: number) => number }
+): THREE.BufferGeometry {
+  const cp = cockpitBounds(model);
+  const s: 1 | -1 = sideName === 'starboard' ? 1 : -1;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  // Aft deck behind cockpit
+  buildDeckPatch(model, 0.0, cp.u0, positions, uvs, indices, 0, s);
+  // Cockpit side deck
+  buildDeckPatch(model, cp.u0, cp.u1, positions, uvs, indices, cp.halfWidth, s);
+
+  if (!cabinCutout) {
+    buildDeckPatch(model, cp.u1, 1.0, positions, uvs, indices, 0, s);
+  } else {
+    const uCabAft = uAtX(model, cabinCutout.aftX);
+    const uCabFwd = uAtX(model, cabinCutout.fwdX);
+    // Bridge deck between cockpit forward edge and cabin trunk aft wall
+    if (uCabAft > cp.u1 + 1e-4) {
+      buildDeckPatch(model, cp.u1, uCabAft, positions, uvs, indices, 0, s);
+    }
+    // Side deck alongside the cabin trunk (real cutout from centerline out to cabin trunk base!)
+    const across = 6;
+    const base = positions.length / 3;
+    const stations = stationsBetween(Math.max(cp.u1, uCabAft), uCabFwd);
+    for (const u of stations) {
+      const sec = hullSectionAt(model, u);
+      const edge = sec.point(1)[1] * 1.002;
+      const inner = Math.min(edge - 0.02, Math.max(0, cabinCutout.halfBaseAt(sec.x) - 0.01));
+      for (let j = 0; j <= across; j++) {
+        const f = j / across;
+        const z = s * (inner + (edge - inner) * f);
+        const y = deckHeightAt(model, sec.x, z);
+        positions.push(sec.x, y, z);
+        uvs.push(sec.x / 3.4, (z + 1.75) / 3.5);
+      }
+    }
+    const cols = across + 1;
+    for (let i = 0; i < stations.length - 1; i++) {
+      for (let j = 0; j < across; j++) {
+        const a = base + i * cols + j;
+        const b = base + (i + 1) * cols + j;
+        const c = b + 1;
+        const d = a + 1;
+        if (s === 1) indices.push(a, d, b, b, d, c);
+        else indices.push(a, b, d, b, c, d);
+      }
+    }
+    // Foredeck ahead of the cabin trunk
+    buildDeckPatch(model, uCabFwd, 1.0, positions, uvs, indices, 0, s);
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
 }
 
 /** Teak deck with a real cockpit opening (fore deck, aft deck and two side decks). */
