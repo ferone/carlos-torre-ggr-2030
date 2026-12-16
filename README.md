@@ -46,7 +46,7 @@ This repository intentionally maintains **two distinct campaign websites** that 
 - Synchronized 1080p animated route video (`public/video/ggr-route.mp4`) paired with an interactive Natural Earth TopoJSON SVG world map (`world-atlas/land-110m.json`), leg selector, and pre-1988 analog navigation deck.
 
 ### 4. Sponsorship Tiers, Pledge Calculator & Printable Dossier
-- A `€2,500,000` campaign budget over three years, shown with its funding plan and what it covers: the title tier (*Odyssey Partner* on `main`, the *Minnehaha Euskadi* alliance on `euskadi-ggr-2030`) from `€1,500,000`, one principal / co-anchor partner at `€500,000`, and five sail partners at `€100,000` each. Official suppliers (in kind), supporting partners (`€10,000–€50,000`) and Nautical Mile pledges come on top.
+- A `€2,500,000` campaign budget (three years of preparation and the race), shown with its funding plan and what it covers: the title tier (*Odyssey Partner* on `main`, the *Minnehaha Euskadi* alliance on `euskadi-ggr-2030`) from `€1,500,000`, one principal / co-anchor partner at `€500,000`, and five sail partners at `€100,000` each. Official suppliers (in kind), supporting partners (`€10,000–€50,000`) and Nautical Mile pledges come on top.
 - On `euskadi-ggr-2030`, every one of those figures comes from the `FUNDING_PLAN` object in `src/data/campaignData.ts`; change it there and the tier cards, budget block, inquiry modal and print brief follow.
 - Nautical Mile pledge slider, inquiry modal (copy-to-clipboard + `mailto:`), and `@media print` Executive Sponsorship Dossier PDF layout.
 

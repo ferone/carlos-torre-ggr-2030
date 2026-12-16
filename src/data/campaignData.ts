@@ -1571,9 +1571,9 @@ export const BUDGET_COVERS: LocalizedText[] = [
     en: `${FUNDING_PLAN.seaTrialSeasons} seasons of sea trials: testing and re-testing before the start`,
   },
   {
-    es: `El patrón dedicado a la campaña a tiempo completo durante ${FUNDING_PLAN.years} años`,
-    eu: `Patroia kanpainan lanaldi osoz, ${FUNDING_PLAN.years} urtez`,
-    en: `The skipper working on the campaign full time for ${FUNDING_PLAN.years} years`,
+    es: `El patrón dedicado a la campaña a tiempo completo: ${FUNDING_PLAN.years} años de preparación y la regata`,
+    eu: `Patroia kanpainan lanaldi osoz: ${FUNDING_PLAN.years} urteko prestaketa eta lasterketa`,
+    en: `The skipper working on the campaign full time: ${FUNDING_PLAN.years} years of preparation, then the race`,
   },
   {
     es: 'La inscripción en la regata, la logística y el relato de la campaña',

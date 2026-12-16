@@ -406,9 +406,9 @@ export const UI_COPY = {
     headline1: { es: 'Una Alianza Histórica para', eu: 'Aliantza Historiko Bat', en: 'An Iconic Flagship Alliance' },
     headline2: { es: 'Proyectar Euskadi al Mundo', eu: 'Euskadi Mundura Zabaltzeko', en: 'to Project Euskadi Globally' },
     subtitle: {
-      es: `En 1992, el respaldo conjunto del Gobierno Vasco y BBK convirtió al Euskadi Europa 93 BBK en un símbolo nacional inolvidable. Hoy proponemos reeditar aquella visión con una campaña de ${FUNDING_PLAN.years} años presupuestada en ${formatEur(FUNDING_PLAN.totalEur, 'es')}, financiada entre varios socios y con retorno cultural y turístico durante años.`,
-      eu: `1992an Eusko Jaurlaritzaren eta BBKren babesak Euskadi Europa 93 BBK herri-ikur ahaztezin bihurtu zuen. Gaur ikuspegi hura berritzea proposatzen dugu: ${FUNDING_PLAN.years} urteko kanpaina (aurrekontua: ${formatEur(FUNDING_PLAN.totalEur, 'eu')}), hainbat bazkideren artean finantzatua, urte luzeetako itzulera kultural eta turistikoarekin.`,
-      en: `In 1992, the joint backing of the Basque Government and BBK turned Euskadi Europa 93 BBK into a defining national symbol. Today we propose to renew that vision with a ${FUNDING_PLAN.years}-year campaign budgeted at ${formatEur(FUNDING_PLAN.totalEur, 'en')}, funded by several partners together, with a cultural and tourism return that lasts for years.`,
+      es: `En 1992, el respaldo conjunto del Gobierno Vasco y BBK convirtió al Euskadi Europa 93 BBK en un símbolo nacional inolvidable. Hoy proponemos reeditar aquella visión con una campaña presupuestada en ${formatEur(FUNDING_PLAN.totalEur, 'es')}, que cubre ${FUNDING_PLAN.years} años de preparación y la regata, financiada entre varios socios y con retorno cultural y turístico durante años.`,
+      eu: `1992an Eusko Jaurlaritzaren eta BBKren babesak Euskadi Europa 93 BBK herri-ikur ahaztezin bihurtu zuen. Gaur ikuspegi hura berritzea proposatzen dugu: kanpaina bat (aurrekontua: ${formatEur(FUNDING_PLAN.totalEur, 'eu')}; ${FUNDING_PLAN.years} urteko prestaketa eta lasterketa), hainbat bazkideren artean finantzatua, urte luzeetako itzulera kultural eta turistikoarekin.`,
+      en: `In 1992, the joint backing of the Basque Government and BBK turned Euskadi Europa 93 BBK into a defining national symbol. Today we propose to renew that vision with a campaign budgeted at ${formatEur(FUNDING_PLAN.totalEur, 'en')}, covering ${FUNDING_PLAN.years} years of preparation and the race, funded by several partners together, with a cultural and tourism return that lasts for years.`,
     },
     flagshipBadge: {
       es: 'PROPUESTA PRINCIPAL · PATRONATO EUSKADI ODYSSEY',
@@ -486,9 +486,9 @@ export const UI_COPY = {
         en: formatEur(FUNDING_PLAN.totalEur, 'en'),
       },
       duration: {
-        es: `Campaña de ${FUNDING_PLAN.years} años`,
-        eu: `${FUNDING_PLAN.years} urteko kanpaina`,
-        en: `${FUNDING_PLAN.years}-year campaign`,
+        es: `${FUNDING_PLAN.years} años de preparación y la regata`,
+        eu: `${FUNDING_PLAN.years} urteko prestaketa eta lasterketa`,
+        en: `${FUNDING_PLAN.years} years of preparation and the race`,
       },
       fundingHeading: { es: 'Cómo se financia', eu: 'Nola finantzatzen den', en: 'How it is funded' },
       totalLabel: { es: 'Total', eu: 'Guztira', en: 'Total' },

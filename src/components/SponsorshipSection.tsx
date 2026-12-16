@@ -18,6 +18,7 @@ import {
   BUDGET_COVERS,
   FUNDING_PLAN,
   FUNDING_SHARES,
+  formatEur,
   NAUTICAL_MILE_MILESTONES,
   ODYSSEY_BENEFITS,
   SUPPORTING_TIERS,
@@ -405,7 +406,7 @@ export function SponsorshipSection({
               <div className="flex items-center justify-between text-xs font-mono-tech">
                 <span className="text-[#9CB0C9]">{t(UI_COPY.sponsorship.distanceBacked, lang)}</span>
                 <span className="text-[#F0C97E] font-semibold">
-                  {nmPledge} NM (€{pledgeEur.toLocaleString('en-US')})
+                  {nmPledge} NM ({formatEur(pledgeEur, lang)})
                 </span>
               </div>
               <input
@@ -419,10 +420,10 @@ export function SponsorshipSection({
                 className="w-full accent-[#D4A253] h-2 cursor-pointer bg-[#040B14] rounded-lg"
               />
               <div className="flex justify-between font-mono-tech text-[10px] text-[#9CB0C9]">
-                <span>25 NM (€250)</span>
-                <span>250 NM (€2,500)</span>
-                <span>500 NM (€5,000)</span>
-                <span>1,000 NM (€10,000)</span>
+                <span>25 NM ({formatEur(250, lang)})</span>
+                <span>250 NM ({formatEur(2500, lang)})</span>
+                <span>500 NM ({formatEur(5000, lang)})</span>
+                <span>{formatEur(1000, lang).slice(1)} NM ({formatEur(10000, lang)})</span>
               </div>
             </div>
           </div>
