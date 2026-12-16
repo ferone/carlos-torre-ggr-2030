@@ -172,13 +172,17 @@ export function buildDeckAssembly(kit: YachtKit): { deckGroup: THREE.Group; layo
   const sole = kit.box(cx1 - cx0, 0.03, ch * 2, mats.gelcoat, deckGroup, (cx0 + cx1) / 2, lay.soleY - 0.015, 0);
   sole.receiveShadow = true;
   kit.box(cx1 - cx0 - 0.5, 0.025, 0.5, mats.teak, deckGroup, (cx0 + cx1) / 2, lay.soleY + 0.012, 0);
-  // benches (gelcoat body + teak seat)
+  // Benches (gelcoat body + teak seat).
+  // On the Endurance 35 Ketch, benches stop forward of the aft wheel well so the spoked helm wheel clears them cleanly.
+  const benchAftX = model === 'cape-george-36' ? cx0 + 0.02 : cx0 + 0.62;
+  const benchFwdX = cx1 - 0.02;
+  const benchLen = Math.max(0.4, benchFwdX - benchAftX);
+  const benchMidX = (benchAftX + benchFwdX) * 0.5;
+  const bw = model === 'cape-george-36' ? 0.42 : 0.36;
   ([1, -1] as const).forEach((s) => {
-    const len = cx1 - cx0 - 0.04;
-    const bw = 0.42;
     const bz = s * (ch - bw / 2);
-    kit.box(len, lay.benchTopY - lay.soleY - 0.035, bw, mats.gelcoat, deckGroup, (cx0 + cx1) / 2, (lay.benchTopY + lay.soleY - 0.035) / 2, bz);
-    kit.box(len, 0.035, bw + 0.02, mats.teak, deckGroup, (cx0 + cx1) / 2, lay.benchTopY - 0.0175, bz);
+    kit.box(benchLen, lay.benchTopY - lay.soleY - 0.035, bw, mats.gelcoat, deckGroup, benchMidX, (lay.benchTopY + lay.soleY - 0.035) / 2, bz);
+    kit.box(benchLen, 0.035, bw + 0.02, mats.teak, deckGroup, benchMidX, lay.benchTopY - 0.0175, bz);
   });
   // coamings: from the aft deck forward to the cabin side
   ([1, -1] as const).forEach((s) => {
