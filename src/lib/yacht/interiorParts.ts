@@ -413,22 +413,45 @@ export function buildFurnishedInterior(
     const x1 = bh3X - 0.04;
     const midX = (x0 + x1) * 0.5;
 
-    // Port side: porcelain marine toilet + manual bronze pump + hull-flaring vanity counter
-    const toiletMaxZ = safeBoxMaxZ(model, midX - 0.34, midX + 0.02, soleY, soleY + 0.42, 0.08);
-    const headZ = -Math.min(0.56, Math.max(0.22, toiletMaxZ - 0.14));
-    const bowlBase = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.095, 0.115, 0.24, 16)), porcelain, parent);
-    bowlBase.position.set(midX - 0.16, soleY + 0.12, headZ);
-    const bowlRim = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.145, 0.11, 0.13, 16)), porcelain, parent);
-    bowlRim.position.set(midX - 0.16, soleY + 0.29, headZ);
-    const seat = kit.mesh(kit.geom(new THREE.TorusGeometry(0.128, 0.02, 8, 20)), mats.teak, parent);
+    // Port side: marine toilet mounted close to the port hull wall on a 3D hull-conforming stepped plinth
+    // (keeps the central aisle 100% open while the plinth base adapts to the curving bow bilge with zero hull pokes!)
+    const plinthH = 0.16;
+    const plinthInnerZ = 0.38;
+    const toiletX0 = x0;
+    const toiletX1 = midX + 0.04;
+    const toiletX = (toiletX0 + toiletX1) * 0.5;
+    const plinthGeom = buildHullLoftedSolid(
+      kit,
+      'port',
+      toiletX0,
+      toiletX1,
+      soleY,
+      () => soleY + plinthH,
+      () => plinthInnerZ,
+      0.055,
+      8,
+      4
+    );
+    if (plinthGeom) kit.mesh(plinthGeom, mats.gelcoat, parent);
+
+    // At plinth top (soleY + 0.16), the hull has flared wide enough to tuck the porcelain bowl right near the port wall!
+    const toiletTopY = soleY + plinthH;
+    const bowlMaxZ = safeBoxMaxZ(model, toiletX - 0.16, toiletX + 0.16, toiletTopY, toiletTopY + 0.34, 0.075);
+    const headZ = -Math.max(0.46, Math.min(0.68, bowlMaxZ - 0.15));
+    const bowlBase = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.088, 0.105, 0.16, 16)), porcelain, parent);
+    bowlBase.position.set(toiletX, toiletTopY + 0.08, headZ);
+    const bowlRim = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.14, 0.102, 0.12, 16)), porcelain, parent);
+    bowlRim.position.set(toiletX, toiletTopY + 0.21, headZ);
+    const seat = kit.mesh(kit.geom(new THREE.TorusGeometry(0.124, 0.019, 8, 20)), mats.teak, parent);
     seat.rotation.x = Math.PI / 2;
-    seat.position.set(midX - 0.16, soleY + 0.365, headZ);
-    // Manual bronze Lavac/Blakes piston pump inboard of toilet
-    const pumpZ = headZ + 0.19;
-    const pump = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.034, 0.034, 0.28, 12)), mats.bronze, parent);
-    pump.position.set(midX - 0.16, soleY + 0.2, pumpZ);
-    kit.rod(v3(midX - 0.16, soleY + 0.34, pumpZ), v3(midX - 0.16, soleY + 0.48, pumpZ), 0.009, mats.stainless, parent);
-    kit.box(0.03, 0.022, 0.075, mats.teak, parent, midX - 0.16, soleY + 0.49, pumpZ);
+    seat.position.set(toiletX, toiletTopY + 0.28, headZ);
+    // Manual bronze Lavac/Blakes piston pump mounted on the plinth just aft/outboard of the bowl
+    const pumpX = toiletX - 0.15;
+    const pumpZ = Math.max(-(bowlMaxZ - 0.06), headZ - 0.05);
+    const pump = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.032, 0.032, 0.24, 12)), mats.bronze, parent);
+    pump.position.set(pumpX, toiletTopY + 0.12, pumpZ);
+    kit.rod(v3(pumpX, toiletTopY + 0.24, pumpZ), v3(pumpX, toiletTopY + 0.36, pumpZ), 0.009, mats.stainless, parent);
+    kit.box(0.03, 0.022, 0.07, mats.teak, parent, pumpX, toiletTopY + 0.37, pumpZ);
 
     // Port hull-conforming 3D lofted vanity cabinet & cream countertop with stainless washbasin
     const vanX0 = midX + 0.04;
@@ -497,17 +520,25 @@ export function buildFurnishedInterior(
     );
   }
 
-  // ── 4. MAIN SALOON — 3D HULL-CONFORMING SETTEES, CURVED SHELVES, DROP-LEAF TABLE & WATER TANK ──
+  // ── 4. MAIN SALOON — VERTICAL-BACK SETTEES, OUTBOARD CURVED STOWAGE SHELVES WITH GEAR, TABLE & AFT WATER TANK ──
   {
     const s0 = saloonAftX + 0.04;
     const s1 = bh2X - 0.04;
     const sMid = (s0 + s1) * 0.5;
     const seatH = 0.34;
+    // Benches stop at a realistic human seat depth (~0.50m, |z| = 0.48..0.98) with a vertical backing wall;
+    // outboard of |z| = 0.98, curved hull-following stowage shelves hold food provisions, charts & instruments!
+    const benchInnerZ = 0.48;
+    const benchOuterZ = 0.98;
+
+    const provisionCrateMat = kit.mat(new THREE.MeshStandardMaterial({ color: '#B4844C', roughness: 0.78 }));
+    const tinCanMat = kit.mat(new THREE.MeshStandardMaterial({ color: '#C5CFD8', roughness: 0.3, metalness: 0.75 }));
+    const bookRedMat = kit.mat(new THREE.MeshStandardMaterial({ color: '#8C242A', roughness: 0.75 }));
+    const bookBlueMat = kit.mat(new THREE.MeshStandardMaterial({ color: '#1B4965', roughness: 0.75 }));
 
     (['port', 'stbd'] as const).forEach((side) => {
       const sg = side === 'stbd' ? 1 : -1;
-      const innerZ = 0.48;
-      // 3D hull-flaring settee locker base (hugs bilge at soleY, flares full beam at seat height!)
+      // Settee locker base stops cleanly at benchOuterZ (clamped inside hull where bow narrows)
       const baseGeom = buildHullLoftedSolid(
         kit,
         side,
@@ -515,52 +546,110 @@ export function buildFurnishedInterior(
         s1,
         soleY,
         () => soleY + seatH,
-        () => innerZ,
+        () => benchInnerZ,
         0.055,
-        16,
-        6
+        14,
+        5
       );
       if (baseGeom) kit.mesh(baseGeom, mats.plywood, parent);
-      kit.box(s1 - s0, 0.04, 0.028, mats.teak, parent, sMid, soleY + seatH - 0.01, sg * innerZ);
+      kit.box(s1 - s0, 0.04, 0.028, mats.teak, parent, sMid, soleY + seatH - 0.01, sg * benchInnerZ);
 
-      // 3D hull-conforming navy seat cushion maximizing 100% of saloon beam!
-      const cushGeom = buildHullLoftedSolid(
+      // Realistic 0.50m deep navy settee seat cushion stopping at vertical back wall (benchOuterZ)
+      const seatDepth = benchOuterZ - benchInnerZ + 0.02;
+      const seatCenterZ = benchInnerZ - 0.02 + seatDepth * 0.5;
+      // Clamp cushion width safely at each end where hull narrows forward
+      const seatMaxZ = safeBoxMaxZ(model, s0 + 0.02, s1 - 0.02, soleY + seatH, soleY + seatH + 0.1, 0.06);
+      const actualOuterZ = Math.min(benchOuterZ, seatMaxZ);
+      const actualDepth = Math.max(0.32, actualOuterZ - (benchInnerZ - 0.02));
+      const actualCenterZ = benchInnerZ - 0.02 + actualDepth * 0.5;
+      kit.box(s1 - s0 - 0.04, 0.1, actualDepth, navyCushion, parent, sMid, soleY + seatH + 0.05, sg * actualCenterZ);
+
+      // Vertical varnished teak bench-back wall rising cleanly behind the cushion to support the outboard shelf!
+      const backWallZ = actualOuterZ + 0.015;
+      const backWallH = 0.28;
+      kit.box(s1 - s0 - 0.04, backWallH, 0.024, mats.teak, parent, sMid, soleY + seatH + 0.06 + backWallH * 0.5, sg * backWallZ);
+      // Upright padded navy backrest resting cleanly against the vertical bench-back wall
+      kit.box(
+        s1 - s0 - 0.08,
+        0.24,
+        0.075,
+        navyCushion,
+        parent,
+        sMid,
+        soleY + seatH + 0.1 + 0.12,
+        sg * (backWallZ - 0.052)
+      );
+
+      // Outboard curved stowage shelf directly on top of the vertical bench-back wall (z = backWallZ .. hull curve!)
+      const shelfY = soleY + seatH + 0.06 + backWallH; // ~0.56m, right atop the vertical bench back
+      const shelfFloor = buildHullLoftedSolid(
         kit,
         side,
         s0 + 0.02,
         s1 - 0.02,
-        soleY + seatH,
-        () => soleY + seatH + 0.1,
-        () => innerZ - 0.02,
-        0.058,
+        shelfY,
+        (x, z) => Math.min(shelfY + 0.026, safeCeilingY(model, lay, x, z, 0.07)),
+        () => backWallZ - 0.01,
+        0.055,
         16,
-        3
+        2
       );
-      if (cushGeom) kit.mesh(cushGeom, navyCushion, parent);
+      if (shelfFloor) kit.mesh(shelfFloor, mats.teak, parent);
 
-      // 3D hull-conforming curved backrest cushion following BOTH fore-aft curve AND vertical hull flare!
-      const backGeom = buildHullLoftedSolid(
-        kit,
-        side,
-        s0 + 0.04,
-        s1 - 0.04,
-        soleY + seatH + 0.1,
-        (x, z) => Math.min(soleY + seatH + 0.34, safeCeilingY(model, lay, x, z, 0.12)),
-        (_x, _y, zOut) => Math.max(innerZ + 0.18, zOut - 0.095),
-        0.058,
-        16,
-        4
-      );
-      if (backGeom) kit.mesh(backGeom, navyCushion, parent);
+      // Raised teak sea-fiddle rail along the front edge of the shelf (at backWallZ) keeping provisions secure at sea
+      kit.box(s1 - s0 - 0.04, 0.055, 0.02, mats.teak, parent, sMid, shelfY + 0.042, sg * (backWallZ - 0.005));
 
-      // Curved hull-conforming varnished teak bookshelf + curved sea-fiddle lip directly above the bench!
-      const shelfY = soleY + seatH + 0.37; // ~0.59m, gracefully following the sheer curve right below the side deck
-      buildCurvedHullShelf(kit, parent, side, s0 + 0.04, s1 - 0.04, shelfY, 0.22, lay, mats.teak);
+      // Vertical teak cubby dividers creating 3 stowage bays inside the curved hull shelf
+      const bayXs = [s0 + (s1 - s0) * 0.34, s0 + (s1 - s0) * 0.67];
+      bayXs.forEach((dx) => {
+        const zHull = safeInnerZ(model, dx, shelfY + 0.08, 0.06);
+        const w = zHull - backWallZ;
+        const hMax = Math.min(0.14, safeCeilingY(model, lay, dx, sg * zHull, 0.07) - (shelfY + 0.025));
+        if (w > 0.08 && hMax > 0.05) {
+          kit.box(0.02, hMax, w, mats.teak, parent, dx, shelfY + 0.025 + hMax * 0.5, sg * (backWallZ + w * 0.5));
+        }
+      });
+
+      // Realistic stowed provisions, pilot books, rolled charts & brass instruments inside the 3 curved shelf bays!
+      const bayCenters = [s0 + (s1 - s0) * 0.18, sMid, s0 + (s1 - s0) * 0.83];
+      bayCenters.forEach((bx, bIdx) => {
+        const zHull = safeInnerZ(model, bx, shelfY + 0.08, 0.08);
+        const availW = zHull - (backWallZ + 0.03);
+        const ceilHere = safeCeilingY(model, lay, bx, sg * (backWallZ + availW * 0.5), 0.07);
+        const availH = ceilHere - (shelfY + 0.03);
+        if (availW < 0.09 || availH < 0.07) return;
+        const itemZ = sg * (backWallZ + 0.03 + Math.min(0.11, availW * 0.45));
+        if (bIdx === 0) {
+          // Bay 1: Dry-food provision box + stainless food tins
+          const h = Math.min(0.1, availH * 0.85);
+          kit.box(0.18, h, Math.min(0.14, availW * 0.72), provisionCrateMat, parent, bx - 0.06, shelfY + 0.026 + h * 0.5, itemZ);
+          for (let c = 0; c < 2; c++) {
+            const can = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.032, 0.032, Math.min(0.08, availH * 0.75), 10)), tinCanMat, parent, false);
+            can.position.set(bx + 0.09 + c * 0.07, shelfY + 0.026 + Math.min(0.04, availH * 0.37), itemZ);
+          }
+        } else if (bIdx === 1) {
+          // Bay 2: Ocean pilot books & logbooks stacked neatly inside the fiddle
+          const h = Math.min(0.11, availH * 0.88);
+          kit.box(0.038, h, Math.min(0.14, availW * 0.72), bookRedMat, parent, bx - 0.06, shelfY + 0.026 + h * 0.5, itemZ);
+          kit.box(0.034, h * 0.92, Math.min(0.13, availW * 0.68), bookBlueMat, parent, bx - 0.02, shelfY + 0.026 + h * 0.46, itemZ);
+          kit.box(0.04, h * 0.96, Math.min(0.14, availW * 0.72), creamPillow, parent, bx + 0.025, shelfY + 0.026 + h * 0.48, itemZ);
+        } else {
+          // Bay 3: Brass instrument case / binoculars box & rolled chart tube
+          const h = Math.min(0.085, availH * 0.8);
+          kit.box(0.16, h, Math.min(0.12, availW * 0.65), mats.bronze, parent, bx - 0.05, shelfY + 0.026 + h * 0.5, itemZ);
+          const tube = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.024, 0.024, 0.22, 10)), creamPillow, parent, false);
+          tube.rotation.z = Math.PI / 2;
+          tube.position.set(bx + 0.06, shelfY + 0.052, itemZ);
+        }
+      });
+
+      // Suppress unused local warning while preserving seat geometry readability
+      void seatCenterZ;
     });
 
-    // Centerline varnished teak drop-leaf saloon dining table (aligned beside mast compression post)
-    const tableX = Math.min(mastX - 0.18, sMid);
-    const tableLen = Math.min(1.18, (s1 - s0) * 0.72);
+    // Centerline varnished teak drop-leaf saloon dining table (positioned aft of the mast compression post)
+    const tableX = Math.min(mastX - 0.52, sMid - 0.1);
+    const tableLen = Math.min(1.06, (s1 - s0) * 0.64);
     const tableW = 0.72;
     const tableY = soleY + 0.66;
     kit.box(tableLen * 0.65, 0.04, 0.32, mats.teak, parent, tableX, soleY + 0.02, 0);
@@ -580,36 +669,64 @@ export function buildFurnishedInterior(
     kit.box(0.02, 0.15, 0.13, mats.bronze, parent, heaterX - 0.085, soleY + 0.64, heaterZ);
     kit.rod(v3(heaterX, soleY + 0.8, heaterZ), v3(heaterX, flueTopY, heaterZ), 0.028, mats.stainless, parent);
 
-    // ── KEEL-SUMP MAIN FRESHWATER TANK (300L low-CG ballast tank, tucked cleanly in bilge sump!) ──
-    const tankLen = 1.32;
+    // ── KEEL-SUMP MAIN FRESHWATER TANK (260L, located strictly AFT of the solid keel mast step!) ──
+    // Leaves the mast compression post at `mastX` firmly supported on the solid keel backbone!
+    const tankX0 = bh1X + 0.72;
+    const tankX1 = mastX - 0.34;
+    const tankMidX = (tankX0 + tankX1) * 0.5;
+    const tankLen = Math.max(0.65, tankX1 - tankX0);
     const tankBotY = soleY - 0.21;
-    const tankH = 0.18;
-    const tankMaxZ = safeBoxMaxZ(model, sMid - tankLen * 0.5, sMid + tankLen * 0.5, tankBotY, tankBotY + tankH, 0.08);
-    const tankW = Math.min(0.4, Math.max(0.2, tankMaxZ * 1.88));
+    const tankH = 0.17;
+    const tankMaxZ = safeBoxMaxZ(model, tankX0, tankX1, tankBotY, tankBotY + tankH, 0.08);
+    const tankW = Math.min(0.4, Math.max(0.2, tankMaxZ * 1.85));
     const tankY = tankBotY + tankH * 0.5;
-    kit.box(tankLen, tankH, tankW, waterTankMat, parent, sMid, tankY, 0);
-    ([-0.38, 0.38] as const).forEach((dx) => {
-      kit.box(0.03, tankH + 0.012, tankW + 0.016, mats.stainless, parent, sMid + dx, tankY, 0);
+    kit.box(tankLen, tankH, tankW, waterTankMat, parent, tankMidX, tankY, 0);
+    ([-tankLen * 0.28, tankLen * 0.28] as const).forEach((dx) => {
+      kit.box(0.03, tankH + 0.012, tankW + 0.016, mats.stainless, parent, tankMidX + dx, tankY, 0);
     });
     kit.mesh(kit.geom(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 14)), mats.bronze, parent, false).position.set(
-      sMid,
+      tankMidX,
       tankBotY + tankH + 0.012,
       0
     );
-    kit.rod(v3(sMid - tankLen * 0.45, tankY + 0.04, -0.1), v3(bh1X + 0.58, soleY + 0.12, -0.58), 0.015, waterPipeMat, parent);
+
+    // Properly routed marine freshwater plumbing: runs strictly UNDER the cabin sole (y = soleY - 0.06)
+    // well inside the bilge (z = -0.34), rises cleanly inside the galley toe-kick behind the cabinet face,
+    // then runs outboard inside the under-sink void straight up into the brass manual hand-pump!
+    const pipeUnderY = soleY - 0.06;
+    const sinkPipeX = bh1X + 0.34;
+    const sinkPipeZ = -(0.64 + 0.22 + 0.15);
+    const toeKickZ = -0.68; // just behind the galley cabinet front face (0.64), well inside bilge at soleY!
+    const underSinkY = soleY + 0.34; // inside the widened under-sink cabinet where hull beam is >1.2m!
+    const pTankOut = v3(tankX0, pipeUnderY, -0.08);
+    const pBend1 = v3(sinkPipeX, pipeUnderY, -0.08);
+    const pBend2 = v3(sinkPipeX, pipeUnderY, -0.38);
+    const pBend3 = v3(sinkPipeX, underSinkY, toeKickZ);
+    const pBend4 = v3(sinkPipeX, underSinkY, sinkPipeZ);
+    const pFaucetBase = v3(sinkPipeX, soleY + 0.62, sinkPipeZ);
+    kit.rod(pTankOut, pBend1, 0.014, waterPipeMat, parent);
+    kit.rod(pBend1, pBend2, 0.014, waterPipeMat, parent);
+    kit.rod(pBend2, pBend3, 0.014, waterPipeMat, parent);
+    kit.rod(pBend3, pBend4, 0.014, waterPipeMat, parent);
+    kit.rod(pBend4, pFaucetBase, 0.014, waterPipeMat, parent);
+    [pTankOut, pBend1, pBend2, pBend3, pBend4].forEach((pt) => {
+      const elbow = kit.mesh(kit.geom(new THREE.SphereGeometry(0.02, 10, 8)), mats.bronze, parent, false);
+      elbow.position.copy(pt);
+    });
   }
 
-  // ── 5. PORT SIDE — 3D HULL-CONFORMING OFFSHORE L-GALLEY (KITCHEN) (bh1X .. saloonAftX, z < 0) ──
+  // ── 5. PORT SIDE — 3D HULL-CONFORMING OFFSHORE L-GALLEY (CLOSER TO PORT HULL WALL FOR WIDE STAIR SPACE) ──
   {
-    const gx0 = bh1X + 0.04;
+    const gx0 = bh1X + 0.06;
     const gx1 = saloonAftX - 0.04;
     const gMid = (gx0 + gx1) * 0.5;
     const gLen = gx1 - gx0;
     const counterH = 0.62;
     const counterY = soleY + counterH;
-    const innerZ = 0.42;
+    // Positioned closer to port hull wall (0.64) giving generous open standing room next to the companionway stairs!
+    const innerZ = 0.64;
 
-    // True 3D lofted galley cabinetry flaring full width along the port hull curve!
+    // True 3D lofted galley cabinetry flaring full width along the port hull curve
     const gBase = buildHullLoftedSolid(
       kit,
       'port',
@@ -639,10 +756,10 @@ export function buildFurnishedInterior(
     // Raised teak sea-fiddle along inboard galley edge
     kit.box(gLen, 0.05, 0.022, mats.teak, parent, gMid, counterY + 0.025, -(innerZ - 0.01));
 
-    // Gimballed 2-burner stainless marine stove & oven nestled inside the widened galley
+    // Gimballed 2-burner stainless marine stove & oven nestled close to the port hull
     const stoveX = gMid + 0.1;
     const stoveMaxZ = safeBoxMaxZ(model, stoveX - 0.22, stoveX + 0.22, soleY + 0.18, counterY + 0.06, 0.08);
-    const stoveDepth = Math.min(0.42, Math.max(0.26, stoveMaxZ - innerZ - 0.04));
+    const stoveDepth = Math.min(0.4, Math.max(0.24, stoveMaxZ - innerZ - 0.04));
     const stoveZ = -(innerZ + stoveDepth * 0.5 + 0.02);
     kit.box(0.44, 0.4, stoveDepth, mats.stainless, parent, stoveX, counterY - 0.18, stoveZ);
     kit.box(0.34, 0.22, 0.02, mats.black, parent, stoveX, counterY - 0.2, stoveZ + stoveDepth * 0.5 + 0.006);
@@ -665,8 +782,8 @@ export function buildFurnishedInterior(
       parent
     );
 
-    // Recessed stainless galley sink + brass manual gooseneck freshwater hand-pump
-    const sinkX = gx0 + 0.28;
+    // Recessed stainless galley sink + brass manual gooseneck freshwater hand-pump (connected directly to under-sole pipe!)
+    const sinkX = bh1X + 0.34;
     const sinkZ = -(innerZ + 0.22);
     kit.box(0.32, 0.036, 0.28, mats.stainless, parent, sinkX, counterY + 0.004, sinkZ);
     kit.box(0.26, 0.026, 0.22, mats.black, parent, sinkX, counterY + 0.011, sinkZ);
@@ -677,45 +794,50 @@ export function buildFurnishedInterior(
     buildCurvedHullShelf(kit, parent, 'port', gx0 + 0.08, gx1 - 0.06, counterY + 0.14, 0.2, lay, mats.teak);
   }
 
-  // ── 6. STARBOARD SIDE — HULL-CONFORMING CHART TABLE & PRE-1988 RADIO STATION (bh1X .. saloonAftX, z > 0) ──
+  // ── 6. STARBOARD SIDE — COMPACT CHART DESK & FULL-DEPTH HULL-CONFORMING RADIO CONSOLE (WIDE STAIR VESTIBULE) ──
   {
-    const nx0 = bh1X + 0.04;
+    const nx0 = bh1X + 0.08;
     const nx1 = saloonAftX - 0.04;
     const deskY = soleY + 0.62;
-    const deskX0 = nx0 + 0.44;
+    // Shorter chart/radio desk (~0.60m long) & pushed outboard to z = 0.64 for generous room on BOTH sides of the stairs!
+    const deskX0 = Math.max(nx0 + 0.58, nx1 - 0.6);
     const deskX1 = nx1;
     const deskX = (deskX0 + deskX1) * 0.5;
-    const deskInnerZ = 0.4;
+    const deskInnerZ = 0.64;
 
-    // Hull-conforming navigator bench seat tucked cleanly behind chart desk
-    const seatBase = buildHullLoftedSolid(
-      kit,
-      'stbd',
-      nx0 + 0.02,
-      nx0 + 0.38,
-      soleY,
-      () => soleY + 0.4,
-      () => deskInnerZ + 0.02,
-      0.055,
-      6,
-      5
-    );
-    if (seatBase) kit.mesh(seatBase, mats.plywood, parent);
-    const seatCush = buildHullLoftedSolid(
-      kit,
-      'stbd',
-      nx0 + 0.03,
-      nx0 + 0.37,
-      soleY + 0.4,
-      () => soleY + 0.47,
-      () => deskInnerZ,
-      0.06,
-      6,
-      2
-    );
-    if (seatCush) kit.mesh(seatCush, navyCushion, parent);
+    // Compact hull-conforming navigator bench tucked outboard behind the shorter chart desk
+    const seatX0 = nx0 + 0.12;
+    const seatX1 = deskX0 - 0.08;
+    if (seatX1 - seatX0 > 0.22) {
+      const seatBase = buildHullLoftedSolid(
+        kit,
+        'stbd',
+        seatX0,
+        seatX1,
+        soleY,
+        () => soleY + 0.4,
+        () => deskInnerZ + 0.04,
+        0.055,
+        6,
+        5
+      );
+      if (seatBase) kit.mesh(seatBase, mats.plywood, parent);
+      const seatCush = buildHullLoftedSolid(
+        kit,
+        'stbd',
+        seatX0 + 0.01,
+        seatX1 - 0.01,
+        soleY + 0.4,
+        () => soleY + 0.465,
+        () => deskInnerZ + 0.02,
+        0.06,
+        6,
+        2
+      );
+      if (seatCush) kit.mesh(seatCush, navyCushion, parent);
+    }
 
-    // Hull-conforming forward-facing varnished teak chart table top & drawer maximizing starboard beam!
+    // Shorter hull-conforming forward-facing varnished teak chart desk & drawer
     const deskTop = buildHullLoftedSolid(
       kit,
       'stbd',
@@ -729,46 +851,67 @@ export function buildFurnishedInterior(
       3
     );
     if (deskTop) kit.mesh(deskTop, mats.teak, parent);
-    kit.box(0.045, 0.54, 0.045, mats.teak, parent, deskX0 + 0.04, soleY + 0.27, deskInnerZ + 0.04);
-    kit.box(0.045, 0.54, 0.045, mats.teak, parent, deskX1 - 0.04, soleY + 0.27, deskInnerZ + 0.04);
+    const legZ = Math.min(deskInnerZ + 0.03, safeBoxMaxZ(model, deskX0, deskX1, soleY, deskY - 0.12, 0.07) - 0.025);
+    kit.box(0.045, 0.54, 0.045, mats.teak, parent, deskX0 + 0.04, soleY + 0.27, legZ);
+    kit.box(0.045, 0.54, 0.045, mats.teak, parent, deskX1 - 0.04, soleY + 0.27, legZ);
 
-    // Unrolled Admiralty paper ocean navigation chart spread across chart table
-    const deskOutAtMid = safeInnerZ(model, deskX, deskY, 0.08);
-    const chartZ = deskInnerZ + Math.min(0.32, (deskOutAtMid - deskInnerZ) * 0.48);
-    const chartW = Math.min(0.46, Math.max(0.28, (deskOutAtMid - deskInnerZ) * 0.72));
-    const chartMesh = kit.mesh(kit.geom(new THREE.PlaneGeometry(0.54, chartW)), chartMat, parent, false);
+    // Full-depth vertical radio & instrument cabinet running ALL THE WAY OUT TO THE STARBOARD HULL WALL!
+    // Sits cleanly on the outboard half of the chart desk, lofted seamlessly to the curved hull & deck/cabin ceiling.
+    const panelFaceZ = Math.min(1.06, safeInnerZ(model, deskX, deskY + 0.16, 0.28));
+    const panelGeom = buildHullLoftedSolid(
+      kit,
+      'stbd',
+      deskX0,
+      deskX1,
+      deskY,
+      (x, z) => safeCeilingY(model, lay, x, z, 0.075),
+      () => panelFaceZ,
+      0.055,
+      10,
+      5
+    );
+    if (panelGeom) kit.mesh(panelGeom, mats.teak, parent);
+
+    // Unrolled Admiralty paper ocean navigation chart spread across the clear inboard chart surface
+    const clearW = Math.max(0.24, panelFaceZ - deskInnerZ - 0.05);
+    const chartZ = deskInnerZ + clearW * 0.5 + 0.02;
+    const chartLen = Math.min(0.46, deskX1 - deskX0 - 0.08);
+    const chartMesh = kit.mesh(kit.geom(new THREE.PlaneGeometry(chartLen, clearW)), chartMat, parent, false);
     chartMesh.rotation.x = -Math.PI / 2;
     chartMesh.position.set(deskX, deskY + 0.006, chartZ);
-    // Brass parallel ruler + varnished teak sextant box + red night-vision chart lamp
-    kit.box(0.22, 0.008, 0.03, mats.bronze, parent, deskX - 0.08, deskY + 0.012, chartZ - 0.1);
-    kit.box(0.18, 0.09, 0.18, mats.teak, parent, deskX + 0.16, deskY + 0.045, chartZ + chartW * 0.24);
-    kit.box(0.035, 0.018, 0.018, mats.bronze, parent, deskX + 0.07, deskY + 0.055, chartZ + chartW * 0.24);
-    kit.rod(v3(deskX + 0.24, deskY + 0.01, chartZ + chartW * 0.34), v3(deskX + 0.18, deskY + 0.22, chartZ + chartW * 0.26), 0.008, mats.bronze, parent);
-    kit.mesh(kit.geom(new THREE.SphereGeometry(0.024, 10, 8)), redLampGlow, parent, false).position.set(
-      deskX + 0.16,
-      deskY + 0.21,
-      chartZ + chartW * 0.22
+    // Brass parallel ruler + teak sextant case + red night-vision chart lamp
+    kit.box(0.2, 0.008, 0.028, mats.bronze, parent, deskX - 0.06, deskY + 0.012, chartZ - clearW * 0.22);
+    kit.box(0.15, 0.075, 0.14, mats.teak, parent, deskX + 0.14, deskY + 0.038, chartZ + clearW * 0.18);
+    kit.rod(v3(deskX + 0.2, deskY + 0.01, panelFaceZ - 0.04), v3(deskX + 0.15, deskY + 0.19, panelFaceZ - 0.12), 0.007, mats.bronze, parent);
+    kit.mesh(kit.geom(new THREE.SphereGeometry(0.022, 10, 8)), redLampGlow, parent, false).position.set(
+      deskX + 0.14,
+      deskY + 0.185,
+      panelFaceZ - 0.14
     );
 
-    // Pre-1988 Analog Radio & Instrument Console tucked neatly inside cabin trunk beam under starboard coachroof
-    const panelZ = Math.min(0.76, lay.cabinHalfTop - 0.12);
-    const panelTopMax = safeCeilingY(model, lay, deskX, panelZ, 0.12);
-    const panelH = Math.min(0.32, Math.max(0.2, panelTopMax - (deskY + 0.06)));
-    const panelY = deskY + 0.06 + panelH * 0.5;
-    kit.box(0.76, panelH, 0.12, mats.teak, parent, deskX, panelY, panelZ);
-    kit.box(0.28, 0.12, 0.14, radioChassis, parent, deskX - 0.18, panelY - 0.03, panelZ - 0.035);
-    kit.box(0.12, 0.04, 0.015, dialGlow, parent, deskX - 0.2, panelY - 0.02, panelZ - 0.11);
-    kit.box(0.18, 0.08, 0.12, radioChassis, parent, deskX + 0.08, panelY - 0.04, panelZ - 0.035);
-    kit.box(0.08, 0.028, 0.015, dialGlow, parent, deskX + 0.07, panelY - 0.035, panelZ - 0.1);
-    kit.box(0.18, 0.14, 0.035, mats.black, parent, deskX + 0.26, panelY - 0.02, panelZ - 0.065);
-    ([-0.1, 0.1] as const).forEach((dx) => {
-      const clock = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.056, 0.06, 0.03, 18)), mats.bronze, parent);
-      clock.rotation.x = Math.PI / 2;
-      clock.position.set(deskX + dx, panelY + panelH * 0.26, panelZ - 0.065);
-      const face = kit.mesh(kit.geom(new THREE.CircleGeometry(0.044, 16)), creamPillow, parent, false);
-      face.rotation.y = Math.PI;
-      face.position.set(deskX + dx, panelY + panelH * 0.26, panelZ - 0.082);
-    });
+    // HF/SSB Marine Radio, VHF Radio, DC Breaker Panel & Brass Ship's Clock/Barometer flush-mounted on the vertical radio face
+    const faceCeil = safeCeilingY(model, lay, deskX, panelFaceZ, 0.09);
+    const faceMidY = deskY + Math.min(0.12, Math.max(0.07, (faceCeil - deskY) * 0.45));
+    // HF/SSB Radio with glowing amber analog dial
+    kit.box(0.22, 0.095, 0.03, radioChassis, parent, deskX - 0.14, faceMidY, panelFaceZ - 0.012);
+    kit.box(0.1, 0.032, 0.012, dialGlow, parent, deskX - 0.16, faceMidY + 0.006, panelFaceZ - 0.028);
+    // VHF Radio
+    kit.box(0.15, 0.07, 0.028, radioChassis, parent, deskX + 0.06, faceMidY - 0.01, panelFaceZ - 0.012);
+    kit.box(0.065, 0.024, 0.012, dialGlow, parent, deskX + 0.055, faceMidY - 0.005, panelFaceZ - 0.027);
+    // 12V DC Breaker Switch Panel
+    kit.box(0.12, 0.11, 0.02, mats.black, parent, deskX + 0.21, faceMidY, panelFaceZ - 0.008);
+    // Brass Ship's Clock & Aneroid Barometer above the radios (strictly below faceCeil)
+    const clockY = Math.min(faceCeil - 0.05, faceMidY + 0.1);
+    if (clockY > faceMidY + 0.055) {
+      ([-0.08, 0.08] as const).forEach((dx) => {
+        const clock = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.042, 0.045, 0.024, 18)), mats.bronze, parent);
+        clock.rotation.x = Math.PI / 2;
+        clock.position.set(deskX + dx, clockY, panelFaceZ - 0.012);
+        const face = kit.mesh(kit.geom(new THREE.CircleGeometry(0.033, 16)), creamPillow, parent, false);
+        face.rotation.y = Math.PI;
+        face.position.set(deskX + dx, clockY, panelFaceZ - 0.026);
+      });
+    }
   }
 
   // ── 7. COMPANIONWAY STAIRS, COAXIAL MARINE DIESEL ENGINE & DRIVETRAIN, FUEL TANK & QUARTER BERTH ──
@@ -792,15 +935,15 @@ export function buildFurnishedInterior(
       kit.box(0.014, 0.032, stairHalfW * 2 - 0.02, mats.bronze, parent, sx + 0.074, sy + 0.002, 0);
     }
 
-    // ── COAXIAL 3-CYLINDER MARINE DIESEL ENGINE + GEARBOX + STUFFING BOX + PROPELLER SHAFT ──
-    // Built directly on `drivetrainLayout(model)` so engine, gearbox, stuffing box, stern tube & underwater
-    // bronze propeller share ONE exact continuous 3D coaxial shaft axis!
+    // ── AFT MECHANICAL BAY (STRICTLY BEHIND COMPANIONWAY BULKHEAD DOOR, RIGHT NEXT TO DIESEL TANK!) ──
+    // Engine sits nearly level on aft bearers; a bronze/rubber flexible CV coupling at `drive.gearOut`
+    // changes angle cleanly onto the straight stainless propeller shaft -> stuffing box -> stern tube -> propeller.
     const drive = drivetrainLayout(model);
     const engGroup = new THREE.Group();
     engGroup.position.copy(drive.engineCenter);
-    engGroup.rotation.z = drive.shaftAngle;
+    engGroup.rotation.z = drive.engineTilt;
 
-    // Longitudinal engine bearers supporting the tilted diesel block inside the aft bilge
+    // Longitudinal engine bearers supporting the marine diesel block inside the aft mechanical compartment
     ([-0.155, 0.155] as const).forEach((ez) => {
       kit.box(0.76, 0.09, 0.045, mats.frame, engGroup, -0.06, -0.1, ez);
     });
@@ -814,41 +957,47 @@ export function buildFurnishedInterior(
     pumpB.rotation.z = Math.PI / 2;
     pumpB.position.set(0.28, 0.05, -0.1);
 
-    // Coaxial flywheel housing, marine reverse gearbox & flexible shaft coupling centered at local y = 0!
+    // Flywheel housing & reverse marine gearbox centered at local y = 0
     const gear = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.105, 0.115, 0.18, 16)), engineGreen, engGroup);
     gear.rotation.z = Math.PI / 2;
     gear.position.set(-0.31, 0, 0);
-    const coupling = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.055, 0.055, 0.07, 14)), mats.bronze, engGroup);
-    coupling.rotation.z = Math.PI / 2;
-    coupling.position.set(-0.42, 0, 0);
     parent.add(engGroup);
 
-    // Continuous stainless steel propeller shaft running straight from gearbox coupling through bronze stuffing box
-    // all the way to the keel stern-tube exit (meeting `rigParts.ts` external shaft coaxially to 0.000m!)
+    // Flexible angle-changing marine CV / thrust coupling (Aquadrive / Python-Drive style) at `drive.gearOut`
+    const cvBoot = kit.mesh(kit.geom(new THREE.SphereGeometry(0.062, 14, 12)), mats.black, parent);
+    cvBoot.position.copy(drive.gearOut);
+    const flangeFwd = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.058, 0.058, 0.028, 14)), mats.bronze, parent);
+    flangeFwd.position.copy(drive.gearOut).add(v3(0.036, 0.002, 0));
+    flangeFwd.rotation.z = Math.PI / 2 + drive.engineTilt;
+    const flangeAft = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.052, 0.052, 0.028, 14)), mats.bronze, parent);
+    flangeAft.position.copy(drive.gearOut).addScaledVector(drive.axisDir, -0.045);
+    flangeAft.rotation.z = Math.PI / 2 + drive.shaftAngle;
+
+    // Continuous stainless propeller shaft running straight from CV coupling -> stuffing box -> keel stern-tube exit
     kit.rod(drive.gearOut, drive.sternExit, 0.024, mats.stainless, parent);
-    // Bronze stern-tube stuffing box (packing gland) coaxially mounted on the shaft
+    // Bronze stern-tube stuffing box (packing gland) coaxially mounted on the inclined shaft
     const gland = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.048, 0.048, 0.12, 12)), mats.bronze, parent);
     gland.position.copy(drive.stuffingBox);
     gland.rotation.z = Math.PI / 2 + drive.shaftAngle;
 
-    // Aft Stainless Diesel Fuel Tank (~220L) tucked cleanly above the prop shaft & strictly below cockpit sole
-    const fuelX = cockpitAftX + 0.56;
-    const fuelBotY = soleY - 0.08;
+    // Aft Stainless Diesel Fuel Tank (~220L) right aft of & next to the diesel engine (above the inclined prop shaft)
+    const fuelX = drive.gearOut.x - 0.36;
+    const fuelBotY = soleY - 0.04;
     const fuelCeil = safeCeilingY(model, lay, fuelX, 0, 0.08);
-    const fuelH = Math.min(0.26, Math.max(0.16, fuelCeil - fuelBotY));
-    const fuelMaxZ = safeBoxMaxZ(model, fuelX - 0.3, fuelX + 0.3, fuelBotY, fuelBotY + fuelH, 0.09);
+    const fuelH = Math.min(0.28, Math.max(0.16, fuelCeil - fuelBotY));
+    const fuelMaxZ = safeBoxMaxZ(model, fuelX - 0.28, fuelX + 0.28, fuelBotY, fuelBotY + fuelH, 0.09);
     const fuelW = Math.min(0.46, Math.max(0.22, fuelMaxZ * 1.8));
-    kit.box(0.6, fuelH, fuelW, mats.stainless, parent, fuelX, fuelBotY + fuelH * 0.5, 0);
+    kit.box(0.56, fuelH, fuelW, mats.stainless, parent, fuelX, fuelBotY + fuelH * 0.5, 0);
     kit.mesh(kit.geom(new THREE.CylinderGeometry(0.036, 0.036, 0.035, 12)), mats.bronze, parent, false).position.set(
       fuelX + 0.14,
       fuelBotY + fuelH + 0.015,
       0.08
     );
 
-    // Dual AGM Deep-Cycle Marine Battery Bank (port aft mechanical bay, strictly inside hull & below cockpit)
-    const batX = drive.engineCenter.x - 0.35;
+    // Dual AGM Deep-Cycle Marine Battery Bank (port side of aft engine compartment)
+    const batX = drive.engineCenter.x - 0.06;
     const batMaxZ = safeBoxMaxZ(model, batX - 0.24, batX + 0.24, soleY, soleY + 0.22, 0.09);
-    const batZ = -Math.min(0.56, Math.max(0.32, batMaxZ - 0.11));
+    const batZ = -Math.min(0.54, Math.max(0.32, batMaxZ - 0.11));
     ([-0.13, 0.13] as const).forEach((dx) => {
       kit.box(0.22, 0.18, 0.16, mats.black, parent, batX + dx, soleY + 0.09, batZ);
       kit.box(0.028, 0.022, 0.028, mats.navRed, parent, batX + dx, soleY + 0.19, batZ + 0.05);

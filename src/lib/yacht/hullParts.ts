@@ -255,14 +255,25 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   buildBulkhead(kit, vBerthX, 0.24, interiorGroup);
   buildBulkhead(kit, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
 
-  // Cabin sole from companionway bulkhead to V-berth bulkhead, with saloon bilge-tank inspection window
-  const saloonAftX = aftX + 1.38;
-  const tankMidX = (saloonAftX + saloonFwdX) * 0.5;
-  buildCabinSole(kit, uAtX(model, aftX), uAtX(model, vBerthX), interiorGroup, [tankMidX - 0.58, tankMidX + 0.58]);
-
-  // Compression post rising continuously from cabin sole up to the underside of the coachroof beneath the mast step
+  // Cabin sole from companionway bulkhead to V-berth bulkhead, with bilge-tank inspection window AFT of the mast step
   const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
-  kit.rod(v3(mastX, SOLE_Y, 0), v3(mastX, lay.roofAt(mastX, 0) - 0.04, 0), 0.055, mats.teak, interiorGroup);
+  const tankWinX0 = aftX + 0.72;
+  const tankWinX1 = mastX - 0.34;
+  buildCabinSole(
+    kit,
+    uAtX(model, aftX),
+    uAtX(model, vBerthX),
+    interiorGroup,
+    tankWinX1 - tankWinX0 > 0.35 ? [tankWinX0, tankWinX1] : undefined
+  );
+
+  // Heavy structural mast-step timber & stainless compression plate bolted directly onto the keel backbone
+  // (mast compression post lands solidly on the keel structure — never floating over a water tank!)
+  const mastStepFloorY = SOLE_Y - 0.34;
+  kit.box(0.46, 0.34, 0.32, mats.teak, interiorGroup, mastX, mastStepFloorY + 0.17, 0);
+  kit.box(0.28, 0.025, 0.24, mats.stainless, interiorGroup, mastX, SOLE_Y + 0.012, 0);
+  // Compression post rising continuously from keel mast-step plate up to underside of coachroof beneath mast step
+  kit.rod(v3(mastX, SOLE_Y + 0.02, 0), v3(mastX, lay.roofAt(mastX, 0) - 0.04, 0), 0.055, mats.teak, interiorGroup);
 
   // Full furnished 3D hull-conforming interior: V-berth, head, wet locker, saloon table & curved settees/shelves,
   // bilge water tanks, port L-galley, starboard chart & SSB radio station, stairs, coaxial diesel & fuel tank
