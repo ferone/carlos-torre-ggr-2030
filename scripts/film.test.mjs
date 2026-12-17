@@ -55,6 +55,22 @@ try {
     const play = p.locator('.playbar button').first();
     const quality = p.locator(inline + ' .film-quality');
     const clip = p.locator(inline + ' video');
+    assert.equal(await clip.evaluate((v) => v.currentTime), 0, 'No initial byte-range jump');
+    if (!mobile) {
+      // Moving through the scroll film should reach the precise frame after a fast fling.
+      await p.locator('#boat-build').evaluate((s) => {
+        for (const fraction of [0.2, 0.9, 0.45]) {
+          const top =
+            window.scrollY + s.getBoundingClientRect().top + fraction * (s.offsetHeight - innerHeight);
+          window.scrollTo({ top, behavior: 'instant' });
+        }
+      });
+      await p.waitForFunction(() => {
+        const v = document.querySelector('.film-stage video');
+        return v && !v.seeking && Math.abs(v.currentTime - (2 + 32.94 * 0.45)) < 0.1;
+      });
+      await p.locator('.film-stage img').waitFor({ state: 'detached' });
+    }
     await p.locator('.chapters button').last().click();
     await p.waitForFunction(() => document.querySelector('.film-stage video').currentTime > 29.5);
     await quality.selectOption('-4k');
