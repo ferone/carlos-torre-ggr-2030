@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { attachFilm, type Playhead } from '../lib/filmStream';
 import { ArrowDown, Maximize, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { copy, type Lang } from '../lib/i18n';
 import type { YachtModelId } from '../lib/yacht/types';
@@ -41,7 +42,7 @@ function useFilmStream(lang: Lang, model: YachtModelId) {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     return matchMedia('(max-width: 800px)').matches || connection?.saveData ? '-small' : '';
   });
-  const pending = useRef<{ time: number; playing: boolean } | null>(null);
+  const pending = useRef<Playhead | null>(null);
   const stream = filmUrl(model, quality + '.mp4');
   const selector = (
     <select
@@ -73,7 +74,7 @@ function useFilmStream(lang: Lang, model: YachtModelId) {
     }
     return false;
   }
-  return { video, stream, selector, restore };
+  return { video, stream, selector, restore, pending };
 }
 export function FilmDialog({ lang, model, close }: { lang: Lang; model: YachtModelId; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -119,7 +120,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
   const t = copy(lang);
   const container = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const { video, stream, selector, restore } = useFilmStream(lang, model);
+  const { video, stream, selector, restore, pending } = useFilmStream(lang, model);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [unavailable, fail] = useState(false);
@@ -173,10 +174,6 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
           if (video.current.readyState) setTime(video.current.currentTime);
           setPlaying(false);
           setLoading(true);
-          // Explicitly cancel range requests. Pausing or removing a video
-          // alone still lets some browsers buffer the complete 4K file.
-          video.current.removeAttribute('src');
-          video.current.load();
         }
       },
       // A shared studio link opens just below the sticky section. Observe the
@@ -196,6 +193,13 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
     const timer = setTimeout(() => load(model), 180);
     return () => clearTimeout(timer);
   }, [inRange, model, attached]);
+  useLayoutEffect(() => {
+    const element = video.current;
+    if (!element || !attached || unavailable) return;
+    return attachFilm(element, stream, (state) => {
+      pending.current ??= state;
+    });
+  }, [attached, stream, unavailable, video, pending]);
   // A slow byte-range response should never leave the old chapter on
   // screen. Use its successor's high-resolution still until decoding catches up.
   useEffect(() => {
@@ -233,6 +237,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
     const clip = video.current;
     let frame = 0,
       desired = 0,
+      firstMiss = 0,
       remote: number | undefined;
     function sync() {
       if (!clip || !clip.readyState) return;
@@ -243,17 +248,26 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
       const ranges = clip.buffered;
       for (let i = 0; i < ranges.length; i++) {
         if (ranges.start(i) <= desired && ranges.end(i) >= desired) {
+          firstMiss = 0;
           if (!clip.seeking) clip.currentTime = desired;
           return;
         }
       }
       // Scrolling can cross several unbuffered chapters in a single gesture.
-      // Let the browser keep its open connection until the scroll settles.
-      setBuffering(true);
+      // Collapse fast flings but keep a long continuous scroll moving. Give
+      // an outstanding bounded range time to complete before requesting another.
+      const chunked = clip.dataset.delivery === 'ranges';
+      if (chunked && clip.seeking && Math.abs(clip.currentTime - desired) < 0.6) return;
+      firstMiss ||= performance.now();
+      const elapsed = performance.now() - firstMiss;
       clearTimeout(remote);
-      remote = window.setTimeout(() => {
-        if (Math.abs(clip.currentTime - desired) >= 0.045) clip.currentTime = desired;
-      }, 120);
+      remote = window.setTimeout(
+        () => {
+          firstMiss = 0;
+          if (Math.abs(clip.currentTime - desired) >= 0.045) clip.currentTime = desired;
+        },
+        chunked ? Math.max(0, Math.min(125, 360 - elapsed)) : 120,
+      );
     }
     function seek() {
       frame = 0;
@@ -262,7 +276,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
       const fraction = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height - innerHeight)));
       // Start on the chapter still. An immediate two-second seek used to
       // cancel the initial progressive download on slower connections.
-      desired = fraction > 0 ? 2 + 32.94 * fraction : 0;
+      desired = rect.top < -2 ? 2 + 32.94 * fraction : 0;
       sync();
       setTime(desired);
     }
@@ -324,9 +338,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
             <ModelButtons lang={lang} model={model} select={select} />
           </div>
           <div ref={stage} className="film-stage">
-            {inRange && (
-              <div aria-hidden className="film-edge" style={{ backgroundImage: 'url(' + poster + ')' }} />
-            )}
+            <div aria-hidden className={'film-edge' + (chapter === 5 ? ' at-sea' : '')} />
             {selector}
             {(unavailable || loading || buffering || !attached || (!manual && !playing && time === 0)) && (
               <img loading="lazy" fetchPriority="low" src={poster} alt={titles[chapter]} />
@@ -335,7 +347,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
               <video
                 ref={video}
                 key={model}
-                src={stream}
+                data-file={stream}
                 onLoadedMetadata={(event) => {
                   if (!restore() && manual) event.currentTarget.currentTime = time;
                 }}
@@ -345,7 +357,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
                 aria-label={modelName(model) + ' · 3D'}
                 onLoadedData={() => setLoading(false)}
                 onError={(e) => {
-                  if (e.currentTarget.error) fail(true);
+                  if (e.currentTarget.error && e.currentTarget.dataset.delivery === 'native') fail(true);
                 }}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
