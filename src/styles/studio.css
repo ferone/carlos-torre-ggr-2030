@@ -152,6 +152,9 @@
   border-radius: 3px;
   padding: 7px 10px;
 }
+.film-title {
+  max-width: calc(100% - 150px);
+}
 .film-title[aria-busy='true']::after {
   content: '';
   display: inline-block;
@@ -389,7 +392,7 @@ input[type='range'] {
 }
 .view-buttons button:hover,
 .view-toolbar select:hover {
-  background: #061a27;
+  background-color: #061a27;
 }
 .view-toolbar {
   display: flex;
@@ -647,10 +650,17 @@ input[type='range'] {
   .playbar span {
     font-size: 10px;
   }
-  .film-title {
+  .film-stage .film-title {
     font-size: 10px;
     top: 5px;
     left: 5px;
+    max-width: calc(100% - 91px);
+    padding-inline: 6px;
+    letter-spacing: 0;
+    word-spacing: -0.13em;
+  }
+  .film-title[aria-busy='true']::after {
+    margin-left: 0.4em;
   }
   .chapters button {
     font-size: 12px;
@@ -782,4 +792,33 @@ input[type='range'] {
 }
 .studio-recovery .studio-film:hover {
   background: var(--accent);
+}
+
+/* Some WebKit ports paint a light native button over a dark select. Keep the
+   native menu and keyboard behavior, but draw the closed control here. */
+select.film-quality,
+select.full-model,
+.render-mode select,
+.view-toolbar select,
+.room-panel select {
+  color-scheme: dark;
+  -webkit-appearance: none;
+  appearance: none;
+  color: #fff;
+  padding-right: 27px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1.5 1.75 4.5 4.5 4.5-4.5' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 11px 8px;
+}
+@media (forced-colors: active) {
+  select.film-quality,
+  select.full-model,
+  .render-mode select,
+  .view-toolbar select,
+  .room-panel select {
+    appearance: auto;
+    background-image: none;
+    padding-right: 6px;
+  }
 }
