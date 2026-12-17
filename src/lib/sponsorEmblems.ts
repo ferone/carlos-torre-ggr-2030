@@ -12,8 +12,8 @@ function svgToDataUrl(svg: string): string {
 export const SAMPLE_SPONSOR_EMBLEMS: SampleSponsorEmblem[] = [
   {
     id: 'euskadi-minnehaha',
-    brandName: 'MINNEHAHA EUSKADI',
-    label: 'Euskadi · Minnehaha',
+    brandName: 'EUSKADI',
+    label: 'Euskadi',
     dataUrl: svgToDataUrl(`
       <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
         <circle cx="60" cy="60" r="54" fill="#112A4A" stroke="#F0C97E" stroke-width="5"/>
@@ -50,23 +50,9 @@ export const SAMPLE_SPONSOR_EMBLEMS: SampleSponsorEmblem[] = [
     `),
   },
   {
-    id: 'euskadi-bbk',
-    brandName: 'MINNEHAHA EUSKADI BBK',
-    label: 'Modelo Euskadi · BBK',
-    dataUrl: svgToDataUrl(`
-      <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
-        <rect x="8" y="8" width="104" height="104" rx="24" fill="#0F2922" stroke="#D4A253" stroke-width="4.5"/>
-        <path d="M18,40 L102,40 M18,80 L102,80" stroke="#C8102E" stroke-width="4.5"/>
-        <path d="M60,16 L84,56 L60,62 L36,56 Z" fill="#F4F1EA"/>
-        <path d="M36,62 L84,62 L60,104 Z" fill="#D4A253"/>
-        <circle cx="60" cy="60" r="8" fill="#00843D" stroke="#F4F1EA" stroke-width="2.5"/>
-      </svg>
-    `),
-  },
-  {
     id: 'chronos',
     brandName: 'CHRONOS MARINE',
-    label: 'Sponsor Privado',
+    label: 'Chronos Marine',
     dataUrl: svgToDataUrl(`
       <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
         <circle cx="60" cy="60" r="52" fill="#0B1D36" stroke="#D4A253" stroke-width="6"/>

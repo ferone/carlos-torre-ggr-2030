@@ -27,6 +27,12 @@ const WAVE_TRAINS: WaveTrain[] = [
   { dirDeg: 236, length: 2.7, amp: 0.022, steep: 1.0, phase0: 3.3 },
   { dirDeg: 205, length: 1.65, amp: 0.012, steep: 0.9, phase0: 1.2 },
   { dirDeg: 268, length: 1.05, amp: 0.007, steep: 0.8, phase0: 4.8 },
+  // Short, wind-driven waves with cross-sea energy. Normals are filtered
+  // with screen-space derivatives to avoid distant shimmer.
+  { dirDeg: 168, length: .84, amp: .009, steep: .76, phase0: 2.4 },
+  { dirDeg: 218, length: .55, amp: .0057, steep: .75, phase0: 3.7 },
+  { dirDeg: 192, length: .31, amp: .0031, steep: .7, phase0: .4 },
+  { dirDeg: 251, length: .19, amp: .0018, steep: .5, phase0: 1.4 },
 ];
 
 export const OCEAN_GEOMETRY_WAVES = 6;
@@ -123,7 +129,7 @@ export function wrapNoiseTime(time: number): number {
 // Sea moods (linked to the Dawn / Drydock / Storm lighting switcher)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type SeaMoodId = 'dawn' | 'drydock' | 'storm';
+export type SeaMoodId = 'dawn' | 'daylight' | 'sunset' | 'drydock' | 'storm';
 
 export interface SeaMood {
   seaState: number;
@@ -160,15 +166,29 @@ const moodPreset = (
 
 export const SEA_MOODS: Record<SeaMoodId, SeaMood> = {
   dawn: moodPreset(
-    { seaState: 1.0, heelDeg: 6, speed: 3.1, gust: 0.22, flutter: 1.0, whitecap: 0.6, fogDensity: 0.0021, cloud: 0.35, hullWave: 0.16 },
+    { seaState: 1.0, heelDeg: 6, speed: 3.1, gust: 0.22, flutter: 1.0, whitecap: 0.69, fogDensity: 0.0021, cloud: 0.35, hullWave: 0.16 },
     {
-      skyZenith: '#0d2140',
-      skyHorizon: '#c48a58',
+      skyZenith: '#355683',
+      skyHorizon: '#f2b686',
       deep: '#021522',
-      scatter: '#0b4553',
+      scatter: '#116071',
       foam: '#e8edf1',
       sun: '#ffcf8f',
-      cloudColor: '#3b4a63',
+      cloudColor: '#e5c4ad',
+    }
+  ),
+  daylight: moodPreset(
+    { seaState: .82, heelDeg: 7, speed: 3.32, gust: .24, flutter: .88, whitecap: .67, fogDensity: .00125, cloud: .48, hullWave: .19 },
+    {
+      skyZenith: '#185799', skyHorizon: '#c4e3ed', deep: '#002541',
+      scatter: '#087986', foam: '#f5ffff', sun: '#fffae7', cloudColor: '#f3f5ef'
+    }
+  ),
+  sunset: moodPreset(
+    { seaState: .92, heelDeg: 7.5, speed: 3.3, gust: .24, flutter: .9, whitecap: .68, fogDensity: .0029, cloud: .57, hullWave: .19 },
+    {
+      skyZenith: '#2d4873', skyHorizon: '#fb9162', deep: '#051c34',
+      scatter: '#12475a', foam: '#fff2de', sun: '#ffba6b', cloudColor: '#886376'
     }
   ),
   drydock: moodPreset(
@@ -184,7 +204,7 @@ export const SEA_MOODS: Record<SeaMoodId, SeaMood> = {
     }
   ),
   storm: moodPreset(
-    { seaState: 1.75, heelDeg: 9.5, speed: 3.8, gust: 0.4, flutter: 1.8, whitecap: 0.74, fogDensity: 0.0042, cloud: 0.85, hullWave: 0.2 },
+    { seaState: 1.95, heelDeg: 9.5, speed: 3.8, gust: 0.4, flutter: 1.8, whitecap: 0.86, fogDensity: 0.0042, cloud: 0.85, hullWave: 0.2 },
     {
       skyZenith: '#121a24',
       skyHorizon: '#4c5966',
@@ -229,18 +249,15 @@ uniform vec3 uSunColor;
 uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 
+// Haze near the horizon, Rayleigh angular response and a forward Mie lobe.
 vec3 skyGradient(vec3 d) {
-  float y = clamp(d.y, 0.0, 1.0);
-  float h = 1.0 - y;
-  float h2 = h * h;
-  vec3 col = mix(uSkyZenith, uSkyHorizon, h2 * h);
-  float sd = max(dot(d, uSunDir), 0.0);
-  float s2 = sd * sd;
-  float s4 = s2 * s2;
-  float s8 = s4 * s4;
-  float s32 = s8 * s8 * s8 * s8;
-  col += uSunColor * (s8 * 0.2 + s32 * 0.35);
-  return col;
+  float mu=clamp(dot(d,uSunDir),-1.0,1.0);
+  float optical=exp(-max(d.y,0.0)*5.5);
+  float rayleigh=0.75*(1.0+mu*mu);
+  float g=.84;
+  float mie=(1.0-g*g)/pow(max(1.0+g*g-2.0*g*mu,.001),1.5);
+  vec3 air=mix(uSkyZenith*(.80+.20*rayleigh),uSkyHorizon,optical);
+  return air+uSunColor*(.017*mie+.11*max(mu,0.0)*optical);
 }
 `;
 
@@ -399,11 +416,16 @@ void main() {
     float g0 = vnoise(q2);
     float gx = vnoise(q2 + vec2(e, 0.0));
     float gz = vnoise(q2 + vec2(0.0, e));
-    float amp = 0.1 * rippleFade;
+    float amp = 0.155 * rippleFade;
     n.x -= ((hx - h0) + 0.5 * (gx - g0)) / e * amp;
     n.z -= ((hz - h0) + 0.5 * (gz - g0)) / e * amp;
   }
 
+  // A streak of choppy short waves in the wake, carried aft.
+  vec2 stern = boatLocal(vWorld.xz);
+  float aft = max(0.0, uWLRange.x - stern.x);
+  float wash = smoothstep(0.0,1.2,aft)*(1.0-smoothstep(.15,.55+.13*aft,abs(stern.y)))*exp(-aft*.048);
+  n.xz += wash * uWakeStrength * vec2(.15*sin(10.0*wq.x+5.0*wq.y), .13*cos(8.0*wq.x-15.0*wq.y));
   vec3 N = normalize(n);
   float NdV = clamp(dot(N, V), 0.0, 1.0);
   float fr = 1.0 - NdV;
@@ -413,6 +435,10 @@ void main() {
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
   vec3 sky = skyGradient(normalize(R));
+  // Broken reflection of the low cloud deck.
+  vec2 cloudUv=R.xz/(R.y+.095)*2.1 + vec2(uNoiseTime*.019,uNoiseTime*.008);
+  float reflection=smoothstep(.43,.78,vnoise(cloudUv))*.36;
+  sky=mix(sky,mix(uSkyHorizon,uSunColor,.25),reflection);
 
   // Water body: deep tone + scattering through thin, sunlit crests
   float crest = clamp(vHeight * uHeightNorm + 0.5, 0.0, 1.0);
@@ -420,17 +446,25 @@ void main() {
   float bl2 = backLit * backLit;
   float facing = clamp(dot(N, normalize(vec3(V.x, 0.0, V.z) + vec3(0.0, 0.35, 0.0))), 0.0, 1.0);
   vec3 body = uDeepColor + uScatterColor * (0.25 + 0.55 * crest * crest + 0.35 * facing * crest + bl2 * bl2 * crest * 0.9);
-  body += uSkyZenith * 0.18;
-  vec3 col = mix(body, sky, F);
+  float trough=smoothstep(.15,.75,crest);
+  body*=.65+.35*trough;
+  body += uSkyZenith * 0.05;
+  body += uScatterColor*pow(max(0.0, dot(V, -uSunDir)),4.0)*trough*.65;
+  // Indirect occlusion under the overhanging hull.
+  vec2 shadow=boatLocal(vWorld.xz + uSunDir.xz*.52);
+  float under=1.0-smoothstep(0.0,.95,abs(shadow.y)-hullHalf(shadow.x));
+  body*=1.0-.65*under*smoothstep(uWLRange.x-1.0,uWLRange.x,shadow.x)*(1.0-smoothstep(uWLRange.y,uWLRange.y+1.0,shadow.x));
+  vec3 col = mix(body, sky, F*.85);
 
   // Sun glitter + broad sheen
   vec3 H = normalize(uSunDir + V);
   float nh = max(dot(N, H), 0.0001);
-  vec3 sunSpec = uSunColor * (pow(nh, 280.0) * 2.6 + pow(nh, 46.0) * 0.12);
+  vec3 sunSpec = uSunColor * (pow(nh, 1350.0) * 8.5 + pow(nh, 165.0) * 0.38 + pow(nh, 32.0) * 0.035);
 
   // Foam: whitecaps (Jacobian folding) + hull contact, Kelvin arms and turbulent wake
   float J = jxx * jzz - jxz * jxz;
-  float capEnv = smoothstep(uWhitecap, uWhitecap - 0.24, J);
+  float capEnv = 1.0 - smoothstep(uWhitecap - 0.24, uWhitecap, J);
+  capEnv *= smoothstep(.34,.8,crest);
 
   vec2 lp = boatLocal(vWorld.xz);
   float hb = hullHalf(lp.x);
@@ -440,24 +474,27 @@ void main() {
   // Never draw water inside the hull's waterplane (keeps the cockpit and bilge dry)
   // (generous margin: the boat heels, pitches and heaves against this upright outline)
   if (sideDist < -0.35 && lp.x > sternX + 0.8 && lp.x < bowX - 0.8) discard;
-  float alongHull = step(sternX - 0.3, lp.x) * step(lp.x, bowX + 0.3);
+  float alongHull = smoothstep(sternX - 0.65,sternX,lp.x) * (1.0-smoothstep(bowX-.3,bowX+.49,lp.x));
   float bowness = smoothstep(sternX, bowX, lp.x);
-  float contact = alongHull * (1.0 - smoothstep(0.0, 0.3 + 0.6 * bowness, sideDist)) * (0.35 + 0.65 * bowness);
+  float contact = alongHull * (1.0 - smoothstep(-0.2, 0.4 + 0.69 * bowness, sideDist)) * (0.35 + 0.65 * bowness);
   float stemDist = length(vec2(lp.x - bowX, lp.y));
   float stemFoam = exp(-stemDist * stemDist * 1.4);
 
   float dBow = max(bowX - lp.x, 0.0);
-  float armZ = dBow * 0.354;
+  float armZ = dBow * 0.354 + .14 * sin(dBow * 2.2 + uNoiseTime * .9);
   float armW = 0.35 + dBow * 0.05;
   float armD = (abs(lp.y) - armZ) / armW;
   float arm = exp(-armD * armD) * exp(-dBow / 24.0) * smoothstep(2.0, 6.0, dBow) * (0.6 + 0.4 * sin(dBow * 1.3 + abs(lp.y) * 2.0));
 
   float dStern = sternX - lp.x;
   float wakeW = 0.55 + max(dStern, 0.0) * 0.075;
-  float wake = smoothstep(-0.8, 0.4, dStern) * (1.0 - smoothstep(wakeW * 0.3, wakeW, abs(lp.y))) * exp(-max(dStern, 0.0) / 11.0);
+  float wake = wash*.32 + smoothstep(-0.8, 0.4, dStern) * (1.0 - smoothstep(wakeW * 0.3, wakeW, abs(lp.y))) * exp(-max(dStern, 0.0) / 17.0);
 
   float env = (contact + stemFoam * 0.8 + wake * 1.1 + arm * 0.6) * uWakeStrength + capEnv * 0.9;
   env = clamp(env, 0.0, 1.4);
+  // Thin torn foam on windward faces, attenuated in the distance.
+  env += .58 * smoothstep(.54,.91,crest) * (1.-smoothstep(.69,.94,J))
+       * (.3+.7*fbm3(wq*.91+uNoiseTime*.18)) * (1.-smoothstep(42.,168.,dist));
   float foam = 0.0;
   if (env > 0.003) {
     // Foam is a noise pattern revealed by the envelope: patchy lace, never a solid sheet
@@ -465,12 +502,13 @@ void main() {
     float blobs = fbm3(fq);
     float streaks = fbm3(vec2(wq.x * 0.9, wq.y * 3.2) + vec2(uNoiseTime * 0.4, 7.0));
     float lace = vnoise(wq * 7.0 + vec2(uNoiseTime * 1.5));
-    float pattern = 0.55 * blobs + 0.3 * streaks + 0.15 * lace;
+    float cell=abs(fbm3(wq*3.2+uNoiseTime*.74)-.52);
+    float pattern = 0.37 * blobs + 0.28 * streaks + 0.19 * lace + .16 * smoothstep(.08,.27,cell);
     float e1 = clamp(env, 0.0, 1.2);
-    float t0 = 0.86 - 0.42 * e1;
+    float t0 = 0.75 - 0.39 * e1;
     foam = smoothstep(t0, t0 + 0.12, pattern) * clamp(e1 * 1.5, 0.0, 1.0);
     foam = max(foam, 0.35 * smoothstep(0.75, 1.15, e1) * smoothstep(0.3, 0.7, pattern));
-    foam = clamp(foam, 0.0, 0.9);
+    foam = clamp(foam*(.84+.24*lace), 0.0, 0.91);
   }
 
   col += sunSpec * (1.0 - foam);
@@ -484,7 +522,7 @@ void main() {
   float fogF = 1.0 - exp(-dist * uFogDensity);
   col = mix(col, uSkyHorizon * 0.92, fogF);
 
-  float alpha = uOpacity * mix(0.86, 1.0, max(max(F, fogF), foam));
+  float alpha = uOpacity * mix(0.965, 1.0, max(max(F, fogF), foam));
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -510,19 +548,36 @@ varying vec3 vDir;
 ${SKY_GLSL}
 ${NOISE_GLSL}
 
+// Drifting cumulus and high cirrus layers. A second sample towards the
+// light source gives a silver edge where the cloud thins.
+float weather(vec2 p){
+  mat2 rot=mat2(.8,-.6,.6,.8);
+  float f=.43*vnoise(p); p=rot*p*2.08+13.;
+  f+=.26*vnoise(p); p=rot*p*2.07+8.;
+  f+=.145*vnoise(p); p=rot*p*2.0+31.;
+  f+=.075*vnoise(p); p=rot*p*2.15+1.;
+  f+=.055*vnoise(p);p=rot*p*2.15+11.;return f+.035*vnoise(p);
+}
 void main() {
-  vec3 d = normalize(vDir);
-  vec3 col = skyGradient(d);
-  if (d.y < 0.0) {
-    col = mix(uSkyHorizon * 0.92, uSkyHorizon * 0.8, clamp(-d.y * 4.0, 0.0, 1.0));
-  }
-  float sd = max(dot(d, uSunDir), 0.0001);
-  col += uSunColor * pow(sd, 1400.0) * 6.0;
-  if (d.y > 0.0) {
-    vec2 cp = d.xz / (d.y + 0.12) * 1.3 + vec2(uTime * 0.012, uTime * 0.004);
-    float c = fbm3(cp);
-    c = smoothstep(0.58 - uCloud * 0.28, 0.92, c) * uCloud * smoothstep(0.0, 0.18, d.y);
-    col = mix(col, uCloudColor, c * 0.85);
+  vec3 d=normalize(vDir);
+  vec3 col=skyGradient(d);
+  float mu=clamp(dot(d,uSunDir),0.,1.);
+  float halo=pow(mu,55.);
+  float sunDisc= smoothstep(.99979,.99990,mu);
+  if(d.y>0.0) {
+    vec2 p=d.xz/(d.y+.095)*2.1+uTime*vec2(.0114,.0048);
+    float cirrus=fbm3(p*vec2(.47,2.4)+uTime*.003);
+    col=mix(col,uCloudColor,.21*smoothstep(.4,.8,cirrus));
+    float low=weather(p+vec2(cirrus,fbm3(p*.7))*.84);
+    float cover=smoothstep(.64-uCloud*.41,.84-uCloud*.36,low)*smoothstep(0.,.11,d.y);
+    float edge=max(0.0,low-fbm3(p+uSunDir.xz*.13));
+    vec3 shaded=mix(uSkyZenith*.5+uSkyHorizon*.12,uCloudColor,clamp(1.2-low*.93+edge*1.35,0.,1.));
+    shaded+=uSunColor*(.09+halo)*(.19+edge*2.5);
+    float transmission=1.-.94*cover;
+    col=mix(col,shaded,cover);
+    col+=uSunColor*(sunDisc*11.+pow(mu,970.)*.84+halo*.31)*transmission;
+  } else {
+    col=mix(uSkyHorizon*.92,uSkyHorizon*.66,clamp(-d.y*4.,0.,1.));
   }
   gl_FragColor = vec4(col, uOpacity);
   #include <tonemapping_fragment>

@@ -1,17 +1,18 @@
 import * as THREE from 'three';
+import { designs, offsetsAt } from './lines';
 import type { YachtModelId } from './types';
 import type { WaterlineProfile } from './ocean';
 
-export const HULL_STATIONS = 112;
-export const HULL_PROFILE_PTS = 34; // keel bottom (0) .. sheerline (1)
+export const HULL_STATIONS = 152;
+export const HULL_PROFILE_PTS = 51; // keel bottom (0) .. sheerline (1)
 
 /** Aft end of the full keel (the rudder hangs just aft of it, behind the prop aperture). */
 export function keelAftX(model: YachtModelId): number {
-  return model === 'cape-george-36' ? -3.55 : -3.72;
+  return designs[model].keelAft;
 }
 /** Rudder stock station: aft of the keel aperture (and aft of the mizzen mast on the Endurance 35 ketch). */
 export function rudderStockX(model: YachtModelId): number {
-  return model === 'cape-george-36' ? -3.96 : -4.16;
+  return designs[model].rudder;
 }
 
 export interface DrivetrainLayout {
@@ -52,10 +53,10 @@ export function drivetrainLayout(model: YachtModelId): DrivetrainLayout {
   const cabinAftX = (cp.u1 - 0.5) * L + 0.18;
   const kAftX = keelAftX(model);
   const stockX = rudderStockX(model);
-  const yBot = keelBottomAt(model, kAftX + 0.38) + 0.1;
+  const yBot = keelBottomAt(model, kAftX + 0.51) + 0.065;
   const topAt0 = keelBottomAt(model, stockX) + 0.05;
   const propX = (kAftX + stockX) * 0.5 + 0.02;
-  const propY = THREE.MathUtils.lerp(topAt0, yBot, 0.28);
+  const propY = THREE.MathUtils.lerp(topAt0, yBot, 0.42);
   const propPos = new THREE.Vector3(propX, propY, 0);
 
   // 1) Horizontal marine diesel engine strictly inside the under-cockpit mechanical bay
@@ -99,29 +100,19 @@ export const PAINT_WL_Y = -0.1;
 /** Texture v of the painted waterline in the hull livery. */
 export const WATERLINE_V = 0.43;
 
-const GARBOARD_Y = -0.28;
-const LOWER_FRACTION = 0.34;
+const LOWER_FRACTION = 0.26;
 const DECK_CAMBER = 0.13;
 
 export function cockpitBounds(model: YachtModelId) {
   // Endurance 35 ketch shifts its cockpit slightly forward so the mizzen steps cleanly aft of the cockpit
   // and forward of the rudder post (true ketch geometry).
   return model === 'cape-george-36'
-    ? { u0: 0.16, u1: 0.315, halfWidth: 0.66, soleDepth: 0.46 }
+    ? { u0: 0.128, u1: 0.30, halfWidth: 0.66, soleDepth: 0.46 }
     : { u0: 0.19, u1: 0.335, halfWidth: 0.64, soleDepth: 0.46 };
 }
 
-interface HullDims {
-  length: number;
-  maxBeam: number;
-  sternTaper: number;
-  keelDepth: number;
-}
-
-export function hullDims(model: YachtModelId): HullDims {
-  return model === 'cape-george-36'
-    ? { length: 10.97, maxBeam: 3.45, sternTaper: 0.62, keelDepth: 1.3 }
-    : { length: 10.67, maxBeam: 3.35, sternTaper: 0.54, keelDepth: 1.15 };
+export function hullDims(model: YachtModelId) {
+  return designs[model];
 }
 
 export interface HullSection {
@@ -137,47 +128,38 @@ export interface HullSection {
   insetPoint(tHalf: number, inset: number): [number, number];
 }
 
-const smooth = THREE.MathUtils.smoothstep;
-
 /** Parametric naval-architecture hull: canoe body + full keel with cutaway forefoot. */
 export function hullSectionAt(model: YachtModelId, uRaw: number): HullSection {
   const d = hullDims(model);
   const u = THREE.MathUtils.clamp(uRaw, 0, 1);
   const x = (u - 0.5) * d.length;
-  const sheerY = 0.74 + 0.54 * Math.pow(u, 2.25) + 0.17 * Math.pow(1 - u, 2.55) - 0.18 * Math.sin(u * Math.PI);
-  const beamFactor = Math.sin(Math.pow(u, d.sternTaper) * Math.PI) * (0.94 + 0.1 * Math.sin(u * Math.PI));
-  const halfBeam = Math.max(0.028, d.maxBeam * 0.5 * beamFactor);
-
-  // Canoe body rocker: canoe stern sweeps up aft, forefoot sweeps up to the stem
-  let canoeY = -0.5;
-  if (u < 0.12) canoeY += 0.66 * Math.pow(1 - u / 0.12, 1.6);
-  if (u > 0.82) canoeY += 0.58 * Math.pow((u - 0.82) / 0.18, 1.8);
-
-  const uKeelAft = keelAftX(model) / d.length + 0.5;
-  const keelEnv = smooth(u, uKeelAft, uKeelAft + 0.03) * (1 - smooth(u, 0.6, 0.88));
-  const drag = 1 + 0.06 * (1 - smooth(u, uKeelAft, 0.62));
-  const keelY = canoeY - d.keelDepth * keelEnv * drag;
-
-  const yG = Math.max(GARBOARD_Y, keelY);
-  const lowerDepth = yG - keelY;
-  const zRoot = Math.min(
-    0.33 * (0.35 + 0.65 * beamFactor) * (0.25 + 0.75 * smooth(lowerDepth, 0, 0.22)),
-    halfBeam * 0.95
-  );
-  const keelHalf = Math.min(0.05 + 0.05 * keelEnv, zRoot * 0.9);
-  const lowerExp = 1.35 + 1.8 * keelEnv;
-
+  const { water, depth, deck: halfBeam, sheer: sheerY, beamFactor, keel, overhang } = offsetsAt(model, u);
+  const keelY = DWL_Y - keel + overhang;
+  const rootY = DWL_Y - depth;
+  const foot = Math.min(water * .43, .105 * Math.min(1, (keel - depth) / .32));
+  const root = Math.min(water * .52, foot * 1.65 + water * .09);
+  const flare = THREE.MathUtils.smoothstep(u, .55, 1);
   const point = (tHalfRaw: number): [number, number] => {
-    const tHalf = THREE.MathUtils.clamp(tHalfRaw, 0, 1);
-    if (tHalf < LOWER_FRACTION) {
-      const kt = tHalf / LOWER_FRACTION;
-      return [THREE.MathUtils.lerp(keelY, yG, kt), keelHalf + (zRoot - keelHalf) * Math.pow(kt, lowerExp)];
+    const t = THREE.MathUtils.clamp(tHalfRaw, 0, 1);
+    // Above-water sections at the counter and forefoot.
+    if (depth <= 1e-7) {
+      return [THREE.MathUtils.lerp(keelY, sheerY, t), halfBeam * Math.pow(t, .44 + .55 * flare)];
     }
-    const ht = (tHalf - LOWER_FRACTION) / (1 - LOWER_FRACTION);
-    const y = THREE.MathUtils.lerp(yG, sheerY, Math.pow(ht, 0.92));
-    const zTop = halfBeam * (1 + 0.14 * u * u * ht);
-    const z = zRoot + (zTop - zRoot) * Math.pow(Math.sin(ht * Math.PI * 0.5), 0.78);
-    return [y, z];
+    if (t < LOWER_FRACTION) {
+      const k = t / LOWER_FRACTION;
+      return [THREE.MathUtils.lerp(keelY, rootY, k), foot * Math.min(1, k * 12) + (root - foot) * k ** 3];
+    }
+    // Continuous S-bilge from the garboard to the load waterline.
+    const wlT = .64;
+    if (t < wlT) {
+      const b = (t - LOWER_FRACTION) / (wlT - LOWER_FRACTION);
+      const round = Math.sin(b * Math.PI * .5);
+      const section = THREE.MathUtils.lerp(round, b, .16 + .57 * flare);
+      return [rootY + depth * b, root + (water - root) * section];
+    }
+    const a = (t - wlT) / (1 - wlT);
+    return [THREE.MathUtils.lerp(DWL_Y, sheerY, a),
+      THREE.MathUtils.lerp(water, halfBeam, a * (1 + (.56 - .54 * flare) * (1 - a)))];
   };
 
   const insetPoint = (tHalf: number, inset: number): [number, number] => {
@@ -291,7 +273,7 @@ export function buildHullSideGeometry(model: YachtModelId, side: 'starboard' | '
 }
 
 export const LINER_INSET = 0.032;
-const LINER_T0 = 0.3;
+const LINER_T0 = 0.26;
 
 /**
  * ONE side of the inner laminate skin, offset inward along the section normal so it can never

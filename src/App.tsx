@@ -1,217 +1,161 @@
-import { useEffect, useState } from 'react';
-import {
-  BUDGET_COVERS,
-  CAMPAIGN_META,
-  FUNDING_SHARES,
-  ODYSSEY_BENEFITS,
-  SUPPORTING_TIERS,
-} from './data/campaignData';
-import { TITLE_INQUIRY_TIER, type InquiryTierId } from './data/inquiryTiers';
-import { t, UI_COPY, type Lang } from './lib/i18n';
-import { DEFAULT_GENOA_EMBLEM, SAMPLE_SPONSOR_EMBLEMS } from './lib/sponsorEmblems';
-import { DEFAULT_LOGO_OPTIONS, type LogoRenderOptions } from './lib/yachtGeometry';
-import { BasqueLineageSection } from './components/BasqueLineageSection';
-import { Footer } from './components/Footer';
-import { HeroSection } from './components/HeroSection';
-import { MediaImpactSection } from './components/MediaImpactSection';
-import { Navbar } from './components/Navbar';
-import { RaceCourseSection } from './components/RaceCourseSection';
-import { ScrollMorphStage } from './components/ScrollMorphStage';
-import { SkipperSection } from './components/SkipperSection';
-import { SponsorInquiryModal } from './components/SponsorInquiryModal';
-import { SponsorshipSection } from './components/SponsorshipSection';
-import { Yacht3DAssembly } from './components/Yacht3DAssembly';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import Dossier from './components/Dossier';
+import { ArrowUp, Instagram, Youtube } from 'lucide-react';
+import { basque, pdfPath, sources } from './data/campaignData';
+import { HeroSection, Wordmark } from './components/HeroSection';
+import { SkipperSection, Heritage } from './components/SkipperSection';
+import { ScrollMorphStage, FilmDialog, modelName } from './components/ScrollMorphStage';
+import { SponsorInquiryModal, type Intent } from './components/SponsorInquiryModal';
+import SponsorshipSection, { MediaImpact, Story } from './components/SponsorshipSection';
+import { copy, type Lang } from './lib/i18n';
+import { initialConfig, requestCampaign } from './lib/campaignApi';
+import type { YachtModelId } from './lib/yacht/types';
+
+import Studio from './components/Yacht3DAssembly';
+import Race from './components/RaceCourseSection';
+const params = new URLSearchParams(location.search);
+const payment = params.get('payment');
+const language = params.get('lang');
+const initialLang: Lang = basque ? (language === 'eu' || language === 'en' ? language : 'es') : 'en';
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>('es');
-  const [brandName, setBrandName] = useState(SAMPLE_SPONSOR_EMBLEMS[0].brandName);
-  const [sponsorLogoDataUrl, setSponsorLogoDataUrl] = useState<string | null>(
-    SAMPLE_SPONSOR_EMBLEMS[0].dataUrl
-  );
-  const [sponsorLogoName, setSponsorLogoName] = useState(SAMPLE_SPONSOR_EMBLEMS[0].label);
-  const [genoaLogoDataUrl, setGenoaLogoDataUrl] = useState<string | null>(
-    DEFAULT_GENOA_EMBLEM.dataUrl
-  );
-  const [genoaLogoName, setGenoaLogoName] = useState(DEFAULT_GENOA_EMBLEM.label);
-  const [logoOptions, setLogoOptions] = useState<LogoRenderOptions>(DEFAULT_LOGO_OPTIONS);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<InquiryTierId>(TITLE_INQUIRY_TIER.id);
-  const [tierDetail, setTierDetail] = useState('');
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const [model, select] = useState<YachtModelId>('cape-george-36');
+  const [brand, setBrand] = useState('');
+  const [printing, setPrinting] = useState(false);
+  const [watch, film] = useState(false);
+  const [intent, contact] = useState<Intent | null>(payment ? 'payment' : null);
+  const [config, configure] = useState(initialConfig);
+  const [near, load] = useState(false);
+  const studio = useRef<HTMLElement>(null);
+  const t = copy(lang);
+  const print = params.has('print');
+  const donate = () => contact('donate');
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title =
+      'Carlos Torre · Golden Globe Race 2030 | ' +
+      (basque ? t('Euskadi proposal', 'Propuesta Euskadi', 'Euskadi proposamena') : 'Partnerships');
   }, [lang]);
+  useEffect(() => {
+    if (print) return;
+    const url = new URL(location.href);
+    if (payment) {
+      url.searchParams.delete('payment');
+      history.replaceState(null, '', url);
+    }
+    requestCampaign()
+      .then(configure)
+      .catch(() => {});
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          load(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '520px' },
+    );
+    observer.observe(studio.current!);
+    const anchor = location.hash;
+    let active = true;
+    if (anchor)
+      void document.fonts.ready.then(() =>
+        requestAnimationFrame(() => {
+          if (active && anchor === location.hash)
+            document.getElementById(anchor.slice(1))?.scrollIntoView({ behavior: 'instant' });
+        }),
+      );
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [print]);
 
-  // Buttons that name no tier open the form on the title tier.
-  const openSponsorModal = (tierId: InquiryTierId = TITLE_INQUIRY_TIER.id, detail = '') => {
-    setSelectedTier(tierId);
-    setTierDetail(detail);
-    setModalOpen(true);
-  };
-
-  const scrollTo3D = () => {
-    document.getElementById('yacht-studio')?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const handleSponsorLogoChange = (dataUrl: string | null, fileName: string) => {
-    setSponsorLogoDataUrl(dataUrl);
-    setSponsorLogoName(fileName);
-  };
-
-  const handleGenoaLogoChange = (dataUrl: string | null, fileName: string) => {
-    setGenoaLogoDataUrl(dataUrl);
-    setGenoaLogoName(fileName);
-  };
-
+  useEffect(() => {
+    // Build the print tree synchronously only when a browser requests it.
+    if (print) return;
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
+  }, [print]);
+  function changeLang(l: Lang) {
+    setLang(l);
+    const url = new URL(location.href);
+    url.searchParams.set('lang', l);
+    history.replaceState(null, '', url);
+  }
+  if (print) return <Dossier lang={lang} brief={params.get('print') === 'brief'} />;
   return (
-    <div className="min-h-screen bg-[#040B14] text-[#F4F1EA]">
-      <Navbar
-        lang={lang}
-        onLangChange={setLang}
-        brandName={brandName}
-        sponsorLogoDataUrl={sponsorLogoDataUrl}
-        onSponsorClick={() => openSponsorModal()}
-      />
-
-      <main>
-        <HeroSection
-          lang={lang}
-          brandName={brandName}
-          sponsorLogoDataUrl={sponsorLogoDataUrl}
-          onSponsorClick={() => openSponsorModal()}
-        />
-
-        <BasqueLineageSection lang={lang} />
-
-        <ScrollMorphStage
-          lang={lang}
-          brandName={brandName}
-          sponsorLogoDataUrl={sponsorLogoDataUrl}
-          onSelectBrandClick={scrollTo3D}
-        />
-
-        <Yacht3DAssembly
-          lang={lang}
-          brandName={brandName}
-          onBrandNameChange={setBrandName}
-          sponsorLogoDataUrl={sponsorLogoDataUrl}
-          sponsorLogoName={sponsorLogoName}
-          onSponsorLogoChange={handleSponsorLogoChange}
-          genoaLogoDataUrl={genoaLogoDataUrl}
-          genoaLogoName={genoaLogoName}
-          onGenoaLogoChange={handleGenoaLogoChange}
-          logoOptions={logoOptions}
-          onLogoOptionsChange={setLogoOptions}
-          onSponsorClick={() => openSponsorModal()}
-        />
-
-        <RaceCourseSection lang={lang} />
-
-        <SkipperSection lang={lang} />
-
-        <MediaImpactSection lang={lang} />
-
-        <SponsorshipSection
-          lang={lang}
-          brandName={brandName}
-          onBrandNameChange={setBrandName}
-          sponsorLogoDataUrl={sponsorLogoDataUrl}
-          onUploadLogoClick={scrollTo3D}
-          onOpenInquiry={openSponsorModal}
-        />
-      </main>
-
-      <Footer lang={lang} brandName={brandName} />
-
-      <SponsorInquiryModal
-        lang={lang}
-        isOpen={modalOpen}
-        initialTierId={selectedTier}
-        tierDetail={tierDetail}
-        brandName={brandName}
-        sponsorLogoDataUrl={sponsorLogoDataUrl}
-        onBrandNameChange={setBrandName}
-        onClose={() => setModalOpen(false)}
-      />
-
-      {/* Executive Print-Only PDF Brief */}
-      <aside className="hidden print-only-brief p-6 space-y-4">
-        <div className="border-b border-slate-300 pb-3 flex items-center justify-between gap-4">
-          <div>
-            <div className="text-xs uppercase tracking-widest text-slate-600">
-              Golden Globe Race 2030 · Euskadi Institutional Pitch · 1522 · 1993 · 2030
-            </div>
-            <h1 className="text-3xl font-bold text-slate-900 mt-1">
-              {(brandName.trim() || 'MINNEHAHA EUSKADI').toUpperCase()} – {CAMPAIGN_META.skipperName} – GGR 2030
-            </h1>
-            <p className="text-sm text-slate-700 mt-1">
-              30,000 NM · Solo, Non-Stop · Pre-1988 Hull Design · 1968 Technology Only · Start: {CAMPAIGN_META.startDateLabel} ({CAMPAIGN_META.startPort})
-            </p>
-          </div>
-          {sponsorLogoDataUrl && (
-            <img
-              src={sponsorLogoDataUrl}
-              alt="Sponsor logo"
-              className="w-20 h-20 object-contain border border-slate-200 rounded-lg p-1"
+    <>
+      <div className={basque ? 'campaign basque' : 'campaign'}>
+        <HeroSection lang={lang} language={changeLang} donate={donate} watch={() => film(true)} />
+        <main>
+          <SkipperSection lang={lang} />
+          {basque && <Heritage lang={lang} />}
+          <ScrollMorphStage lang={lang} model={model} select={select} />
+          <section id="yacht-studio" ref={studio}>
+            <Studio
+              near={near}
+              model={model}
+              select={select}
+              lang={lang}
+              brand={brand}
+              setBrand={setBrand}
+              contact={() => contact(basque ? 'institution' : 'title')}
             />
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 text-xs text-slate-800">
-          <div>
-            <h2 className="font-bold text-sm mb-1">Basque Continuity &amp; Alianza Euskadi Odyssey</h2>
+          </section>
+          <Race lang={lang} />
+          <Story lang={lang} />
+          <MediaImpact lang={lang} />
+          <SponsorshipSection lang={lang} contact={contact} donate={donate} raised={config.raised} />
+        </main>
+        <footer>
+          <div className="wrap">
+            <Wordmark />
+            <a href={sources.instagram} target="_blank" rel="noreferrer">
+              <Instagram size={18} />
+              @carlosgoldenglobe
+            </a>
+            <a href={sources.youtube} target="_blank" rel="noreferrer">
+              <Youtube size={20} /> YouTube
+            </a>
+            <a href={pdfPath(lang)} download>
+              {t('Dossier', 'Dosier', 'Txostena')} PDF ↓
+            </a>
+            <a href="#top" aria-label={t('Top', 'Inicio', 'Hasiera')}>
+              <ArrowUp />
+            </a>
             <p>
-              Elcano (1522 Nao Victoria) → José Luis de Ugarte (1992–93 Euskadi Europa 93 BBK, Gobierno Vasco + BBK,
-              Itsasmuseum Bilbao) → Carlos Torre (2030 Minnehaha Euskadi). Target: Cape George 36 (e.g. Minnehaha) or Endurance 35.
-            </p>
-            <ul className="list-disc pl-4 mt-2 space-y-1">
-              {ODYSSEY_BENEFITS.map((b) => (
-                <li key={b.id}>
-                  <strong>{t(b.title, lang)}:</strong> {t(b.subtitle, lang)}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h2 className="font-bold text-sm mb-1">Audited Growth, Pre-1988/1968 Rules &amp; Tiers</h2>
-            <p>
-              PR Value: €213M in 2022–23 (+30% vs 2018&apos;s $185M), 240,000 Les Sables visitors, 19M web views, plus 2026 live GGR Window surge.
-            </p>
-            <p className="mt-2">
-              <strong>
-                {t(UI_COPY.sponsorship.budget.eyebrow, lang)}: {t(UI_COPY.sponsorship.budget.total, lang)} ·{' '}
-                {t(UI_COPY.sponsorship.budget.duration, lang)}
-              </strong>
-            </p>
-            <ul className="list-disc pl-4 mt-1 space-y-1">
-              {FUNDING_SHARES.map((share) => (
-                <li key={share.id}>
-                  <strong>{t(share.label, lang)}:</strong> {t(share.amount, lang)} ({t(share.share, lang)})
-                </li>
-              ))}
-            </ul>
-            <p className="mt-1">{t(UI_COPY.sponsorship.budget.topUpNote, lang)}</p>
-            <p className="mt-1">{t(UI_COPY.sponsorship.investmentNote, lang)}</p>
-            <ul className="list-disc pl-4 mt-2 space-y-1">
-              {SUPPORTING_TIERS.map((tier) => (
-                <li key={tier.id}>
-                  <strong>{t(tier.name, lang)}:</strong> {t(tier.allocation, lang)}
-                  {tier.availability ? ` · ${t(tier.availability, lang)}` : ''}. {t(tier.deliverables[0], lang)}.
-                </li>
-              ))}
-            </ul>
-            <h2 className="font-bold text-sm mt-3 mb-1">{t(UI_COPY.sponsorship.budget.coversHeading, lang)}</h2>
-            <ul className="list-disc pl-4 space-y-1">
-              {BUDGET_COVERS.map((item) => (
-                <li key={item.en}>{t(item, lang)}</li>
-              ))}
-            </ul>
-            <p className="mt-3">
-              Skipper: Carlos Torre (43,500 NM ocean / 10,000 NM solo). Official Profile: {CAMPAIGN_META.ggrProfileUrl}
+              {t(
+                'Independent campaign for a provisional entry. Yacht images include concept artwork and 3D studies.',
+                'Campaña independiente para una inscripción provisional. Las imágenes incluyen ilustraciones conceptuales y modelos 3D.',
+                'Behin-behineko hautagaitzarako kanpaina independentea. Irudien artean ilustrazioak eta 3D ereduak daude.',
+              )}
             </p>
           </div>
-        </div>
-      </aside>
-    </div>
+        </footer>
+        {intent && (
+          <SponsorInquiryModal
+            lang={lang}
+            config={config}
+            brand={brand}
+            boat={modelName(model)}
+            intent={intent}
+            payment={payment}
+            close={() => contact(null)}
+          />
+        )}
+        {watch && <FilmDialog lang={lang} model={model} close={() => film(false)} />}
+      </div>
+      {printing && <Dossier lang={lang} brief />}
+    </>
   );
 }

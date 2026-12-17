@@ -48,7 +48,7 @@ export function computeDeckLayout(model: YachtModelId): DeckLayout {
     return Math.sqrt(Math.max(0, 1 - t * t));
   };
   // Authentic offshore standing headroom (~1.60m+ above sole inside raised cabin trunk)
-  const roofCentre = (x: number) => 1.46 + (0.04 * (x - cabinAftX)) / (cabinFwdWorldX - cabinAftX);
+  const roofCentre = (x: number) => (model === 'cape-george-36' ? 1.38 : 1.54 + .23 * (1 - THREE.MathUtils.smoothstep(x, -0.8, 0.36))) + (0.04 * (x - cabinAftX)) / (cabinFwdWorldX - cabinAftX);
   const roofEdgeAt = (x: number) => roofCentre(x) - ROOF_CAMBER;
   const roofAt = (x: number, z: number) => {
     const hw = Math.max(0.01, cabinHalfTop * cabinWidthFactor(x));
@@ -437,6 +437,18 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
     if (sg === 1) tagStbd(brow);
   });
 
+  // Seal the aft rail against the transom, with a centre gap for the backstay.
+  for (const sign of [-1, 1] as const) {
+    const zEnd = sign * (sheerCurvePoints(model, sign, 0, .022)[0].z * sign);
+    const aft = -hullDims(model).length / 2;
+    const points = Array.from({length: 9}, (_, i) => {
+      const z = THREE.MathUtils.lerp(sign * .08, zEnd, i/8);
+      return v3(aft + .018, deckAt(aft, z) + (model === 'cape-george-36' ? .14 : .035), z);
+    });
+    const rim = kit.tube(points,.031,mats.teak,deckGroup,32,8);
+    if (sign === 1) tagStbd(rim);
+  }
+
   // Oval bronze portlights (exterior + matching INTERIOR bronze frames & daylight panes on the port cabin wall!)
   const ringGeom = kit.geom(new THREE.TorusGeometry(0.092, 0.018, 8, 28));
   const glassGeom = kit.geom(new THREE.CircleGeometry(0.086, 24));
@@ -452,7 +464,13 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
       const port = new THREE.Group();
       port.position.set(x, ym, zm);
       port.lookAt(port.position.clone().add(normal));
-      const ring = kit.mesh(ringGeom, mats.bronze, port);
+      // Taller doghouse glazing on the Belliure ketch.
+      const ketchWindow = model === 'endurance-35' && x < .55;
+      if (ketchWindow) {
+        port.scale.set(2.07, 1.65, 1);
+        port.position.z += sg * .008;
+      }
+      const ring = kit.mesh(ringGeom, ketchWindow ? mats.stainless : mats.bronze, port);
       ring.scale.set(1.55, 1, 1);
       const glass = kit.mesh(glassGeom, mats.glass, port, false);
       glass.scale.set(1.55, 1, 1);
@@ -464,6 +482,7 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
         // Interior-facing bronze portlight frame & sunlit window glass visible inside the cabin during Cross-Section!
         const innerPort = new THREE.Group();
         innerPort.position.set(x, ym, zm + 0.034);
+        innerPort.scale.copy(port.scale);
         innerPort.lookAt(innerPort.position.clone().sub(normal));
         const inRing = kit.mesh(ringGeom, mats.bronze, innerPort);
         inRing.scale.set(1.55, 1, 1);

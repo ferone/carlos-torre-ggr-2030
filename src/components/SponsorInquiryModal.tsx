@@ -1,308 +1,464 @@
-import {
-  Camera,
-  Check,
-  Compass,
-  FileDown,
-  Printer,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  X,
-} from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
-import { CAMPAIGN_META, FUNDING_SHARES } from '../data/campaignData';
-import { INQUIRY_TIERS, TITLE_INQUIRY_TIER, type InquiryTierId } from '../data/inquiryTiers';
-import { t, UI_COPY, type Lang } from '../lib/i18n';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowUpRight, Check, Copy, Download, Heart, X } from 'lucide-react';
+import { copy, formatEur, type Lang } from '../lib/i18n';
+import { FUNDING_PLAN as F, packages, pdfPath, sources, type Tier } from '../data/campaignData';
+import { requestCampaign, type SupportConfig } from '../lib/campaignApi';
 
-interface SponsorInquiryModalProps {
+export type Intent = Tier | 'donate' | 'payment';
+type Props = {
   lang: Lang;
-  isOpen: boolean;
-  initialTierId: InquiryTierId;
-  /** Detail for the tier the form was opened with, e.g. a nautical-mile pledge "250 NM (€2,500)". */
-  tierDetail?: string;
-  brandName: string;
-  sponsorLogoDataUrl?: string | null;
-  onBrandNameChange: (val: string) => void;
-  onClose: () => void;
-}
+  intent: Intent;
+  config: SupportConfig;
+  brand: string;
+  boat: string;
+  close: () => void;
+  payment: string | null;
+};
 
-export function SponsorInquiryModal({
-  lang,
-  isOpen,
-  initialTierId,
-  tierDetail,
-  brandName,
-  sponsorLogoDataUrl,
-  onBrandNameChange,
-  onClose,
-}: SponsorInquiryModalProps) {
-  const [selectedTierId, setSelectedTierId] = useState<InquiryTierId>(initialTierId);
-  const [contactName, setContactName] = useState('');
-  const [email, setEmail] = useState('');
-  const [notes, setNotes] = useState('');
-  const [submitted, setSubmitted] = useState(false);
-  const [copied, setCopied] = useState(false);
-
+export function SponsorInquiryModal({ lang, intent, config, brand, boat, close, payment }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const t = copy(lang);
+  const offers = packages(lang);
+  const gift = intent === 'donate';
+  const [tier, choose] = useState<Tier>(intent === 'donate' || intent === 'payment' ? 'support' : intent);
+  const offer = offers.find((o) => o.id === tier)!;
+  const [amount, change] = useState(String(F.contributionOptions[1]));
+  const [miles, byMiles] = useState(false);
+  const [distance, adjust] = useState(5);
+  const value = miles ? distance * F.nauticalMileEur : Number(amount);
+  const [busy, working] = useState(false);
+  const [error, warn] = useState(false);
+  const [draft, prepare] = useState('');
+  const [copied, mark] = useState(false);
+  const [sent, done] = useState(false);
+  const [paid, setPaid] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const requestId = useRef(crypto.randomUUID());
+  const canSend = gift ? config.payments !== 'off' : config.mailReady;
+  const edit = () => {
+    requestId.current = crypto.randomUUID();
+    mark(false);
+    warn(false);
+    prepare('');
+  };
   useEffect(() => {
-    if (isOpen) {
-      setSelectedTierId(initialTierId);
-      setSubmitted(false);
-    }
-  }, [initialTierId, isOpen]);
+    dialog.current?.showModal();
+    if (intent !== 'payment' || !payment || payment === 'cancelled') return;
+    let active = true;
+    working(true);
+    requestCampaign({ action: 'status', session: payment, lang, requestId: requestId.current })
+      .then((data) => {
+        if (active) {
+          if (data.paid) setPaid(data.amount);
+          else setPending(true);
+        }
+      })
+      .catch(() => {
+        if (active) warn(true);
+      })
+      .finally(() => {
+        if (active) working(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [intent, payment, lang]);
 
-  if (!isOpen) return null;
-
-  const effectiveBrand = brandName.trim() || 'MINNEHAHA EUSKADI';
-  const activeTier = INQUIRY_TIERS.find((tier) => tier.id === selectedTierId) ?? TITLE_INQUIRY_TIER;
-  // The detail belongs to the tier the form was opened with; it is dropped if the visitor picks another.
-  const activeDetail = tierDetail && activeTier.id === initialTierId ? tierDetail : '';
-  const activeTierLabel = activeDetail
-    ? `${t(activeTier.label, lang)} — ${activeDetail}`
-    : t(activeTier.label, lang);
-  const fundingPlanLine = [
-    `${t(UI_COPY.sponsorship.budget.eyebrow, lang)}: ${t(UI_COPY.sponsorship.budget.total, lang)}`,
-    t(UI_COPY.sponsorship.budget.duration, lang),
-    ...FUNDING_SHARES.map((share) => `${t(share.label, lang)}: ${t(share.amount, lang)}`),
-  ].join(' · ');
-
-  const briefSummary = [
-    `GOLDEN GLOBE RACE 2030 — EUSKADI INSTITUTIONAL BRIEF`,
-    `Proposed Identity: ${effectiveBrand} – Carlos Torre – Golden Globe Race 2030`,
-    `Lineage: Juan Sebastián Elcano (1522) -> José Luis de Ugarte (Euskadi Europa 93 BBK, 1992–93) -> Carlos Torre (2030)`,
-    `Selected Tier: ${activeTierLabel}`,
-    fundingPlanLine,
-    `GGR Rule Compliance: Pre-1988 Full-Keel Hull Design (Cape George 36 Minnehaha / Endurance 35) · Strictly 1968 Technology`,
-    `Start Port: Les Sables-d'Olonne, France (September 8, 2030) · 30,000 NM Non-Stop Solo`,
-    `Audience Growth: €213M PR Value in 2022–23 (+30%), 240K Village Visitors, 2026 GGR Window Live Surge`,
-    contactName ? `Partner Contact: ${contactName}` : '',
-    email ? `Contact Email: ${email}` : '',
-    notes ? `Strategic Focus: ${notes}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  const handleCopyBrief = async () => {
-    try {
-      await navigator.clipboard.writeText(briefSummary);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2600);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  const handleSubmit = (e: FormEvent) => {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSubmitted(true);
-  };
-
+    if (busy) return;
+    warn(false);
+    const data = new FormData(e.currentTarget);
+    const get = (k: string) => String(data.get(k) ?? '').trim();
+    const money = formatEur(value, lang) + (miles ? ' (' + distance + ' NM)' : '');
+    const message = gift
+      ? t(
+          'Hello Carlos, I would like to contribute ' + money + ' to the GGR 2030 campaign. How can I help?',
+          'Hola Carlos, me gustaría aportar ' + money + ' a la campaña GGR 2030. ¿Cómo puedo hacerlo?',
+          'Kaixo Carlos, ' + money + ' eman nahi dizkiot GGR 2030 kanpainari. Nola egin dezaket?',
+        )
+      : [
+          t(
+            'Hello Carlos, I would like to arrange a meeting about the 2030 project.',
+            'Hola Carlos, quisiera concertar una reunión sobre el proyecto de 2030.',
+            'Kaixo Carlos, 2030eko proiektuari buruzko bilera bat eskatu nahi dut.',
+          ),
+          [get('name'), get('org'), get('email')].filter(Boolean).join(' · '),
+          offer.title + ' · ' + offer.price,
+          get('investment'),
+          get('meeting'),
+          get('notes'),
+          boat + (brand ? ' · ' + brand : ''),
+        ]
+          .filter(Boolean)
+          .join('\n');
+    if (!canSend) {
+      prepare(message);
+      return;
+    }
+    working(true);
+    try {
+      const payload = {
+        lang,
+        requestId: requestId.current,
+        website: get('website'),
+        consent: data.has('consent'),
+      };
+      if (gift) {
+        const result = await requestCampaign({ ...payload, action: 'checkout', amount: value });
+        if (new URL(result.url).origin !== 'https://checkout.stripe.com') throw Error('Checkout unavailable');
+        location.assign(result.url);
+      } else {
+        const result = await requestCampaign({
+          ...payload,
+          action: 'inquiry',
+          name: get('name'),
+          email: get('email'),
+          message,
+        });
+        if (!result.sent) throw Error('Delivery unavailable');
+        done(true);
+      }
+    } catch {
+      warn(true);
+      prepare(message);
+    } finally {
+      working(false);
+    }
+  }
+  async function copyDraft() {
+    try {
+      await navigator.clipboard.writeText(draft);
+      mark(true);
+    } catch {
+      dialog.current?.querySelector<HTMLTextAreaElement>('.draft')?.select();
+    }
+  }
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-[#02060D]/85 backdrop-blur-lg overflow-y-auto no-print"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sponsor-modal-title"
+    <dialog
+      ref={dialog}
+      className="support-modal"
+      onClose={close}
+      aria-labelledby="modal-heading"
+      onClick={(e) => {
+        if (e.currentTarget === e.target) dialog.current?.close();
+      }}
     >
-      <div className="relative w-full max-w-2xl rounded-3xl bg-[#081424] border border-[#D4A253]/40 shadow-[0_30px_90px_rgba(0,0,0,0.85)] overflow-hidden my-auto">
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#9B1B30] via-[#D4A253] to-[#157A4B]" />
-
-        <div className="p-6 sm:p-8 max-h-[88vh] overflow-y-auto">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 text-[#D4A253] font-mono-tech text-[11px] uppercase tracking-[0.2em]">
-                <Compass className="w-3.5 h-3.5" />
-                {t(UI_COPY.modal.eyebrow, lang)}
-              </div>
-              <h3 id="sponsor-modal-title" className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#F4F1EA]">
-                {t(UI_COPY.modal.title, lang)}
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-full border border-white/10 text-[#9CB0C9] hover:text-[#F4F1EA] hover:border-[#D4A253]/50 transition-colors cursor-pointer"
-              aria-label="Close partnership modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="mt-5 rounded-2xl bg-[#040B14] border border-[#D4A253]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              {sponsorLogoDataUrl && (
-                <img
-                  src={sponsorLogoDataUrl}
-                  alt="Sponsor emblem"
-                  className="w-10 h-10 object-contain rounded-lg bg-white/10 p-1 shrink-0"
-                />
-              )}
-              <div className="min-w-0">
-                <div className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#9CB0C9]">
-                  {t(UI_COPY.modal.previewLabel, lang)}
-                </div>
-                <div className="mt-1 font-display text-xl sm:text-2xl text-[#F0C97E] truncate">
-                  {effectiveBrand} – {CAMPAIGN_META.skipperName} – GGR 2030
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[#9CB0C9] shrink-0">
-              <Camera className="w-4 h-4 text-[#D4A253]" />
-              <span>{t(UI_COPY.modal.subReady, lang)}</span>
-            </div>
-          </div>
-
-          {submitted ? (
-            <div className="mt-6 rounded-2xl bg-[#0E1E33]/90 border border-[#D4A253]/40 p-6 text-center space-y-4">
-              <div className="mx-auto w-12 h-12 rounded-full bg-[#D4A253]/20 border border-[#D4A253] flex items-center justify-center">
-                <Check className="w-6 h-6 text-[#F0C97E]" />
-              </div>
-              <h4 className="font-display text-2xl text-[#F4F1EA]">{t(UI_COPY.modal.readyTitle, lang)}</h4>
-              <pre className="text-left text-xs font-mono-tech bg-[#040B14] border border-white/10 rounded-xl p-4 text-[#F4F1EA]/90 whitespace-pre-wrap">
-                {briefSummary}
-              </pre>
-              <div className="flex flex-wrap justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleCopyBrief}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D4A253] text-[#040B14] font-semibold text-xs sm:text-sm cursor-pointer hover:bg-[#F0C97E] transition-colors"
-                >
-                  {copied ? <Check className="w-4 h-4" /> : <FileDown className="w-4 h-4" />}
-                  {copied ? t(UI_COPY.modal.copiedBtn, lang) : t(UI_COPY.modal.copyBtn, lang)}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#D4A253]/40 text-[#F4F1EA] font-medium text-xs sm:text-sm cursor-pointer hover:border-[#F0C97E] transition-colors"
-                >
-                  <Printer className="w-4 h-4 text-[#D4A253]" />
-                  {t(UI_COPY.modal.printSaveBtn, lang)}
-                </button>
-                <a
-                  href={`mailto:?subject=${encodeURIComponent(
-                    `${effectiveBrand} – Carlos Torre GGR 2030 Euskadi Proposal`
-                  )}&body=${encodeURIComponent(briefSummary)}`}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/15 text-[#9CB0C9] hover:text-[#F4F1EA] text-xs sm:text-sm transition-colors"
-                >
-                  <Send className="w-4 h-4" />
-                  {t(UI_COPY.modal.emailBtn, lang)}
-                </a>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSubmitted(false)}
-                className="text-xs text-[#9CB0C9] underline hover:text-[#F0C97E] cursor-pointer"
-              >
-                {t(UI_COPY.modal.editDetails, lang)}
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    {t(UI_COPY.modal.fieldOrg, lang)}
-                  </label>
-                  <input
-                    type="text"
-                    value={brandName}
-                    onChange={(e) => onBrandNameChange(e.target.value)}
-                    placeholder="MINNEHAHA EUSKADI"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    {t(UI_COPY.modal.fieldTier, lang)}
-                  </label>
-                  <select
-                    value={activeTier.id}
-                    onChange={(e) => {
-                      const next = INQUIRY_TIERS.find((tier) => tier.id === e.target.value);
-                      if (next) setSelectedTierId(next.id);
+      <button
+        className="close"
+        aria-label={t('Close', 'Cerrar', 'Itxi')}
+        onClick={() => dialog.current?.close()}
+      >
+        <X />
+      </button>
+      <div className="eyebrow">
+        <i />
+        Carlos Torre · GGR 2030
+      </div>
+      <h2 id="modal-heading">
+        {intent === 'payment'
+          ? t('Your contribution', 'Tu aportación', 'Zure ekarpena')
+          : gift
+            ? t('Support Carlos', 'Apoya a Carlos', 'Babestu Carlos')
+            : t('Meet the team', 'Habla con el equipo', 'Hitz egin taldearekin')}
+      </h2>
+      {config.payments === 'test' && (gift || intent === 'payment') && (
+        <p className="notice">
+          {t(
+            'Test checkout only. No money will move.',
+            'Pago de prueba. No se realizará ningún cargo.',
+            'Probako ordainketa. Ez da dirurik kobratuko.',
+          )}
+        </p>
+      )}
+      {intent === 'payment' ? (
+        <p role="status">
+          {payment === 'cancelled'
+            ? t('Checkout cancelled.', 'Pago cancelado.', 'Ordainketa bertan behera geratu da.')
+            : busy
+              ? t('Verifying payment…', 'Verificando pago…', 'Ordainketa egiaztatzen…')
+              : paid !== null
+                ? t(
+                    'Thank you. Payment confirmed.',
+                    'Gracias. Pago confirmado.',
+                    'Eskerrik asko. Ordainketa baieztatuta.',
+                  ) +
+                  ' ' +
+                  formatEur(paid, lang)
+                : pending
+                  ? t('Payment is being processed.', 'Pago en proceso.', 'Ordainketa prozesatzen.')
+                  : t(
+                      'Payment could not be verified. Please check with the team before trying again.',
+                      'No se pudo verificar el pago. Consulta al equipo antes de repetirlo.',
+                      'Ezin izan da ordainketa egiaztatu. Galdetu taldeari berriro saiatu aurretik.',
+                    )}
+        </p>
+      ) : sent ? (
+        <p role="status">
+          {t(
+            'Thank you. Your request was submitted to the campaign team.',
+            'Gracias. Tu solicitud se ha enviado al equipo.',
+            'Eskerrik asko. Eskaera taldeari bidali zaio.',
+          )}
+        </p>
+      ) : (
+        <>
+          <form hidden={!!draft} onSubmit={submit} onChange={edit}>
+            <input hidden tabIndex={-1} aria-hidden="true" name="website" autoComplete="off" />
+            {gift ? (
+              <>
+                <p>
+                  {t(
+                    'Choose a one-time contribution in euros.',
+                    'Elige una aportación puntual en euros.',
+                    'Aukeratu behin bakarrik egiteko ekarpena, eurotan.',
+                  )}
+                </p>
+                <div className="gift-type">
+                  <button
+                    type="button"
+                    aria-pressed={!miles}
+                    onClick={() => {
+                      edit();
+                      byMiles(false);
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
                   >
-                    {INQUIRY_TIERS.map((tier) => (
-                      <option key={tier.id} value={tier.id}>
-                        {t(tier.label, lang)}
+                    {t('Choose amount', 'Elegir importe', 'Aukeratu kopurua')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={miles}
+                    onClick={() => {
+                      edit();
+                      byMiles(true);
+                    }}
+                  >
+                    {t('Back a mile', 'Apoyar millas', 'Babestu miliak')}
+                  </button>
+                </div>
+                {miles ? (
+                  <div className="miles-field">
+                    <label>
+                      <span>
+                        {distance} NM <strong>{formatEur(value, lang)}</strong>
+                      </span>
+                      <input
+                        aria-label={t('Nautical miles', 'Millas náuticas', 'Itsas miliak')}
+                        type="range"
+                        min="1"
+                        max="250"
+                        step="1"
+                        value={distance}
+                        onChange={(e) => adjust(+e.target.value)}
+                      />
+                    </label>
+                    <p>
+                      {t(
+                        'Each symbolic mile represents ' +
+                          formatEur(F.nauticalMileEur, lang) +
+                          ' for the campaign.',
+                        'Cada milla simbólica equivale a ' +
+                          formatEur(F.nauticalMileEur, lang) +
+                          ' para la campaña.',
+                        'Milia sinboliko bakoitzeko ' + formatEur(F.nauticalMileEur, lang) + ' kanpainarako.',
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="donations">
+                      {F.contributionOptions.map((n) => (
+                        <button
+                          type="button"
+                          aria-pressed={Number(amount) === n}
+                          key={n}
+                          onClick={() => {
+                            edit();
+                            change(String(n));
+                          }}
+                        >
+                          {formatEur(n, lang)}
+                        </button>
+                      ))}
+                    </div>
+                    <label>
+                      {t('Your amount (€)', 'Importe (€)', 'Zenbatekoa (€)')}
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min="5"
+                        max="9999"
+                        step="1"
+                        value={amount}
+                        onChange={(e) => change(e.target.value)}
+                        required
+                      />
+                    </label>
+                  </>
+                )}
+                {!canSend && (
+                  <p className="notice">
+                    {t(
+                      'Online payments are not open yet. Prepare a message for Carlos to ask how to contribute. No payment is taken.',
+                      'Los pagos en línea aún no están disponibles. Prepara un mensaje para preguntar a Carlos cómo contribuir. No se hará ningún cargo.',
+                      'Lineako ordainketak ez daude oraindik irekita. Prestatu mezu bat Carlosentzat, ekarpena nola egin galdetzeko. Ez da ezer kobratuko.',
+                    )}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                {!canSend && (
+                  <p className="notice">
+                    {t(
+                      'Prepare an introduction to send directly to Carlos. Your details stay in this browser until you share it.',
+                      'Prepara un mensaje para Carlos. Tus datos se quedan en tu navegador hasta que decidas compartirlos.',
+                      'Prestatu mezu bat Carlosentzat. Zure datuak nabigatzailean geratuko dira partekatzen dituzun arte.',
+                    )}
+                  </p>
+                )}
+                <label>
+                  {t('Partnership', 'Patrocinio', 'Babesletza')}
+                  <select value={tier} onChange={(e) => choose(e.target.value as Tier)}>
+                    {offers.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.title} · {o.price}
                       </option>
                     ))}
                   </select>
-                  {activeDetail && (
-                    <div className="mt-1.5 font-mono-tech text-[11px] text-[#F0C97E]">{activeDetail}</div>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    {t(UI_COPY.modal.fieldName, lang)}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={contactName}
-                    onChange={(e) => setContactName(e.target.value)}
-                    placeholder="Ane Etxebarria · Kultur eta Turismo Saila"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                    {t(UI_COPY.modal.fieldEmail, lang)}
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="instituciones@euskadi.eus"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-mono-tech uppercase tracking-wider text-[#9CB0C9] mb-1.5">
-                  {t(UI_COPY.modal.fieldNotes, lang)}
                 </label>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Itsasmuseum Bilbao, Elkano Fundazioa, Basque Country..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#040B14] border border-white/15 text-sm text-[#F4F1EA] focus:outline-none focus:border-[#D4A253]"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <div className="inline-flex items-center gap-2 text-xs text-[#9CB0C9]">
-                  <ShieldCheck className="w-4 h-4 text-[#D4A253]" />
-                  <span>{t(UI_COPY.modal.directNote, lang)}</span>
+                <div className="field-pair">
+                  <label>
+                    {t('Full name', 'Nombre', 'Izen-abizenak')}
+                    <input name="name" minLength={2} maxLength={100} required autoComplete="name" />
+                  </label>
+                  <label>
+                    {t('Organisation', 'Organización', 'Erakundea')}
+                    <input name="org" maxLength={110} required autoComplete="organization" />
+                  </label>
                 </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 text-[#F4F1EA] text-xs sm:text-sm hover:border-[#D4A253] transition-colors cursor-pointer"
-                  >
-                    <Printer className="w-4 h-4 text-[#D4A253]" />
-                    {t(UI_COPY.modal.printBtn, lang)}
-                  </button>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#D4A253] to-[#B9822E] text-[#040B14] font-semibold text-xs sm:text-sm hover:from-[#F0C97E] hover:to-[#D4A253] transition-all cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    {t(UI_COPY.modal.submitBtn, lang)}
-                  </button>
+                <label>
+                  {t('Email', 'Correo', 'Posta elektronikoa')}
+                  {!canSend && t(' (optional)', ' (opcional)', ' (aukerakoa)')}
+                  <input type="email" name="email" maxLength={250} required={canSend} autoComplete="email" />
+                </label>
+                <div className="field-pair">
+                  <label>
+                    {t('Indicative budget', 'Presupuesto orientativo', 'Aurrekontua')}
+                    <input name="investment" maxLength={70} placeholder={offer.price} />
+                  </label>
+                  <label>
+                    {t('Meeting availability', 'Disponibilidad', 'Noiz bildu')}
+                    <input
+                      name="meeting"
+                      maxLength={150}
+                      placeholder={t('Day, time & zone', 'Día, hora y zona', 'Eguna, ordua eta eremua')}
+                    />
+                  </label>
                 </div>
+                <label>
+                  {t('What interests you?', '¿Qué te interesa?', 'Zer interesatzen zaizu?')}
+                  <textarea name="notes" rows={3} maxLength={1300} />
+                </label>
+              </>
+            )}
+            {canSend && (
+              <label className="consent">
+                <input type="checkbox" required name="consent" />
+                <span>
+                  {config.recipient} ·{' '}
+                  {gift
+                    ? t(
+                        'Stripe will process the payment.',
+                        'Stripe procesará el pago.',
+                        'Stripe-k ordainketa prozesatuko du.',
+                      )
+                    : t(
+                        'I agree to be contacted about this enquiry.',
+                        'Acepto recibir una respuesta a mi consulta.',
+                        'Kontsultaren erantzuna jasotzea onartzen dut.',
+                      )}{' '}
+                  <a href={config.privacy!} target="_blank" rel="noreferrer">
+                    {t('Privacy', 'Privacidad', 'Pribatutasuna')}
+                  </a>
+                </span>
+              </label>
+            )}
+            <button type="submit" className="action navy" disabled={busy}>
+              {busy
+                ? '…'
+                : !canSend
+                  ? t('Prepare message', 'Preparar mensaje', 'Prestatu mezua')
+                  : gift
+                    ? t('Continue to Stripe', 'Continuar a Stripe', 'Jarraitu Stripe-ra')
+                    : t('Send enquiry', 'Enviar consulta', 'Bidali kontsulta')}
+              {gift ? <Heart size={16} /> : <ArrowUpRight size={16} />}
+            </button>
+          </form>
+          {draft && (
+            <div className="draft-box">
+              {error && (
+                <p role="alert">
+                  {t(
+                    'We could not confirm submission.',
+                    'No hemos podido confirmar el envío.',
+                    'Ezin izan dugu bidalketa baieztatu.',
+                  )}
+                </p>
+              )}
+              <p>
+                {t(
+                  'Copy this message and send it to Carlos via Instagram. Nothing has been sent automatically.',
+                  'Copia el mensaje y envíaselo a Carlos por Instagram. No se ha enviado automáticamente.',
+                  'Kopiatu mezua eta bidali Carlosi Instagram bidez. Ez da automatikoki bidali.',
+                )}
+              </p>
+              <textarea
+                readOnly
+                rows={6}
+                className="draft"
+                aria-label={t('Message', 'Mensaje', 'Mezua')}
+                value={draft}
+              />
+              <div className="actions">
+                <button className="action navy" onClick={copyDraft}>
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                  {copied ? t('Copied', 'Copiado', 'Kopiatuta') : t('Copy', 'Copiar', 'Kopiatu')}
+                </button>
+                <a className="action outline" href={sources.instagram} target="_blank" rel="noreferrer">
+                  Instagram <ArrowUpRight size={16} />
+                </a>
               </div>
-            </form>
+              {config.contact && (
+                <a
+                  href={'mailto:' + config.contact + '?subject=GGR%202030&body=' + encodeURIComponent(draft)}
+                >
+                  {config.contact}
+                </a>
+              )}
+              <a
+                className="save-message"
+                href={'data:text/plain;charset=utf-8,' + encodeURIComponent(draft)}
+                download={'Carlos-Torre-2030-' + lang + '.txt'}
+              >
+                <Download size={15} />
+                {t('Save the message', 'Guardar el mensaje', 'Gorde mezua')}
+              </a>
+              <button className="text-link" onClick={edit}>
+                {t('Edit message', 'Editar mensaje', 'Editatu mezua')}
+              </button>
+            </div>
           )}
-        </div>
+        </>
+      )}
+      <div className="support-footer">
+        <a href={sources.instagram} target="_blank" rel="noreferrer">
+          @carlosgoldenglobe ↗
+        </a>
+        <a href={pdfPath(lang)} download>
+          <Download size={15} /> PDF
+        </a>
       </div>
-    </div>
+    </dialog>
   );
 }

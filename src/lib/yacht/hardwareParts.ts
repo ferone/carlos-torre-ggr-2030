@@ -200,7 +200,7 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     kit.rod(v3(ax - 0.55, ay + 0.12, 0.16), v3(windlassX, wy + 0.12, 0.15), 0.012, mats.lead, hw);
   }
 
-  // ── Pulpit (bow) & pushpit (canoe stern) built from the sheer itself ──
+  // ── Pulpit (bow) & pushpit (transom) built from the sheer itself ──
   const railH = 0.66;
   const pulpitPts: THREE.Vector3[] = [];
   const legs: THREE.Vector3[] = [];
@@ -330,7 +330,7 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   // ── Genoa (outer side-deck) & Staysail (inner coachroof-edge) bronze sheet tracks + sliding sheave cars ──
   const yankeeTrackX = -0.62;
   const yankeeTrackZ = sheerHalfWidthAt(model, yankeeTrackX) - 0.14;
-  const staysailTrackX = (model === 'cape-george-36' ? 0.55 : 0.9) + 0.06;
+  const staysailTrackX = (hullDims(model).mastX) + 0.06;
   const staysailTrackZ = lay.cabinHalfTop - 0.08;
 
   const yankeeTrack: SidePair = {

@@ -322,7 +322,7 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   buildBulkhead(kit, lay, crashX, 0, interiorGroup); // solid watertight bow crash bulkhead
 
   // Continuous teak-and-holly cabin sole from aft cabin vestibules (cabinAftX) all the way to V-berth bulkhead
-  const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
+  const mastX = hullDims(model).mastX;
   const tankWinX0 = aftX + 0.56;
   const tankWinX1 = mastX - 0.34;
   buildCabinSole(kit, uAtX(model, lay.cabinAftX), uAtX(model, vBerthX), interiorGroup);
@@ -350,7 +350,10 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
 
   // Full furnished 3D hull-conforming interior: V-berth, head, wet locker, saloon table & curved settees/shelves,
   // bilge water tanks, port L-galley, starboard chart & SSB radio station, stairs, coaxial diesel & fuel tank
-  buildFurnishedInterior(kit, interiorGroup, { aftX, saloonFwdX, vBerthX, crashX });
+  const furniture = new THREE.Group();
+  furniture.name = 'fit-out';
+  interiorGroup.add(furniture);
+  buildFurnishedInterior(kit, furniture, { aftX, saloonFwdX, vBerthX, crashX });
 
   return {
     hullGroup,
