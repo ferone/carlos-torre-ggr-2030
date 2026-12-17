@@ -124,6 +124,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
   const [playing, setPlaying] = useState(false);
   const [unavailable, fail] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [buffering, setBuffering] = useState(false);
   const [inRange, inView] = useState(false);
   const [resident, load] = useState<YachtModelId | null>(null);
   // Release the decoder and any in-flight video ranges when the user has
@@ -195,22 +196,75 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
     const timer = setTimeout(() => load(model), 180);
     return () => clearTimeout(timer);
   }, [inRange, model, attached]);
+  // A slow byte-range response should never leave the old chapter on
+  // screen. Use its successor's high-resolution still until decoding catches up.
+  useEffect(() => {
+    const clip = video.current;
+    setBuffering(false);
+    if (!clip || !attached || unavailable) return;
+    let timer: number | undefined;
+    function waiting() {
+      if (timer !== undefined) return;
+      timer = window.setTimeout(() => setBuffering(true), 170);
+    }
+    function resume() {
+      if (clip?.seeking || (clip && clip.readyState < 2)) return;
+      clearTimeout(timer);
+      timer = undefined;
+      setBuffering(false);
+    }
+    clip.addEventListener('seeking', waiting);
+    clip.addEventListener('waiting', waiting);
+    clip.addEventListener('canplay', resume);
+    clip.addEventListener('playing', resume);
+    clip.addEventListener('seeked', resume);
+    return () => {
+      clearTimeout(timer);
+      clip.removeEventListener('seeking', waiting);
+      clip.removeEventListener('waiting', waiting);
+      clip.removeEventListener('canplay', resume);
+      clip.removeEventListener('playing', resume);
+      clip.removeEventListener('seeked', resume);
+    };
+  }, [attached, stream, unavailable, video]);
   useEffect(() => {
     if (!scrub || manual || !inRange || !attached) return;
     const section = container.current!;
     const clip = video.current;
     let frame = 0,
-      desired = 0;
+      desired = 0,
+      remote: number | undefined;
+    function sync() {
+      if (!clip || !clip.readyState) return;
+      if (Math.abs(clip.currentTime - desired) < 0.045) {
+        if (!clip.seeking && clip.readyState >= 2) setBuffering(false);
+        return;
+      }
+      const ranges = clip.buffered;
+      for (let i = 0; i < ranges.length; i++) {
+        if (ranges.start(i) <= desired && ranges.end(i) >= desired) {
+          if (!clip.seeking) clip.currentTime = desired;
+          return;
+        }
+      }
+      // Scrolling can cross several unbuffered chapters in a single gesture.
+      // Let the browser keep its open connection until the scroll settles.
+      setBuffering(true);
+      clearTimeout(remote);
+      remote = window.setTimeout(() => {
+        if (Math.abs(clip.currentTime - desired) >= 0.045) clip.currentTime = desired;
+      }, 120);
+    }
     function seek() {
       frame = 0;
+      clearTimeout(remote);
       const rect = section.getBoundingClientRect();
-      desired = 2 + 32.94 * Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height - innerHeight)));
-      if (clip && clip.readyState > 0 && !clip.seeking && Math.abs(clip.currentTime - desired) > 0.04)
-        clip.currentTime = desired;
+      const fraction = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height - innerHeight)));
+      // Start on the chapter still. An immediate two-second seek used to
+      // cancel the initial progressive download on slower connections.
+      desired = fraction > 0 ? 2 + 32.94 * fraction : 0;
+      sync();
       setTime(desired);
-    }
-    function sync() {
-      if (clip && Math.abs(clip.currentTime - desired) > 0.05) clip.currentTime = desired;
     }
     function request() {
       if (!frame) frame = requestAnimationFrame(seek);
@@ -222,6 +276,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
     addEventListener('resize', request);
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(remote);
       clip?.removeEventListener('seeked', sync);
       clip?.removeEventListener('loadedmetadata', seek);
       removeEventListener('scroll', request);
@@ -232,6 +287,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
   function jump(at: number) {
     if (!attached) load(model);
     setManual(true);
+    setBuffering(false);
     setTime(at);
     if (video.current) {
       video.current.pause();
@@ -272,7 +328,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
               <div aria-hidden className="film-edge" style={{ backgroundImage: 'url(' + poster + ')' }} />
             )}
             {selector}
-            {(unavailable || loading || !attached) && (
+            {(unavailable || loading || buffering || !attached || (!manual && !playing && time === 0)) && (
               <img loading="lazy" fetchPriority="low" src={poster} alt={titles[chapter]} />
             )}
             {!unavailable && attached && (
@@ -287,10 +343,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
                 playsInline
                 preload="auto"
                 aria-label={modelName(model) + ' · 3D'}
-                onLoadedData={(e) => {
-                  setLoading(false);
-                  if (!scrub && !manual && e.currentTarget.currentTime === 0) e.currentTarget.currentTime = 2;
-                }}
+                onLoadedData={() => setLoading(false)}
                 onError={(e) => {
                   if (e.currentTarget.error) fail(true);
                 }}
@@ -302,7 +355,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
                 }}
               />
             )}
-            <span className="film-title">
+            <span className="film-title" aria-busy={attached && !unavailable && (loading || buffering)}>
               0{chapter + 1} &nbsp; / &nbsp; {titles[chapter]}
             </span>
             {!unavailable && (

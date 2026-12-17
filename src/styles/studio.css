@@ -141,6 +141,29 @@
   border-radius: 3px;
   padding: 7px 10px;
 }
+.film-title[aria-busy='true']::after {
+  content: '';
+  display: inline-block;
+  margin-left: 0.8em;
+  vertical-align: -0.07em;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  border: 2px solid #ffffff75;
+  border-top-color: white;
+  animation: film-wait 1.1s linear infinite;
+  animation-delay: 180ms;
+}
+@keyframes film-wait {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-title[aria-busy='true']::after {
+    animation: none;
+  }
+}
 .playbar {
   position: absolute;
   inset: auto 0 0;
