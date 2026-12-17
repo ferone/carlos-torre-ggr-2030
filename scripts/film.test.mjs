@@ -78,6 +78,16 @@ try {
     await p.waitForFunction(() => !document.querySelector('.film-stage video').paused);
     assert.ok((await clip.evaluate((v) => v.currentTime)) > time);
     await play.click();
+    const before = await clip.evaluate((v) => v.currentTime);
+    await p.locator('#yacht-studio').evaluate((s) => s.scrollIntoView({ behavior: 'instant' }));
+    await clip.waitFor({ state: 'detached' });
+    await p.locator('#boat-build').evaluate((s) => s.scrollIntoView({ behavior: 'instant' }));
+    await ready(inline, 1024);
+    const after = await clip.evaluate((v) => [v.currentTime, v.paused]);
+    assert.ok(
+      after[1] && Math.abs(after[0] - before) < 0.35,
+      'Restore film on return: ' + [before, ...after],
+    );
     await p.locator('#boat-build .model-tabs button').last().click();
     await ready(inline, 1024);
     assert.ok(new URL(await clip.getAttribute('src'), origin).pathname.endsWith('endurance-small.mp4'));

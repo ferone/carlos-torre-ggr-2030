@@ -12,7 +12,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { basque, HULL_SWATCHES, sources } from '../data/campaignData';
+import { basque, HULL_SWATCHES, pdfPath, sources } from '../data/campaignData';
 import { copy, type Lang } from '../lib/i18n';
 import { SAMPLE_SPONSOR_EMBLEMS } from '../lib/sponsorEmblems';
 import { DEFAULT_LOGO_OPTIONS, type YachtModelId } from '../lib/yacht/types';
@@ -480,23 +480,45 @@ export default function Yacht3DAssembly({
     working(true);
     warn('');
     try {
-      const data = await snapshot.current(pdf);
       const a = document.createElement('a');
-      a.href = pdf
-        ? await (
-            await import('../lib/personalize')
-          ).personalize(lang, await data.arrayBuffer(), brand, modelName(model), options.layout, logo?.image)
-        : URL.createObjectURL(data);
+      if (pdf) {
+        // Start the print render and both downloads together, only on request.
+        const [plate, publication, { personalize }] = await Promise.all([
+          snapshot.current(true).then((blob) => blob.arrayBuffer()),
+          fetch(pdfPath(lang)).then((res) => {
+            if (!res.ok) throw Error('Missing publication');
+            return res.arrayBuffer();
+          }),
+          import('../lib/personalize'),
+        ]);
+        a.href = await personalize(
+          lang,
+          publication,
+          plate,
+          brand,
+          modelName(model),
+          options.layout,
+          logo?.image,
+        );
+      } else {
+        a.href = URL.createObjectURL(await snapshot.current(false));
+      }
       a.download = 'Carlos-Torre-2030-' + model + (pdf ? '-' + lang + '.pdf' : '.png');
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch {
       warn(
-        t(
-          'Export failed. Try another image.',
-          'No se pudo exportar. Prueba otra imagen.',
-          'Ezin izan da esportatu. Saiatu beste irudi batekin.',
-        ),
+        pdf
+          ? t(
+              'Could not create the PDF. Check your connection and try again.',
+              'No se pudo crear el PDF. Comprueba tu conexión e inténtalo de nuevo.',
+              'Ezin izan da PDFa sortu. Egiaztatu konexioa eta saiatu berriro.',
+            )
+          : t(
+              'Could not save the image. Please try again.',
+              'No se pudo guardar la imagen. Inténtalo de nuevo.',
+              'Ezin izan da irudia gorde. Saiatu berriro.',
+            ),
       );
     } finally {
       working(false);

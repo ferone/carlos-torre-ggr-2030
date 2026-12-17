@@ -1,20 +1,19 @@
 import { PDFDocument } from 'pdf-lib';
-import { basque, pdfPath } from '../data/campaignData';
+import { basque } from '../data/campaignData';
 import { copy, type Lang } from './i18n';
 
 // Page 12 has an exact 178 mm-wide 16:9 window. Privacy by design: the
 // uploaded image and the resulting PDF never leave the browser.
 export async function personalize(
   lang: Lang,
+  publication: ArrayBuffer,
   image: string | ArrayBuffer,
   name: string,
   boat: string,
   layout: 'race' | 'concept',
   mark?: HTMLImageElement,
 ) {
-  const res = await fetch(pdfPath(lang));
-  if (!res.ok) throw Error('Missing publication');
-  const doc = await PDFDocument.load(await res.arrayBuffer());
+  const doc = await PDFDocument.load(publication);
   const page = doc.getPage(11);
   const cover = doc.getPage(0);
   const mm = page.getWidth() / 210;

@@ -118,6 +118,7 @@ export function FilmDialog({ lang, model, close }: { lang: Lang; model: YachtMod
 export function ScrollMorphStage({ model, select, lang }: Props) {
   const t = copy(lang);
   const container = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const { video, stream, selector, restore } = useFilmStream(lang, model);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -125,7 +126,9 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
   const [loading, setLoading] = useState(true);
   const [inRange, inView] = useState(false);
   const [resident, load] = useState<YachtModelId | null>(null);
-  const attached = resident === model;
+  // Release the decoder and any in-flight video ranges when the user has
+  // moved on to the 3D studio. Restore a manual seek on returning.
+  const attached = inRange && resident === model;
   const [manual, setManual] = useState(false);
   const [scrub, setScrub] = useState(
     () =>
@@ -164,11 +167,22 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         inView(entry.isIntersecting);
-        if (!entry.isIntersecting) video.current?.pause();
+        if (!entry.isIntersecting && video.current) {
+          video.current.pause();
+          if (video.current.readyState) setTime(video.current.currentTime);
+          setPlaying(false);
+          setLoading(true);
+          // Explicitly cancel range requests. Pausing or removing a video
+          // alone still lets some browsers buffer the complete 4K file.
+          video.current.removeAttribute('src');
+          video.current.load();
+        }
       },
-      { rootMargin: '360px' },
+      // A shared studio link opens just below the sticky section. Observe the
+      // picture, excluding the fixed header and the trailing chapter controls.
+      { rootMargin: '-64px 0px 240px' },
     );
-    observer.observe(container.current!);
+    observer.observe(stage.current!);
     return () => {
       observer.disconnect();
       mq.removeEventListener('change', update);
@@ -253,7 +267,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
             </div>
             <ModelButtons lang={lang} model={model} select={select} />
           </div>
-          <div className="film-stage">
+          <div ref={stage} className="film-stage">
             {inRange && (
               <div aria-hidden className="film-edge" style={{ backgroundImage: 'url(' + poster + ')' }} />
             )}
@@ -283,7 +297,8 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
                 onTimeUpdate={(e) => {
-                  if (manual || !scrub) setTime(e.currentTarget.currentTime);
+                  // A load() on detach also dispatches timeupdate at zero.
+                  if ((manual || !scrub) && e.currentTarget.readyState) setTime(e.currentTarget.currentTime);
                 }}
               />
             )}
