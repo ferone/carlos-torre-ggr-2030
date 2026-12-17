@@ -26,12 +26,14 @@ pnpm dev:euskadi
 | `pnpm smoke` | Exercise both running servers with Chrome, including the PDF, forms, 3D and axe accessibility checks |
 | `pnpm test:studio` | Check buffer sizes, controls, both boats, context fallback, persistence and high-resolution exports |
 | `node scripts/recovery.test.mjs http://localhost:4173` | On a running production preview, simulate a failed loader and a non-responsive renderer, then verify the film alternative and recovery |
+| `node scripts/stream.test.mjs` | Check bounded downloads, complete playback, replay, reverse seeks and the native fallback |
 | `pnpm test:film` | Verify desktop and phone defaults, 4K decoding, playback and paused seeks across quality changes |
 | `pnpm benchmark original ultra eco --cpu4` | Compare orbit rates under Chrome main-thread throttling |
 | `pnpm benchmark original auto --software` | Compare the original with Auto under forced SwiftShader |
 | `pnpm dossiers` | Render all four print editions, briefs and cover thumbnails |
 | `uv run scripts/check-dossiers.py` | Optional print preflight on the exported files, including page sizes, text margins, fonts, links and QR decoding in greyscale |
 | `pnpm film` or `pnpm film --ketch` | Render all three versions of each assembly film and the chapter stills |
+| `node scripts/index-film.mjs` | Regenerate six keyframe indexes from the published H.264 films and verify each indexed sample against the source MP4 |
 | `pnpm film --stills` or `pnpm film --stills --ketch` | Render stills for the dossier |
 
 Chrome or Chromium is needed for browser checks and exports. Set `CHROME_PATH` when the browser is outside the built-in search paths. Install FFmpeg for the film and dossier tools. Generated proofs, captured downloads and uncompressed working files stay in the ignored `.local-work/` directory.
@@ -49,6 +51,8 @@ Open the [live viewer](http://localhost:5173/#yacht-studio), [Lite](http://local
 The upper-left selector shows the current drawing buffer. Auto watches frame intervals over several seconds. It scales down after sustained delays and limits repeated upgrades that the device cannot sustain. When two adjacent settings produce the same stable frame rate, Auto restores the sharper image. Software rendering starts in Lite and can reach HD if sustained performance allows. The instrument line displays the rate of renderer replies and adds CPU when software rendering is detected. Manual choices are stored locally. Lite (640) and Eco (960) suit slower computers. HD (1280), Full HD (1920), QHD (2560) and 4K (3840) are targets for the longest side in pixels. Screen aspect ratio, an 11-megapixel memory limit and device texture limits affect the exact dimensions. A PNG export targets 3840 × 2160 even when the preview runs in Lite. The custom proposal uses a separate 3072 × 1728 image with the entire boat, main and hull detail views.
 
 The player sends camera and assembly state to a module worker when the browser supports a transferable WebGL 2 canvas. Other browsers use the same scene on the main thread. The site pauses off-screen rendering. Use the Motion button to freeze both the vessel and sea while placing artwork. The pre-rendered 35-second films run at 30 fps. 576p is the starting stream on phones and with data saving enabled. Desktop starts at 1080p. Choose 4K explicitly in the film player.
+
+The inline player requests small groups of frames from the existing files using HTTP byte ranges and the Media Source Extensions API. Changing chapters or leaving the viewer cancels outstanding requests. Browsers without codec support, failed reads and incompatible servers use the native MP4 player. The full film dialog and offline deck use the original MP4s directly. The `.index.json` files store only MP4 headers, times and offsets. Keep each index alongside the exact movie used to generate it. `pnpm film` builds the index when encoding. If you replace an MP4 separately, run `node scripts/index-film.mjs` and update the video cache key.
 
 For reproducible performance checks set `STUDIO_URL` to a running build and `ORIGINAL_URL` to the comparison baseline. The defaults are the International development server and the original international site. Run benchmarks separately on an otherwise idle machine. They measure 3D render submissions during a 6.5-second orbit, independent of other CSS animations. Main-thread throttling and software rasterisation simulate different constraints. These numbers do not predict a monitor's actual presentation rate.
 

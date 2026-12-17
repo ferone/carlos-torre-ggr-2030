@@ -14,7 +14,8 @@ try {
   for (const origin of hosts) {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 940 }, reducedMotion: 'reduce' });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(15000);
+    // A public CDN can take longer than the local server on a cold request.
+    p.setDefaultTimeout(origin.startsWith('https:') ? 30000 : 15000);
     p.on('pageerror', (err) => failures.push(origin + ' ' + err.message));
     p.on('response', (r) => {
       if (r.status() >= 400) failures.push(r.status() + ' ' + r.url());
@@ -101,7 +102,7 @@ try {
     await p.locator('#boat-build .model-tabs button').last().click();
     await p.waitForFunction(() => {
       const v = document.querySelector('.film-stage video');
-      return v?.currentSrc.includes('endurance') && v.readyState >= 2;
+      return v?.dataset.file?.includes('endurance') && v.readyState >= 2;
     });
     await p.locator('.film-caption a').click();
     await p.waitForSelector('.view-toolbar');

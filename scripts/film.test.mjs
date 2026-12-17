@@ -71,6 +71,7 @@ try {
       });
       await p.locator('.film-stage img').waitFor({ state: 'detached' });
     }
+    assert.equal(await clip.getAttribute('data-delivery'), 'ranges');
     await p.locator('.chapters button').last().click();
     await p.waitForFunction(() => document.querySelector('.film-stage video').currentTime > 29.5);
     await quality.selectOption('-4k');
@@ -106,11 +107,11 @@ try {
     );
     await p.locator('#boat-build .model-tabs button').last().click();
     await ready(inline, 1024);
-    assert.ok(new URL(await clip.getAttribute('src'), origin).pathname.endsWith('endurance-small.mp4'));
+    assert.ok(new URL(await clip.getAttribute('data-file'), origin).pathname.endsWith('endurance-small.mp4'));
     if (!mobile) {
       await quality.selectOption('-4k');
       await ready(inline, 3840);
-      assert.ok(new URL(await clip.getAttribute('src'), origin).pathname.endsWith('endurance-4k.mp4'));
+      assert.ok(new URL(await clip.getAttribute('data-file'), origin).pathname.endsWith('endurance-4k.mp4'));
     }
     assert.deepEqual(errors, []);
     console.log(

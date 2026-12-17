@@ -5,6 +5,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { browser } from './chrome.mjs';
+import { indexFilm } from './index-film.mjs';
 const preview = process.argv.includes('--preview');
 const stills = process.argv.includes('--stills');
 const ketch = process.argv.includes('--ketch');
@@ -48,6 +49,7 @@ function publish() {
       '+faststart',
       base + suffix + '.mp4',
     );
+    indexFilm(base + suffix + '.mp4');
   }
   for (const second of [2, 9, 15, 20, 27, 33]) {
     transcode(
