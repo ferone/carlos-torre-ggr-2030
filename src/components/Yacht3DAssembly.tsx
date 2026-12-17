@@ -33,6 +33,7 @@ import { designs } from '../lib/yacht/lines';
 import { ModelButtons, filmUrl, modelName, models } from './ScrollMorphStage';
 
 type Props = {
+  onExit: () => void;
   near: boolean;
   suspended: boolean;
   lang: Lang;
@@ -67,6 +68,7 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 const modes = ['daylight', 'dawn', 'sunset', 'storm', 'drydock'] as const;
 
 export default function Yacht3DAssembly({
+  onExit,
   near,
   suspended,
   model,
@@ -91,7 +93,11 @@ export default function Yacht3DAssembly({
   const [genoa, setGenoa] = useState<Mark>(null);
   const [preset, setPreset] = useState<CameraPreset>('hero');
   const [room, setRoom] = useState('');
-  const [full, fullscreen] = useState(!!requested);
+  const [full, setFull] = useState(!!requested);
+  function fullscreen(next: boolean) {
+    setFull(next);
+    if (!next) onExit();
+  }
   const [quality, setQuality] = useState<RenderMode>(initialQuality);
   const resolution = useRef<HTMLSpanElement>(null);
   const [zoom, setZoom] = useState(false);
@@ -611,7 +617,12 @@ export default function Yacht3DAssembly({
           <div className="viewport">
             {!unavailable && !ready && (
               <div className="studio-poster" aria-live="polite">
-                <img src={filmUrl(model, '-33.webp')} loading="lazy" alt={modelName(model)} />
+                <img
+                  src={filmUrl(model, '-loading.webp')}
+                  loading="lazy"
+                  fetchPriority="low"
+                  alt={modelName(model)}
+                />
                 <div className="studio-recovery">
                   <span>{t('Loading the model…', 'Cargando el modelo…', 'Eredua kargatzen…')}</span>
                   {delayed && alternative}

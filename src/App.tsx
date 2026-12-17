@@ -9,8 +9,9 @@ import { ScrollMorphStage, FilmDialog, modelName } from './components/ScrollMorp
 import { SponsorInquiryModal, type Intent } from './components/SponsorInquiryModal';
 import SponsorshipSection, { MediaImpact, Story } from './components/SponsorshipSection';
 import { copy, type Lang } from './lib/i18n';
-import { initialConfig, requestCampaign } from './lib/campaignApi';
+import { initialConfig, readCampaignConfig } from './lib/campaignApi';
 import type { YachtModelId } from './lib/yacht/types';
+import { requestedMode } from './lib/yacht/resolution';
 
 import Studio from './components/Yacht3DAssembly';
 import Race from './components/RaceCourseSection';
@@ -30,6 +31,9 @@ export default function App() {
   const [intent, contact] = useState<Intent | null>(payment ? 'payment' : null);
   const [config, configure] = useState(initialConfig);
   const [near, load] = useState(false);
+  // A direct studio visit can leave the rest of the page covered indefinitely.
+  // Defer its images, map and video until the first exit without remounting WebGL.
+  const [studioOnly, setStudioOnly] = useState(!!requestedMode(params.get('studio')));
   const studio = useRef<HTMLElement>(null);
   const t = copy(lang);
   const print = params.has('print');
@@ -48,7 +52,7 @@ export default function App() {
       url.searchParams.delete('payment');
       history.replaceState(null, '', url);
     }
-    requestCampaign()
+    readCampaignConfig()
       .then(configure)
       .catch(() => {});
     let pending: number | undefined;
@@ -102,17 +106,33 @@ export default function App() {
     url.searchParams.set('lang', l);
     history.replaceState(null, '', url);
   }
+  function showPage() {
+    if (!studioOnly) return;
+    setStudioOnly(false);
+    requestAnimationFrame(() => studio.current?.scrollIntoView({ behavior: 'instant' }));
+  }
   if (print) return <Dossier lang={lang} brief={params.get('print') === 'brief'} />;
   return (
     <>
       <div className={basque ? 'campaign basque' : 'campaign'}>
-        <HeroSection lang={lang} language={changeLang} donate={donate} watch={() => film(true)} />
+        <HeroSection
+          lang={lang}
+          language={changeLang}
+          donate={donate}
+          watch={() => film(true)}
+          deferArt={studioOnly}
+        />
         <main>
-          <SkipperSection lang={lang} />
-          {basque && <Heritage lang={lang} />}
-          <ScrollMorphStage lang={lang} model={model} select={select} />
+          {!studioOnly && (
+            <>
+              <SkipperSection lang={lang} />
+              {basque && <Heritage lang={lang} />}
+              <ScrollMorphStage lang={lang} model={model} select={select} />
+            </>
+          )}
           <section id="yacht-studio" ref={studio}>
             <Studio
+              onExit={showPage}
               near={near}
               suspended={watch || !!intent || printing}
               model={model}
@@ -124,10 +144,14 @@ export default function App() {
               watchFilm={() => film(true)}
             />
           </section>
-          <Race lang={lang} />
-          <Story lang={lang} />
-          <MediaImpact lang={lang} />
-          <SponsorshipSection lang={lang} contact={contact} donate={donate} raised={config.raised} />
+          {!studioOnly && (
+            <>
+              <Race lang={lang} />
+              <Story lang={lang} />
+              <MediaImpact lang={lang} />
+              <SponsorshipSection lang={lang} contact={contact} donate={donate} raised={config.raised} />
+            </>
+          )}
         </main>
         <footer>
           <div className="wrap">

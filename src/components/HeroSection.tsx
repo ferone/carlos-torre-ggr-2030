@@ -14,8 +14,14 @@ export function Wordmark() {
   );
 }
 
-type Props = { lang: Lang; language: (lang: Lang) => void; donate: () => void; watch: () => void };
-export function HeroSection({ lang, language, donate, watch }: Props) {
+type Props = {
+  lang: Lang;
+  language: (lang: Lang) => void;
+  donate: () => void;
+  watch: () => void;
+  deferArt: boolean;
+};
+export function HeroSection({ lang, language, donate, watch, deferArt }: Props) {
   const [menu, setMenu] = useState(false);
   const head = useRef<HTMLElement>(null);
   const t = copy(lang);
@@ -100,10 +106,12 @@ export function HeroSection({ lang, language, donate, watch }: Props) {
         </div>
       </header>
       <section className="hero" id="top">
-        <picture className="hero-art">
-          <source media="(max-width: 740px)" srcSet="/images/art/atlantic-small.webp" />
-          <img fetchPriority="high" src="/images/art/atlantic.webp" alt="" width="1672" height="941" />
-        </picture>
+        {!deferArt && (
+          <picture className="hero-art">
+            <source media="(max-width: 740px)" srcSet="/images/art/atlantic-small.webp" />
+            <img fetchPriority="high" src="/images/art/atlantic.webp" alt="" width="1672" height="941" />
+          </picture>
+        )}
         <div className="wrap hero-inner">
           <div className="hero-copy">
             <div className="eyebrow">

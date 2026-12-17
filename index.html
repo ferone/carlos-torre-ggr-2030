@@ -17,8 +17,25 @@
     <meta property="og:url" content="https://ct2.ikutu.app/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preload" as="image" href="/images/art/atlantic.webp" media="(min-width: 741px)" fetchpriority="high" />
-    <link rel="preload" as="image" href="/images/art/atlantic-small.webp" media="(max-width: 740px)" fetchpriority="high" />
+    <script>
+      // Choose one high-priority entry asset before the application starts.
+      {
+        const hint = document.createElement('link')
+        const params = new URLSearchParams(location.search)
+        if (!params.has('print') && (params.has('studio') || location.hash === '#yacht-studio')) {
+          hint.rel = 'modulepreload'
+          hint.crossOrigin = 'anonymous'
+          hint.href = '%PROD%' === 'true' ? '/assets/ct-v1-player.js' : '/src/lib/yacht/player.ts'
+        } else {
+          hint.rel = 'preload'
+          hint.as = 'image'
+          hint.href = matchMedia('(max-width: 740px)').matches
+            ? '/images/art/atlantic-small.webp' : '/images/art/atlantic.webp'
+        }
+        hint.fetchPriority = 'high'
+        document.head.append(hint)
+      }
+    </script>
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2" />
   </head>
