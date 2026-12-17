@@ -1,0 +1,30 @@
+# Campaign reference register
+
+Research and design review for the December 2026 proposal. Recheck the latest race documents before executing a sponsorship agreement.
+
+## Published evidence
+
+- The [official Carlos Torre profile](https://goldengloberace.com/skippers/carlos-torre/) provides the provisional status, sailing record, solo Atlantic crossing, time aboard Gaia, Pacific and Arctic passages, purchase intentions and social accounts. Carlos has yet to select a yacht.
+- The [GGR 2030 Preliminary Notice of Race](https://goldengloberace.com/wp-content/uploads/2025/12/GGR2030-pre-NOR-20251217.pdf) is preliminary. It covers the proposed start, host port, announcement timetable, qualification, equipment and allowed designs. Check E.5 for supplement timing and year-dependent fees, I.4 for artwork and J.1.2 for designs. Acceptance of an individual yacht remains conditional. The 30,000-mile route and 250-day duration are estimates for planning.
+- The [2022 GGR media analysis](https://goldengloberace.com/downloads/GGR%202022%20Media%20Analysis_Nov23.pdf), page 2, supplies historical website, tracker and village counts. These metrics overlap and describe the entire event. No future audience or sponsor return is guaranteed.
+- The [Spanish Navy historical review](https://armada.defensa.gob.es/archivo/rgm/2009/06/cap11.pdf) and the [Vendée Globe press dossier](https://www.vendeeglobe.org/sites/default/files/2024-02/DP_VG2024_EN_0.pdf#page=129) support the 1522 and 1992–93 references in the Euskadi edition.
+- Funding total, duration, partner tiers and the symbolic contribution per nautical mile derive from the campaign brief and existing sponsorship branches. Workshops, technical visits, rights and reporting are proposals. No public funding, signed contract, vessel acquisition, itemised spend or confirmed cash balance is assumed.
+
+## Naval reference material
+
+The original drawings and photographs were reviewed locally for scale, shape and arrangement. This repository distributes the rebuilt 3D surfaces, renders and campaign illustrations. The original drawing files remain with the publishers.
+
+- [Cape George 36 builder data](https://capegeorgecutters.com/_boat-designs/cape-george-cutter-36/), [sail plan](https://capegeorgecutters.com/wp-content/uploads/2017/11/sp_large-4.gif) and [accommodation drawing](https://capegeorgecutters.com/wp-content/uploads/2017/11/layout_large.png). The model uses a 36-foot hull, 10-foot 6-inch beam, 5-foot draft, 31-foot 5-inch design waterline and 23,300-pound displacement.
+- [Endurance 35 Ketch, De Valk brochure 201918](https://www.devalk.nl/en/brochure_full/201918/ENDURANCE-35-KETCH.html). The particulars on pages 1–2 and Peter Ibold plan reproduced near the end inform the Belliure example. The chosen 1979 boat measures 10.75 × 3.35 × 1.70 m, with a reported 8.12 m waterline and 8,400 kg displacement. Other builds differ.
+- The offsets are approximations reconstructed from the plan views, profiles and proportions. No complete signed table of offsets, survey or scan of a purchased boat was supplied. The hydrostatic checks integrate the submerged sections at 1,025 kg/m³ to compare scale, draft and displacement. The rig, deck, equipment and accommodation remain illustrative. These presentations have no navigational, structural or construction purpose.
+- The world coastline comes from [world-atlas](https://github.com/topojson/world-atlas) using Natural Earth data. The original chart film depicts an illustrative course inspired by previous editions. The official port, mandatory gates and exact track remain open.
+
+## Image credits
+
+The original project supplied the Carlos Torre photographs, chartroom artwork, route film and both historical illustrations. Both new assembly films, their chapter images and technical views come from the Three.js renderer in this repository.
+
+The hero is a generated concept illustration. It does not document Carlos or an acquired vessel. Built-in image generation produced the original. The web version is `public/images/art/atlantic.webp` and the sharing crop is `public/images/art/share.jpg`.
+
+### Image generation prompt
+
+> Create a single ultra-wide landscape 16:9 photographic hero image, a premium offshore sailing documentary film still. This is a full-bleed photograph, no writing or graphics. Striking asymmetrical composition is critical: a single 36-foot vintage Cape George style bluewater cutter, classic 1970s monohull, END TO END in the RIGHT half of the frame with the hull centered at 74% across and 62% down, occupying about 38 percent of picture width. Leave the entire LEFT 47 percent as spacious, low-key deep blue open ocean and moody blue-grey cloud, the future type will go there. The small yacht heeling and racing, seen from just above sea level at a dynamic three-quarter bow view from the side, its forward end points diagonally toward lower left. Traditional elegant deep navy blue hull with tiny thin cream sheer stripe, real teak toe rails, small low cream coach roof, portholes, steel lifelines, short timber bowsprit, one mast with taut standing rigging, beautiful full taut sunlit ivory Dacron mainsail and two distinct overlapping off-white cutter headsails with convincing curved seams, no logos, upper portions of sails can crop naturally across TOP edge. A tiny solitary skipper wearing red offshore gear in the aft cockpit for scale. Crisp sea spray exploding off the bow in brilliant detail. Powerful rolling Atlantic swell, deep petrol and midnight-blue marine water, sunlit teal wave lips with streaks of white foam and spindrift, subtle whitecaps to horizon. An opening in dramatic overcast storm clouds on the right, soft warm late-afternoon light catching the sails in a luminous warm white. Horizon level in middle distance. Natural contrast, rich but nuanced, tactile, high-end cinematic editorial realism, shot with a fast shutter and professional lens from a chase boat, not a painting or 3D render. Visceral sense of movement, heroic and credible. No land, no other vessels, no lettering or marks, no poster design, no black bars, no large sun orb, no flares.

@@ -1,123 +1,68 @@
-<img src="assets/icon.svg" width="64" height="64" alt="Carlos Torre GGR 2030">
+# Carlos Torre · Golden Globe Race 2030
 
-# Carlos Torre — Golden Globe Race 2030 Sponsorship Platform
+Two comparison editions share one React 19, TypeScript and Three.js codebase. Each new Git branch builds a different default edition. The existing public sites and their production branches stay independent.
 
-Interactive sponsorship and fundraising platform built for Spanish solo ocean sailor **Carlos Torre** ([official GGR skipper profile](https://goldengloberace.com/skippers/carlos-torre/)), targeting the **2030 Golden Globe Race** (30,000 nautical miles, solo, non-stop, pre-1988 yacht & analog navigation technology).
+| Audience | Comparison branch | Local preview | Comparison host | Original host |
+| --- | --- | --- | --- | --- |
+| International sponsors | `redesign/international-v2` | [English](http://localhost:5173/) | [cte2.ikutu.app](https://cte2.ikutu.app/) | [cte.ikutu.app](https://cte.ikutu.app/) |
+| Euskadi | `redesign/euskadi-v2` | [ES](http://localhost:5174/) · [EU](http://localhost:5174/?lang=eu) · [EN](http://localhost:5174/?lang=en) | [ct2.ikutu.app](https://ct2.ikutu.app/) | [ct.ikutu.app](https://ct.ikutu.app/) |
 
----
+## Running the project
 
-## Two Website Versions (Dual-Branch Architecture)
+Use Node.js 22.12 or newer and pnpm. Run these commands from either comparison branch. Use two terminals to view both sites.
 
-This repository intentionally maintains **two distinct campaign websites** that share the exact same modular 3D yacht & ocean engine (`src/lib/yacht/*` and `src/lib/yachtGeometry.ts`) while differing in audience, language, and branding defaults:
-
-| Version | Git Branch | Audience & Copy | Live Vercel Deployment |
-| :--- | :--- | :--- | :--- |
-| **Standard International Site** | `main` | English corporate & private sponsorship showcase (*Odyssey Partner* title rights) | `https://carlos-torre-ggr-2030.vercel.app` |
-| **Basque Institutional Site** | `euskadi-ggr-2030` | Trilingual (**ES / EU / EN**) pitch for Basque institutions (*Elcano → José Luis Ugarte → Minnehaha Euskadi*, Ikurriña Genoa default, `BasqueLineageSection`) | `https://carlos-torre-ggr-2030-git-euskadi-ggr-2030-ferones-projects.vercel.app` |
-
-> **Important:** Whenever you improve the 3D engine in `src/lib/yacht/` or `src/lib/yachtGeometry.ts`, keep **both `main` and `euskadi-ggr-2030` in sync** so both websites remain at feature parity.
-
----
-
-## Key Features
-
-### 1. Real-Time 3D Naval Architecture Studio (`Three.js` / WebGL2)
-- **Two Geometrically Accurate Pre-1988 GGR Yachts:**
-  - **Cape George 36 Cutter** (`10.97m LOA × 3.45m beam × 1.68m draft`): double-ended Norwegian canoe stern, full keel with cutaway forefoot, raised solid bulwarks with teak cap rail, stout `1.45m` bowsprit with bronze gammon iron, curved laminated teak tiller, cutter rig (mainsail, inner staysail, outer yankee/genoa), and stern-hung Hydrovane self-steering.
-  - **Endurance 35 Ketch** (`10.67m LOA × 3.35m beam × 1.52m draft`): double-ended canoe stern, full keel with propeller aperture and full-depth keel-hung rudder, flush teak toerail, true **ketch rig** (mizzen mast stepped aft of the cockpit and forward of the rudder post, mizzen boom clearing the Hydrovane), shortened cockpit side benches around a spoked teak & bronze helm wheel on a binnacle pedestal with grounded stainless guard, plus triatic stay and Hydrovane.
-- **Distortion-Free Dual-Sail & Exterior Hull Branding:**
-  - Upload any custom PNG/SVG logo (or pick instant sample emblems) for **Hull + Mainsail** and independently for the **Genoa (Headsail)**.
-  - Both the mainsail and genoa use **isotropic 1:1 planar UV projection** (`computeSailPlanarFrame` + `SailTriangleUV`) with dedicated starboard and port `2048×2048` Dacron textures and ripstop bump maps so logos and wide-spaced typography read upright, left-to-right, and distortion-free from both sides.
-- **Live Sea Dynamics & Navigation Simulation:**
-  - Shared **Gerstner wave field** (`OceanWaveField`) drives both the WebGL2 ocean shader (with hull waterline foam & stern wake) and real-time buoyancy physics (`BoatMotion`: heave, pitch, roll, heel, yaw, wind gusts, and bow slam detection).
-  - **Animated sailcloth** (`AnimatedSail`) with chordwise camber, progressive twist, leech flutter, luffing, hoist/unfurl choreography, and dynamic sheets/boom trim.
-  - **Freewheeling bronze propeller** in the keel-rudder aperture autorotating proportionally to boat speed through the water (stops cleanly in drydock).
-  - **Bow spray particle system** (`SprayParticles`), animated windex, Hydrovane wind paddle, stern ensign, and live speed (knots) & heel (°) HUD telemetry.
-  - **3 Lighting & Sea Moods:** *Dawn*, *Drydock*, and *Storm* (live transitions without scene teardown).
-  - **6-Stage Assembly & Exploded Blueprint:** Scrub smoothly from bare watertight hull & internal framing/bulkheads to full ocean sea trial, or toggle Exploded Blueprint.
-- **Macro Camera & Studio Controls:**
-  - Drag to orbit, right-drag / `Shift+drag` to pan, **mouse-wheel macro zoom** (with HUD toggle between *3D Zoom* and *Page Scroll*), two-finger pinch zoom, **double-click anywhere on the yacht** to raycast-focus and zoom in, fullscreen studio mode (`Esc` to exit), and 9 camera presets (*Hero*, *Main Sail*, *Genoa*, *Hull Logo*, *Port*, *Cockpit*, *Interior Hull*, *Windvane Stern*, *Bow*).
-
-### 2. WebGL 1 Scroll Metamorphosis (`ScrollMorphStage.tsx`)
-- `500vh` sticky full-screen canvas driven by damped scroll progress and a raw **GLSL ES 1.00** optical displacement crossfade shader across 6 camera-locked build stages (`public/images/sequence/stage-1..6.webp`).
-- Includes a native `<img>` crossfade underlay fallback and hardware GPU safety guards (no negative-base `pow()` calls, canvas revealed only after error-free draw).
-
-### 3. Interactive 30,000 NM Race Course (`RaceCourseSection.tsx`)
-- Synchronized 1080p animated route video (`public/video/ggr-route.mp4`) paired with an interactive Natural Earth TopoJSON SVG world map (`world-atlas/land-110m.json`), leg selector, and pre-1988 analog navigation deck.
-
-### 4. Sponsorship Tiers, Pledge Calculator & Printable Dossier
-- A €2,500,000 campaign budget (three years of preparation and the race): *Odyssey Partner* exclusive title tier (`€1,500,000+`), Principal Partner (`€500,000`), five Sail Partners (`€100,000` each), Official Suppliers and Supporting Partners (`€10,000–€50,000`). All amounts live in `FUNDING_PLAN` in `src/data/campaignData.ts`. Also: Nautical Mile pledge slider, inquiry modal (copy-to-clipboard + `mailto:`), and `@media print` Executive Sponsorship Dossier PDF layout.
-
----
-
-## Tech Stack
-
-- **Framework:** React 19 + TypeScript 5 + Vite 6
-- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`, `@theme` tokens in `src/index.css`)
-- **3D Engine:** Three.js (`three` split into its own chunk via `vite.config.ts`)
-- **Geography:** `world-atlas` TopoJSON (`land-110m.json` / `land-50m.json`)
-- **Icons & Fonts:** `lucide-react`, Cormorant Garamond, Plus Jakarta Sans, JetBrains Mono
-- **Package Manager:** `pnpm`
-
----
-
-## Local Development
-
-```bash
-pnpm install
-pnpm dev              # Start Vite dev server
-pnpm exec tsc -b      # Strict TypeScript check (noUnusedLocals + noUnusedParameters)
-pnpm build            # Type-check + production bundle (dist/)
-pnpm preview          # Preview production build locally
+```sh
+pnpm install --frozen-lockfile
+pnpm dev:international
+pnpm dev:euskadi
 ```
 
-### Switching Between the Two Websites Locally
+`pnpm dev`, `pnpm build` and `pnpm preview` default to the edition in `edition.json`. Keep that file and the social metadata in `index.html` specific to each branch. The explicit local modes override the edition.
 
-```bash
-git switch main              # Standard international website
-git switch euskadi-ggr-2030  # Basque Government trilingual website
-```
+| Command | Purpose |
+| --- | --- |
+| `pnpm build` | Strict TypeScript check and Vite production build |
+| `pnpm test` | Offline tests for contact, checkout, Stripe webhook handling and hull geometry |
+| `pnpm smoke` | Exercise both running servers with Chrome, including the PDF, forms, 3D and axe accessibility checks |
+| `pnpm dossiers` | Render all four print editions, briefs and cover thumbnails |
+| `pnpm film` or `pnpm film --ketch` | Render the desktop and phone assembly films and chapter stills |
+| `pnpm film --stills` or `pnpm film --stills --ketch` | Render stills for the dossier |
 
-### Regenerating the Route Video (Optional, Linux/macOS)
+Chrome or Chromium is needed for browser checks and exports. Set `CHROME_PATH` when the browser is outside the built-in search paths. Install FFmpeg for the film and dossier tools. Generated proofs, captured downloads and uncompressed working files stay in the ignored `.local-work/` directory.
 
-`scripts/render_route_video.py` (Python + Pillow + `ffmpeg`) regenerates `public/video/ggr-route.mp4` and `public/video/ggr-route-poster.webp` from `node_modules/world-atlas/`. Note that `RAW_WAYPOINTS` in that script and `SVG_ROUTE_COORDS` in `src/components/RaceCourseSection.tsx` must stay synchronized.
+## Editing the campaign
 
----
+- Edit `FUNDING_PLAN`, package options, expenditure headings, sources and milestones in `src/data/campaignData.ts`. Check the funding arithmetic and regenerate the PDFs after any change. Amounts represent proposed funding, with confirmed cash shown only when supplied by the campaign.
+- Keep translations together in the order English, Spanish, Basque. English is the international edition's language. Spanish opens by default for Euskadi.
+- The [reference register](docs/sources.md) distinguishes published records, reconstructed geometry, proposed public activities and illustration credits.
+- `src/components/Dossier.tsx` is the source for 16-page A4 proposals and two-page briefs. Use `/?print=full&lang=eu` on the Euskadi host to inspect a layout. Printing the website directly opens the brief. The PDF button downloads the full, preprinted document. Chrome exports include selectable text, embedded fonts, document outlines, working links and a QR code. Check page 12 after any layout change because `src/lib/personalize.ts` places a private custom render in its 178 mm-wide window.
+- Local uploaded logos and personalised PDF files remain in memory. Users explicitly download the result. The public image gallery reuses photographs supplied in this repository.
+- `src/lib/yacht/lines.ts` holds dimensions and reconstructed offsets. `hull.ts` derives sections and waterline contacts. Part builders register resources in `kit.ts`. `scene.ts` coordinates assembly, sea, motion, lighting, paint changes and disposal. `timeline.ts` provides the film and live studio camera path. A shared module is loaded near the viewer. Keep the still fallback and never pass negative bases to GLSL power functions.
+- The six chapters and two films are generated from geometry. Use `--preview` for selected rehearsal frames and `--encode-only` to re-encode an existing local master. Regenerate films, stills and dossiers when geometry or lighting changes.
+- The route is illustrative. The map in `Chart.tsx` and the existing Python route renderer use matched waypoints. The historical route film has a different asset pipeline from the assembly films.
 
-## Repository Layout
+## Enquiries and contributions
 
-```text
-├── assets/                     # App icon SVG
-├── public/
-│   ├── images/art/             # Hero, chartroom & Basque lineage artwork (on euskadi branch)
-│   ├── images/carlos/          # Skipper photography
-│   ├── images/sequence/        # 6 camera-locked build morph frames (stage-1..6.webp)
-│   └── video/                  # 30,000 NM animated route MP4 + WebP poster
-├── scripts/
-│   └── render_route_video.py   # Route video generator
-├── src/
-│   ├── App.tsx                 # Top-level state (brand, logos, modal, print brief)
-│   ├── index.css               # Tailwind v4 theme tokens & @media print rules
-│   ├── data/campaignData.ts    # Copy, yacht specs, swatches, route legs, tiers
-│   ├── components/             # UI sections + ScrollMorphStage + Yacht3DAssembly
-│   └── lib/
-│       ├── sponsorEmblems.ts   # Inline SVG sample emblems
-│       ├── yachtGeometry.ts    # Public facade for buildComplexYacht & texture factories
-│       └── yacht/              # Modular 3D naval architecture & ocean engine
-│           ├── types.ts        # Shared types (YachtModelId, SailTriangleUV, etc.)
-│           ├── kit.ts          # YachtKit disposable tracker & shared PBR materials
-│           ├── hull.ts         # Parametric hull, watertight end-caps, deck, waterline
-│           ├── hullParts.ts    # Outer skin (cutaway-ready), liner, frames, 4 bulkheads, sole
-│           ├── interiorParts.ts# Furnished V-berth, head, saloon, water tanks, galley, chart/SSB, diesel
-│           ├── deckParts.ts    # Cockpit, benches, bulwarks/toerail, cabin, ports, dodger
-│           ├── hardwareParts.ts# Winches with drum wraps, tracks, organizers, clutches, lifebuoy, liferaft
-│           ├── rigParts.ts     # Masts, rigging, rudder, prop, tiller/wheel, backstay ensign, multi-leg sheets
-│           ├── sails.ts        # AnimatedSail + isotropic 1:1 planar UV projection
-│           ├── textures.ts     # Procedural teak, laminate, hull, 2048px main & genoa textures
-│           ├── ocean.ts        # Gerstner OceanWaveField, WebGL2 ocean/sky shaders, SEA_MOODS
-│           ├── boatMotion.ts   # Wave-sampled buoyancy, heel, pitch, roll, yaw & bow impact
-│           └── spray.ts        # Bow spray particle emitter
-├── CLAUDE.md                   # Compact Claude Code repo guide
-├── GEMINI.md                   # Comprehensive LLM/AI engineering handoff guide
-└── README.md                   # This file
-```
+The default configuration prepares a message locally and lets the visitor copy it or save it and contact the skipper via his published Instagram profile. The website identifies this step before collecting details. No submitted or paid confirmation appears without a provider response.
+
+The Vite development and preview servers run the same request handler as the Vercel function at `/api/campaign`. Set server variables in the process environment locally, or in the correct Vercel environment for deployment. Keep credentials outside Git and client-visible Vite variables.
+
+| Server variable | Purpose |
+| --- | --- |
+| `CAMPAIGN_EMAIL` | Approved public contact and recipient of enquiries |
+| `CAMPAIGN_FROM` | Verified sender for the Resend account |
+| `RESEND_API_KEY` | Server-side Resend key |
+| `CAMPAIGN_RECIPIENT` | Confirmed recipient entity or individual displayed to contributors |
+| `CAMPAIGN_PRIVACY_URL` | Published HTTPS privacy information for these forms |
+| `STRIPE_SECRET_KEY` | Use a test key first. Hosted checkout handles card details. |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret specific to this host and mode |
+| `ENABLE_LIVE_DONATIONS` | Set to `true` only for an authorised live checkout after testing |
+| `CAMPAIGN_VERIFIED_EUR` | Optional reconciled cash total in whole euros. Omit to hide the total. |
+
+Configure Stripe to send `checkout.session.completed` and `checkout.session.async_payment_succeeded` to the chosen host's `/api/campaign` and enable payment confirmations for customers in the Stripe dashboard. Give each host its own webhook endpoint and signing secret. Before launch verify that test mode, cancellation, delayed confirmation, webhook retry, payment notifications and incoming enquiries work with the real provider accounts. Reconcile receipts in Stripe. The website keeps no independent payments ledger. Review the recipient, account ownership, privacy text, refunds, and project terms before taking contributions. No tax treatment is promised.
+
+See [Stripe checkout fulfilment](https://docs.stripe.com/checkout/fulfillment), [webhook verification](https://docs.stripe.com/webhooks/signature) and [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys).
+
+## Release checklist
+
+Verify the full proposal and brief for all languages, review the sponsor supplement and artwork against the current race rules, and confirm the candidate vessel, commercial terms, cost schedule and any public-sector commitments with the skipper. Keep the preview domains DNS-only and mapped to their own comparison deployments. Update the public website URLs, QR codes, social previews and indexing policy together before any future change to the original domains.

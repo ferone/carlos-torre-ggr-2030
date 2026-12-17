@@ -34,7 +34,7 @@ export class SprayParticles {
   private cursor = 0;
   private alive = 0;
 
-  constructor(count = 520) {
+  constructor(count = 520, private readonly random = Math.random) {
     this.count = count;
     this.pos = new Float32Array(count * 3);
     this.col = new Float32Array(count * 4);
@@ -52,7 +52,7 @@ export class SprayParticles {
     this.geometry.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     this.texture = createSoftDotTexture();
     this.material = new THREE.PointsMaterial({
-      size: 0.17,
+      size: 0.115,
       map: this.texture,
       vertexColors: true,
       transparent: true,
@@ -67,14 +67,14 @@ export class SprayParticles {
   emit(origin: THREE.Vector3, velocity: THREE.Vector3, jitter: number): void {
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % this.count;
-    const r = () => (Math.random() * 2 - 1) * jitter;
+    const r = () => (this.random() * 2 - 1) * jitter;
     this.pos[i * 3] = origin.x + r() * 0.15;
-    this.pos[i * 3 + 1] = origin.y + Math.random() * 0.1;
+    this.pos[i * 3 + 1] = origin.y + this.random() * 0.1;
     this.pos[i * 3 + 2] = origin.z + r() * 0.15;
     this.vel[i * 3] = velocity.x + r();
     this.vel[i * 3 + 1] = velocity.y + r() * 0.8;
     this.vel[i * 3 + 2] = velocity.z + r();
-    const l = 0.9 + Math.random() * 0.9;
+    const l = 0.9 + this.random() * 0.9;
     this.life[i] = l;
     this.maxLife[i] = l;
   }

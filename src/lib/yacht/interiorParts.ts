@@ -311,7 +311,7 @@ export function buildFurnishedInterior(
   const cp = cockpitBounds(model);
   const cockpitAftX = (cp.u0 - 0.5) * L;
   const cabinAftX = lay.cabinAftX;
-  const mastX = model === 'cape-george-36' ? 0.55 : 0.9;
+  const mastX = hullDims(model).mastX;
   const soleY = CABIN_SOLE_Y;
 
   // Dedicated warm interior PBR materials (tracked by YachtKit for leak-free disposal)
@@ -1053,6 +1053,9 @@ export function buildFurnishedInterior(
     const wallEndX = bh1X - 0.012; // seals flush against aft face of the 3-door cabin bulkhead
     const bedFwdX = cabinAftX + 0.04; // leaves a full-standing-height entry vestibule behind each tall aft cabin door!
     const wallZ = 0.38;
+    const quarter = new THREE.Group();
+    quarter.name = 'starboard-quarter';
+    parent.add(quarter);
     if (wallEndX - qb0 > 0.5) {
       // Longitudinal plywood/insulated separation bulkheads on both sides of the central engine & fuel tank bay
       ([-1, 1] as const).forEach((sg) => {
@@ -1093,13 +1096,14 @@ export function buildFurnishedInterior(
         const wallGeom = new THREE.BufferGeometry();
         wallGeom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
         wallGeom.computeVertexNormals();
-        kit.mesh(kit.geom(wallGeom), mats.plywood, parent);
+        kit.mesh(kit.geom(wallGeom), mats.plywood, sg === 1 ? quarter : parent);
       });
 
       // Port & Starboard Aft Single-Bed Compartments (one single hull-conforming bed on EACH side of the engine room,
       // accessed upright through the full-height standing entry vestibule behind each side door!)
       (['port', 'stbd'] as const).forEach((side) => {
         const sg = side === 'stbd' ? 1 : -1;
+        const compartment = sg === 1 ? quarter : parent;
         const bedInnerZ = wallZ + 0.016;
         const bedBaseY = soleY + 0.16;
         const qbBase = buildHullLoftedSolid(
@@ -1114,7 +1118,7 @@ export function buildFurnishedInterior(
           10,
           2
         );
-        if (qbBase) kit.mesh(qbBase, mats.plywood, parent);
+        if (qbBase) kit.mesh(qbBase, mats.plywood, compartment);
         const qbCush = buildHullLoftedSolid(
           kit,
           side,
@@ -1127,14 +1131,14 @@ export function buildFurnishedInterior(
           10,
           2
         );
-        if (qbCush) kit.mesh(qbCush, navyCushion, parent);
+        if (qbCush) kit.mesh(qbCush, navyCushion, compartment);
 
         // Crisp pillow at the forward head of each single aft bed (accessible upright through its tall aft cabin door!)
         const pilX = bedFwdX - 0.22;
         const pilOutZ = safeInnerZ(model, pilX, bedBaseY + 0.18, 0.09);
         const pilW = Math.min(0.32, Math.max(0.16, pilOutZ - bedInnerZ - 0.06));
         if (pilW > 0.15) {
-          const pil = kit.mesh(kit.geom(new THREE.BoxGeometry(0.24, 0.07, pilW)), creamPillow, parent);
+          const pil = kit.mesh(kit.geom(new THREE.BoxGeometry(0.24, 0.07, pilW)), creamPillow, compartment);
           pil.position.set(pilX, bedBaseY + 0.165, sg * (bedInnerZ + 0.04 + pilW * 0.5));
         }
       });

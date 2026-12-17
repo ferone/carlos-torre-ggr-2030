@@ -14,26 +14,42 @@ export function createTeakDeckTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#9D6E42';
   ctx.fillRect(0, 0, 512, 512);
 
-  const planks = 26;
+  const planks = 32;
   const plankH = 512 / planks;
   for (let i = 0; i < planks; i++) {
     const shade = ((i * 7) % 5) * 5 - 10;
-    ctx.fillStyle = `rgb(${154 + shade}, ${107 + shade}, ${65 + Math.floor(shade * 0.6)})`;
-    ctx.fillRect(0, i * plankH + 1.5, 512, plankH - 3);
-    ctx.fillStyle = '#1D120B';
-    ctx.fillRect(0, i * plankH, 512, 2);
+    ctx.fillStyle = `rgb(${171 + shade}, ${128 + shade}, ${87 + Math.floor(shade * 0.6)})`;
+    ctx.fillRect(0, i * plankH + .45, 512, plankH - .9);
+    ctx.fillStyle = '#382A20';
+    ctx.fillRect(0, i * plankH, 512, 1.1);
   }
 
-  // Subtle wood fiber grain
-  ctx.fillStyle = 'rgba(35, 20, 10, 0.08)';
-  for (let y = 0; y < 512; y += 4) {
-    ctx.fillRect((y * 19) % 512, y, 42, 1);
+  // Grain, caulk joints and aligned wooden plugs. The grain is seeded to
+  // keep it still between render passes and between assembly film frames.
+  let seed = 193;
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i=0; i<planks; i++) {
+    const join = Math.round(((i*197+38)%480)+16);
+    ctx.fillStyle = '#49382d';
+    ctx.fillRect(join, i*plankH, 1.15, plankH);
+    for(const dx of [-5,5]) for(const dy of [4,12]) {
+      ctx.beginPath(); ctx.arc(join+dx, i*plankH+dy,1.3,0,Math.PI*2); ctx.fill();
+    }
+    for (let j=0; j<150; j++) {
+      const x=rand()*512, y=(i+rand())*plankH;
+      ctx.strokeStyle=rand()<.49?'rgba(75,35,9,.16)':'rgba(255,230,177,.17)';
+      ctx.lineWidth=.25+rand()*.45;
+      ctx.beginPath(); ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x+28,y+rand()-.5,x+15+rand()*96,y+rand()-.5);
+      ctx.stroke();
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3.2, 1.6);
+  tex.repeat.set(1, 1.6);
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -286,7 +302,19 @@ export function createHullBrandingTexture(
 
   // 5. Bold Ocean-Racing Title Hull Livery (~40% of hull length = ~4.4m on 36ft yacht)
   const label = (brandName.trim() || defaultLabel).toUpperCase().slice(0, 22);
-  const centerX = W * 0.56;
+  if (options.layout === 'race') {
+    // Conservative name strip below the gunwale. The unmarked forward
+    // quarter and working jib are reserved for the organiser.
+    ctx.font = 'bold 17px Arial';
+    ctx.fillStyle = hullHex.toLowerCase() === '#f4f1ea' ? '#111' : '#fff';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, W * .5, 25, W * .38);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+  const centerX = W * 0.5;
   const bandCenterY = Math.round(COVE_Y + (WATERLINE_Y - COVE_Y) * 0.42); // ~139 px
 
   ctx.save();
@@ -315,7 +343,7 @@ export function createHullBrandingTexture(
 
     if (options.showNameWithLogo) {
       const totalGap = 32;
-      ctx.font = '800 84px "Plus Jakarta Sans", Arial, sans-serif';
+      ctx.font = '800 84px "Manrope Variable", Arial, sans-serif';
       const textW = Math.min(640, ctx.measureText(label).width);
       const lockupLeft = -(drawW + totalGap + textW) * 0.5;
 
@@ -325,23 +353,23 @@ export function createHullBrandingTexture(
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#F4F1EA';
-      ctx.fillText(label, textX, -18);
+      ctx.fillText(label, textX, -18, textW);
 
       ctx.fillStyle = coveHex;
-      ctx.font = '700 28px "JetBrains Mono", monospace';
+      ctx.font = '700 28px "IBM Plex Mono", monospace';
       ctx.fillText(hullSubtitleShort, textX, 38);
     } else {
       ctx.drawImage(logoCanvas, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
     }
   } else {
     ctx.fillStyle = '#F4F1EA';
-    ctx.font = '800 88px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.font = '800 88px "Manrope Variable", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 0, -18);
+    ctx.fillText(label, 0, -18, 820);
 
     ctx.fillStyle = coveHex;
-    ctx.font = '700 28px "JetBrains Mono", monospace';
+    ctx.font = '700 28px "IBM Plex Mono", monospace';
     ctx.fillText(hullSubtitleLong, 0, 38);
   }
   ctx.restore();
@@ -408,7 +436,7 @@ function layoutSailTitleLines(
   }
 
   for (let sz = maxFontPx; sz >= minFontPx; sz -= 3) {
-    ctx.font = `800 ${sz}px "Plus Jakarta Sans", "Inter", Arial, sans-serif`;
+    ctx.font = `800 ${sz}px "Manrope Variable", "Inter", Arial, sans-serif`;
     const tr = sz * trackingRatio;
     const fitsAll = candidateLines.every((ln) => measureSpacedText(ctx, ln, tr) <= maxWidth);
     if (fitsAll) {
@@ -416,7 +444,7 @@ function layoutSailTitleLines(
     }
   }
 
-  ctx.font = `800 ${minFontPx}px "Plus Jakarta Sans", "Inter", Arial, sans-serif`;
+  ctx.font = `800 ${minFontPx}px "Manrope Variable", "Inter", Arial, sans-serif`;
   return { lines: candidateLines, fontSize: minFontPx, tracking: minFontPx * (trackingRatio * 0.75) };
 }
 
@@ -600,6 +628,30 @@ export function createSailBrandingTexture(
   // Undistorted, Wide-Spaced Sail Branding Inside Wide Lower-Mid Triangle Belly
   const label = (brandName.trim() || defaultLabel).toUpperCase().slice(0, 24);
   const sailH = footY - topY;
+  if (options.layout === 'race') {
+    // One small panel on both sides. Sized from the 86% UV span using
+    // the largest main luff; artwork stays inside 2.5 by 1.2 metres.
+    const cy = topY + sailH * .53;
+    const [left,right] = sailRowSpanAtY(triUV,S,cy) ?? [S*.45,S*.55];
+    const cx=(left+right)/2;
+    const width=Math.min(286, (right-left)*.74);
+    const withText = !logoImg || options.showNameWithLogo;
+    if (logoImg) {
+      const k=Math.min(1,options.scale);
+      const ratio=logoImg.naturalWidth/Math.max(1,logoImg.naturalHeight);
+      const h=Math.min(withText ? 82 : 134, width / ratio)*k;
+      const logo=getTintedLogoCanvas(logoImg,options.sailTone==='navy'?'#081424':null,h*ratio*3,h*3);
+      ctx.drawImage(logo,cx-h*ratio/2,cy-h/2-(withText?24:0),h*ratio,h);
+    }
+    if(withText){
+      ctx.fillStyle='#102739'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.font = '800 '+(logoImg ? 31 : 48)+'px "Manrope Variable", Arial';
+      ctx.fillText(label,cx,cy+(logoImg?46:0),width);
+    }
+    const tex=new THREE.CanvasTexture(canvas);
+    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=8;
+    return tex;
+  }
   const emblemY = topY + sailH * 0.555;
   const textZoneY = topY + sailH * 0.725;
 
@@ -637,7 +689,7 @@ export function createSailBrandingTexture(
 
     if (options.showNameWithLogo) {
       const layout = layoutSailTitleLines(ctx, label, safeTextW, 70, 36, 0.19);
-      ctx.font = `800 ${layout.fontSize}px "Plus Jakarta Sans", "Inter", Arial, sans-serif`;
+      ctx.font = `800 ${layout.fontSize}px "Manrope Variable", "Inter", Arial, sans-serif`;
       ctx.fillStyle = '#071324';
       ctx.strokeStyle = 'rgba(248, 244, 236, 0.8)';
       ctx.lineWidth = 6;
@@ -656,7 +708,7 @@ export function createSailBrandingTexture(
       ctx.fillRect(safeTextCX - ruleW * 0.5, ruleY, ruleW, 7);
 
       ctx.fillStyle = '#1E293B';
-      ctx.font = '700 26px "JetBrains Mono", monospace';
+      ctx.font = '700 26px "IBM Plex Mono", monospace';
       drawSpacedText(ctx, subtitle, safeTextCX, ruleY + 34, 6);
     }
   } else {
@@ -666,7 +718,7 @@ export function createSailBrandingTexture(
     const midW = (spanMid[1] - spanMid[0]) * 0.78;
     const layout = layoutSailTitleLines(ctx, label, midW, 78, 40, 0.19);
 
-    ctx.font = `800 ${layout.fontSize}px "Plus Jakarta Sans", "Inter", Arial, sans-serif`;
+    ctx.font = `800 ${layout.fontSize}px "Manrope Variable", "Inter", Arial, sans-serif`;
     ctx.fillStyle = '#071324';
     ctx.strokeStyle = 'rgba(248, 244, 236, 0.8)';
     ctx.lineWidth = 6;
@@ -684,7 +736,7 @@ export function createSailBrandingTexture(
     ctx.fillRect(midCX - ruleW * 0.5, ruleY, ruleW, 8);
 
     ctx.fillStyle = '#1E293B';
-    ctx.font = '700 28px "JetBrains Mono", monospace';
+    ctx.font = '700 28px "IBM Plex Mono", monospace';
     drawSpacedText(ctx, subtitle, midCX, ruleY + 38, 6);
   }
   ctx.restore();

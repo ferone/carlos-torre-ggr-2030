@@ -84,9 +84,11 @@ export class BoatMotion {
       stepSpring(this.roll, targetRoll, (2 * Math.PI) / 3.4, 0.32, h);
     }
 
-    st.heave = this.heave.x;
-    st.pitch = this.pitch.x;
-    st.roll = this.roll.x;
+    // The displaced volume follows the local waterplane. Limit separation
+    // caused by the lagging spring on steep, short waves.
+    st.heave = targetHeave + .13 * Math.tanh((this.heave.x-targetHeave)*3.2);
+    st.pitch = targetPitch + .052 * Math.tanh((this.pitch.x-targetPitch)*11);
+    st.roll = targetRoll * .30 + this.roll.x * .70;
 
     const g = 0.55 * Math.sin(time * 0.21) + 0.3 * Math.sin(time * 0.57 + 1.3) + 0.15 * Math.sin(time * 1.31 + 0.4);
     st.gust = 1 + gustAmount * g;

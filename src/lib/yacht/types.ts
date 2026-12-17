@@ -1,6 +1,7 @@
 export type YachtModelId = 'cape-george-36' | 'endurance-35';
 
 export interface LogoRenderOptions {
+  layout: 'race' | 'concept';
   scale: number;
   hullTone: 'white' | 'original';
   sailTone: 'original' | 'navy';
@@ -19,6 +20,7 @@ export interface SailBrandingMeta {
 }
 
 export const DEFAULT_LOGO_OPTIONS: LogoRenderOptions = {
+  layout: 'race',
   scale: 1.0,
   hullTone: 'original',
   sailTone: 'original',
