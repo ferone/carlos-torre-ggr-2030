@@ -14,6 +14,10 @@ try {
     const p = await b.newPage({ viewport: { width: 1440, height: 910 }, deviceScaleFactor: 1.5 });
     p.setDefaultTimeout(25000);
     const errors = [];
+    const films = [];
+    p.on('request', (r) => {
+      if (new URL(r.url()).pathname.endsWith('.mp4')) films.push(r.url());
+    });
     p.on('pageerror', (e) => errors.push(String(e)));
     p.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text().slice(0, 200));
@@ -85,6 +89,7 @@ try {
     await p.waitForTimeout(650);
     await canvas.dblclick({ position: { x: 745, y: 402 } });
     await p.waitForTimeout(500);
+    assert.deepEqual(films, [], 'Studio links and yacht changes must not load a movie behind the viewer');
     await p.locator('.view-buttons button').last().click();
     await p.locator('.studio-grid').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
     for (const i of [0, 1, 0]) await p.locator('.studio .split-heading button').nth(i).click();
@@ -103,7 +108,9 @@ try {
     await p.waitForTimeout(410);
     assert.ok(!pause.equals(await capture()), 'Camera must still move while motion is paused');
     for (const [i, ext] of ['png', 'pdf'].entries()) {
-      const fileReady = p.waitForEvent('download');
+      const fileReady = p.waitForEvent('download', {
+        timeout: ext === 'pdf' && host.startsWith('https:') ? 60000 : 25000,
+      });
       await p.locator('.studio-exports button').nth(i).click();
       const f = await fileReady;
       const path = dir + '/' + label + '.' + ext;

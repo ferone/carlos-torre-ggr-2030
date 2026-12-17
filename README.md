@@ -29,6 +29,7 @@ pnpm dev:euskadi
 | `pnpm benchmark original ultra eco --cpu4` | Compare orbit rates under Chrome main-thread throttling |
 | `pnpm benchmark original auto --software` | Compare the original with Auto under forced SwiftShader |
 | `pnpm dossiers` | Render all four print editions, briefs and cover thumbnails |
+| `uv run scripts/check-dossiers.py` | Optional print preflight on the exported files, including page sizes, text margins, fonts, links and QR decoding in greyscale |
 | `pnpm film` or `pnpm film --ketch` | Render all three versions of each assembly film and the chapter stills |
 | `pnpm film --stills` or `pnpm film --stills --ketch` | Render stills for the dossier |
 
