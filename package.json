@@ -8,11 +8,17 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "node --test scripts/campaign.test.mjs && node scripts/check-hulls.mjs",
+    "test:studio": "node scripts/studio.test.mjs",
+    "test:film": "node scripts/film.test.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "meeting": "node scripts/meeting.mjs",
+    "test:meeting": "node scripts/meeting.test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "dossiers": "node scripts/render-dossiers.mjs",
     "film": "node scripts/render-film.mjs",
     "dev:euskadi": "vite --mode euskadi --port 5174 --strictPort",
-    "dev:international": "vite --mode international --port 5173 --strictPort"
+    "dev:international": "vite --mode international --port 5173 --strictPort",
+    "compare": "vite scripts/compare --host localhost --port 5175 --strictPort --open"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

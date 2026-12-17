@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Carlos Torre · Golden Globe Race 2030</title>
+    <link rel="icon" href="media/favicon.svg" />
+    <link rel="stylesheet" href="meeting.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="media/favicon.svg" alt="" width="44" height="42" /><span
+          >Carlos Torre <small>GGR 2030</small></span
+        >
+      </div>
+      <nav>
+        <a id="proposal" target="_blank" rel="noopener"></a>
+        <select id="edition" aria-label="Edición">
+          <option value="euskadi-es" lang="es">Euskadi · Castellano</option>
+          <option value="euskadi-eu" lang="eu">Euskadi · Euskara</option>
+          <option value="euskadi-en" lang="en">Euskadi · English</option>
+          <option value="international-en" lang="en">International · English</option>
+        </select>
+        <button id="expand" aria-label="Pantalla completa">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            width="21"
+            aria-hidden="true"
+          >
+            <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+    <main></main>
+    <footer>
+      <div id="number" aria-live="polite"></div>
+      <div id="chapters"></div>
+      <button id="prev" aria-label="Anterior">←</button>
+      <button id="next" aria-label="Siguiente">→</button>
+    </footer>
+    <script src="editions.js"></script>
+    <script src="show.js"></script>
+  </body>
+</html>

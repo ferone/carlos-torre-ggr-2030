@@ -53,27 +53,56 @@ function addWinch(
   parent: THREE.Object3D,
   pos: THREE.Vector3,
   size = 1,
-  wrapMat?: THREE.Material
+  wrapMat?: THREE.Material,
 ): THREE.Vector3 {
   const g = new THREE.Group();
   g.position.copy(pos);
-  const base = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.1 * size, 0.115 * size, 0.04, 20)), kit.mats.bronze, g);
-  base.position.y = 0.02;
-  const drumCenterY = 0.04 + 0.065 * size;
-  const drum = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.075 * size, 0.088 * size, 0.13 * size, 20)), kit.mats.bronze, g);
-  drum.position.y = drumCenterY;
-  const top = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.06 * size, 0.07 * size, 0.035, 20)), kit.mats.stainless, g);
-  top.position.y = 0.04 + 0.13 * size + 0.017;
-
+  const { bronze, stainless, black } = kit.mats;
+  const drumCenterY = 0.103 * size;
+  // Turned bronze waisted drum with stainless self-tailing jaws and socket.
+  const profile = [
+    [0, 0],
+    [0.111, 0],
+    [0.115, 0.005],
+    [0.115, 0.018],
+    [0.107, 0.023],
+    [0.1, 0.032],
+    [0.103, 0.04],
+    [0.098, 0.046],
+    [0.084, 0.053],
+    [0.078, 0.063],
+    [0.076, 0.09],
+    [0.076, 0.127],
+    [0.081, 0.147],
+    [0.091, 0.153],
+    [0.09, 0.16],
+    [0, 0.16],
+  ].map(([x, y]) => new THREE.Vector2(x * size, y * size));
+  kit.mesh(kit.geom(new THREE.LatheGeometry(profile, 32)), bronze, g);
+  const lip = (r: number, h: number, y: number, material: THREE.Material, segments = 32) => {
+    const disk = kit.mesh(
+      kit.geom(new THREE.CylinderGeometry(r * size, r * size, h * size, segments)),
+      material,
+      g,
+      false,
+    );
+    disk.position.y = size * y;
+    return disk;
+  };
+  lip(0.094, 0.011, 0.164, stainless);
+  lip(0.069, 0.019, 0.177, black);
+  lip(0.092, 0.012, 0.19, stainless);
+  lip(0.064, 0.009, 0.199, bronze);
+  lip(0.022, 0.003, 0.204, black, 8);
+  kit.box(0.094 * size, 0.009 * size, 0.025 * size, stainless, g, 0.081 * size, 0.205 * size, 0);
+  kit.box(0.013 * size, 0.044 * size, 0.025 * size, stainless, g, 0.116 * size, 0.186 * size, 0);
   if (wrapMat) {
-    const wrapR = 0.084 * size;
-    const tubeR = 0.0085 * Math.max(0.85, size);
-    const wrapGeom = kit.geom(new THREE.TorusGeometry(wrapR, tubeR, 7, 22));
-    wrapGeom.rotateX(Math.PI / 2);
-    [-0.024 * size, 0, 0.024 * size].forEach((dy) => {
-      const wrap = kit.mesh(wrapGeom, wrapMat, g, false);
-      wrap.position.y = drumCenterY + dy;
+    const points = Array.from({ length: 38 }, (_, k) => {
+      const t = k / 37,
+        a = 6 * Math.PI * t;
+      return v3(0.085 * size * Math.cos(a), (0.071 + t * 0.059) * size, 0.085 * size * Math.sin(a));
     });
+    kit.tube(points, 0.0085 * size, wrapMat, g, 76, 6);
   }
 
   parent.add(g);
@@ -84,8 +113,20 @@ function addCleat(kit: YachtKit, parent: THREE.Object3D, pos: THREE.Vector3, yaw
   const g = new THREE.Group();
   g.position.copy(pos);
   g.rotation.y = yaw;
-  kit.box(0.08, 0.05, 0.045, kit.mats.bronze, g, 0, 0.025, 0);
-  kit.box(0.24, 0.028, 0.04, kit.mats.bronze, g, 0, 0.06, 0);
+  kit.box(0.155, 0.012, 0.052, kit.mats.bronze, g, 0, 0.006, 0);
+  for (const sign of [-1, 1]) {
+    const x = 0.044 * sign;
+    kit.rod(v3(x, 0.01, 0), v3(x, 0.06, 0), 0.017, kit.mats.bronze, g);
+    kit.rod(v3(0.066 * sign, 0.011, 0), v3(0.066 * sign, 0.016, 0), 0.006, kit.mats.stainless, g);
+  }
+  kit.tube(
+    [v3(-0.117, 0.076, 0), v3(-0.048, 0.06, 0), v3(0.048, 0.06, 0), v3(0.117, 0.076, 0)],
+    0.015,
+    kit.mats.bronze,
+    g,
+    12,
+    8,
+  );
   parent.add(g);
 }
 
@@ -102,17 +143,53 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   const secondaryX = lay.cockpitAftX + 0.45;
   const winchZAbs = coamZ + 0.13;
 
-  const primaryStbd = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, winchZAbs), winchZAbs), 1.1, mats.ropeRed);
-  const primaryPort = addWinch(kit, hw, v3(primaryX, deckAt(primaryX, -winchZAbs), -winchZAbs), 1.1, mats.ropeRed);
-  const secondaryStbd = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, winchZAbs), winchZAbs), 0.9, mats.rope);
-  const secondaryPort = addWinch(kit, hw, v3(secondaryX, deckAt(secondaryX, -winchZAbs), -winchZAbs), 0.9, mats.rope);
+  const primaryStbd = addWinch(
+    kit,
+    hw,
+    v3(primaryX, deckAt(primaryX, winchZAbs), winchZAbs),
+    1.1,
+    mats.ropeRed,
+  );
+  const primaryPort = addWinch(
+    kit,
+    hw,
+    v3(primaryX, deckAt(primaryX, -winchZAbs), -winchZAbs),
+    1.1,
+    mats.ropeRed,
+  );
+  const secondaryStbd = addWinch(
+    kit,
+    hw,
+    v3(secondaryX, deckAt(secondaryX, winchZAbs), winchZAbs),
+    0.9,
+    mats.rope,
+  );
+  const secondaryPort = addWinch(
+    kit,
+    hw,
+    v3(secondaryX, deckAt(secondaryX, -winchZAbs), -winchZAbs),
+    0.9,
+    mats.rope,
+  );
 
   // Coachroof winches, rope clutches & deck organizers positioned strictly FORWARD of the dodger front window
   // and strictly OUTBOARD of the z = ±0.50 teak grab rails for collision-free halyard & mainsheet routing.
   const coachWinchX = lay.cabinAftX + 0.38;
   const coachWinchZ = 0.66;
-  const coachStbd = addWinch(kit, hw, v3(coachWinchX, lay.roofAt(coachWinchX, coachWinchZ), coachWinchZ), 0.7, mats.rope);
-  const coachPort = addWinch(kit, hw, v3(coachWinchX, lay.roofAt(coachWinchX, -coachWinchZ), -coachWinchZ), 0.7, mats.rope);
+  const coachStbd = addWinch(
+    kit,
+    hw,
+    v3(coachWinchX, lay.roofAt(coachWinchX, coachWinchZ), coachWinchZ),
+    0.7,
+    mats.rope,
+  );
+  const coachPort = addWinch(
+    kit,
+    hw,
+    v3(coachWinchX, lay.roofAt(coachWinchX, -coachWinchZ), -coachWinchZ),
+    0.7,
+    mats.rope,
+  );
 
   const orgX = lay.cabinAftX + 1.24;
   const orgZ = 0.66;
@@ -164,8 +241,35 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     const y = deckAt(x, 0);
     const pod = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 18)), mats.black, hw);
     pod.position.set(x, y + 0.06, 0);
-    const dome = kit.mesh(kit.geom(new THREE.SphereGeometry(0.075, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), mats.glass, hw, false);
+    const dome = kit.mesh(
+      kit.geom(new THREE.SphereGeometry(0.075, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+      mats.glass,
+      hw,
+      false,
+    );
     dome.position.set(x, y + 0.12, 0);
+    const rim = kit.mesh(kit.geom(new THREE.TorusGeometry(0.074, 0.006, 6, 36)), mats.bronze, hw, false);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(x, y + 0.122, 0);
+    const face = kit.mesh(kit.geom(new THREE.TorusGeometry(0.061, 0.002, 5, 32)), mats.stainless, hw, false);
+    face.rotation.x = Math.PI / 2;
+    face.position.set(x, y + 0.165, 0);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 8) * Math.PI;
+      const r = 0.057,
+        mark = kit.box(
+          0.003,
+          0.014,
+          0.003,
+          i === 0 ? mats.ropeRed : mats.rope,
+          hw,
+          x + r * Math.cos(a),
+          y + 0.169,
+          r * Math.sin(a),
+        );
+      mark.castShadow = false;
+      mark.receiveShadow = false;
+    }
   }
 
   // ── Mooring cleats, sampson post, windlass ──
@@ -178,7 +282,13 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   });
   const sampsonX = L / 2 - 0.8;
   kit.box(0.14, 0.34, 0.14, mats.teak, hw, sampsonX, deckAt(sampsonX, 0) + 0.17, 0);
-  kit.rod(v3(sampsonX, deckAt(sampsonX, 0) + 0.26, -0.14), v3(sampsonX, deckAt(sampsonX, 0) + 0.26, 0.14), 0.018, mats.bronze, hw);
+  kit.rod(
+    v3(sampsonX, deckAt(sampsonX, 0) + 0.26, -0.14),
+    v3(sampsonX, deckAt(sampsonX, 0) + 0.26, 0.14),
+    0.018,
+    mats.bronze,
+    hw,
+  );
   const windlassX = L / 2 - 1.75;
   const wy = deckAt(windlassX, 0);
   kit.box(0.26, 0.16, 0.2, mats.bronze, hw, windlassX, wy + 0.08, 0);
@@ -217,7 +327,15 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     }
   });
   kit.tube(pulpitPts, 0.016, mats.stainless, hw, 64, 8);
-  legs.forEach((p) => kit.rod(v3(p.x, deckAt(p.x, p.z), p.z), v3(p.x, deckAt(p.x, p.z) + railH, p.z), 0.014, mats.stainless, hw));
+  legs.forEach((p) =>
+    kit.rod(
+      v3(p.x, deckAt(p.x, p.z), p.z),
+      v3(p.x, deckAt(p.x, p.z) + railH, p.z),
+      0.014,
+      mats.stainless,
+      hw,
+    ),
+  );
 
   const pushPts: THREE.Vector3[] = [];
   const pushLegs: THREE.Vector3[] = [];
@@ -234,7 +352,15 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     }
   });
   kit.tube(pushPts, 0.016, mats.stainless, hw, 64, 8);
-  pushLegs.forEach((p) => kit.rod(v3(p.x, deckAt(p.x, p.z), p.z), v3(p.x, deckAt(p.x, p.z) + railH, p.z), 0.014, mats.stainless, hw));
+  pushLegs.forEach((p) =>
+    kit.rod(
+      v3(p.x, deckAt(p.x, p.z), p.z),
+      v3(p.x, deckAt(p.x, p.z) + railH, p.z),
+      0.014,
+      mats.stainless,
+      hw,
+    ),
+  );
 
   // Stanchions + double lifelines between pushpit and pulpit
   const stanchionUs = [0.2, 0.32, 0.44, 0.56, 0.68, 0.79];
@@ -312,7 +438,15 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   const travellerX = model === 'cape-george-36' ? lay.cockpitAftX - 0.12 : lay.cockpitAftX - 0.06;
   const tz = Math.min(0.62, sheerHalfWidthAt(model, travellerX) - 0.12);
   const travellerY = deckAt(travellerX, 0) + (model === 'cape-george-36' ? 0.32 : 0.22);
-  ([1, -1] as const).forEach((s) => kit.rod(v3(travellerX, deckAt(travellerX, s * tz), s * tz), v3(travellerX, travellerY, s * tz), 0.016, mats.stainless, hw));
+  ([1, -1] as const).forEach((s) =>
+    kit.rod(
+      v3(travellerX, deckAt(travellerX, s * tz), s * tz),
+      v3(travellerX, travellerY, s * tz),
+      0.016,
+      mats.stainless,
+      hw,
+    ),
+  );
   kit.rod(v3(travellerX, travellerY, -tz), v3(travellerX, travellerY, tz), 0.02, mats.stainless, hw);
 
   // ── Nav lights: bi-colour on the pulpit, stern light on the pushpit ──
@@ -330,7 +464,7 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
   // ── Genoa (outer side-deck) & Staysail (inner coachroof-edge) bronze sheet tracks + sliding sheave cars ──
   const yankeeTrackX = -0.62;
   const yankeeTrackZ = sheerHalfWidthAt(model, yankeeTrackX) - 0.14;
-  const staysailTrackX = (hullDims(model).mastX) + 0.06;
+  const staysailTrackX = hullDims(model).mastX + 0.06;
   const staysailTrackZ = lay.cabinHalfTop - 0.08;
 
   const yankeeTrack: SidePair = {
@@ -342,17 +476,24 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     port: v3(staysailTrackX, lay.roofAt(staysailTrackX, -staysailTrackZ) + 0.06, -staysailTrackZ),
   };
 
-  ([
-    [yankeeTrackX, yankeeTrackZ, 0.78, false],
-    [staysailTrackX, staysailTrackZ, 0.56, true],
-  ] as const).forEach(([tx, tzAbs, len, onRoof]) => {
+  (
+    [
+      [yankeeTrackX, yankeeTrackZ, 0.78, false],
+      [staysailTrackX, staysailTrackZ, 0.56, true],
+    ] as const
+  ).forEach(([tx, tzAbs, len, onRoof]) => {
     ([1, -1] as const).forEach((s) => {
       const ySurf = onRoof ? lay.roofAt(tx, s * tzAbs) : deckAt(tx, s * tzAbs);
       // Bronze T-track bolted to side deck (Yankee) or coachroof edge (Staysail)
       kit.box(len, 0.022, 0.038, mats.bronze, hw, tx, ySurf + 0.011, s * tzAbs);
       // Sliding bronze fairlead car + upright sheave cheek block
       kit.box(0.09, 0.045, 0.055, mats.bronze, hw, tx, ySurf + 0.04, s * tzAbs);
-      const sheave = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 12)), mats.black, hw, false);
+      const sheave = kit.mesh(
+        kit.geom(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 12)),
+        mats.black,
+        hw,
+        false,
+      );
       sheave.rotation.x = Math.PI / 2;
       sheave.position.set(tx, ySurf + 0.06, s * tzAbs);
     });
@@ -360,11 +501,31 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
 
   // Tailing drop points inside the cockpit well + coaming-cap pass points so tails drape cleanly OVER the teak coaming!
   const tailZ = lay.cockpitHalf - 0.14;
+  const aftTail = model === 'cape-george-36' ? secondaryX - 0.08 : lay.cockpitAftX + 0.78;
+  // Flat coils on the cockpit benches, clear of the wheel and the tiller.
+  for (const sign of [-1, 1]) {
+    for (const [x, mat] of [
+      [primaryX - 0.08, mats.ropeRed],
+      [aftTail, mats.rope],
+    ] as const) {
+      const points = Array.from({ length: 64 }, (_, i) => {
+        const t = i / 63,
+          a = t * Math.PI * 9,
+          r = 0.033 + t * 0.071;
+        return v3(
+          x + r * Math.cos(a) * 1.23,
+          lay.benchTopY + 0.012 + 0.008 * t,
+          sign * (tailZ - 0.035 + r * Math.sin(a)),
+        );
+      });
+      kit.tube(points, 0.007, mat, hw, 92, 6);
+    }
+  }
   const cockpitTail = {
     stbdPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, tailZ),
     portPrimary: v3(primaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
-    stbdSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, tailZ),
-    portSecondary: v3(secondaryX - 0.08, lay.benchTopY + 0.03, -tailZ),
+    stbdSecondary: v3(aftTail, lay.benchTopY + 0.03, tailZ),
+    portSecondary: v3(aftTail, lay.benchTopY + 0.03, -tailZ),
   };
   const coamingOver = {
     stbdPrimary: v3(primaryX - 0.04, deckAt(primaryX - 0.04, coamZ) + 0.295, coamZ + 0.015),
@@ -373,6 +534,7 @@ export function buildHardwareAssembly(kit: YachtKit, lay: DeckLayout): HardwareA
     portSecondary: v3(secondaryX - 0.04, deckAt(secondaryX - 0.04, -coamZ) + 0.295, -(coamZ + 0.015)),
   };
 
+  kit.batchStatic(hw);
   return {
     hardwareGroup: hw,
     travellerX,

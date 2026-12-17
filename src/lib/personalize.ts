@@ -1,15 +1,26 @@
 import { PDFDocument } from 'pdf-lib';
-import { pdfPath } from '../data/campaignData';
+import { basque, pdfPath } from '../data/campaignData';
 import { copy, type Lang } from './i18n';
 
 // Page 12 has an exact 178 mm-wide 16:9 window. Privacy by design: the
 // uploaded image and the resulting PDF never leave the browser.
-export async function personalize(lang: Lang, image: string, name: string, boat: string) {
+export async function personalize(
+  lang: Lang,
+  image: string | ArrayBuffer,
+  name: string,
+  boat: string,
+  layout: 'race' | 'concept',
+  mark?: HTMLImageElement,
+) {
   const res = await fetch(pdfPath(lang));
   if (!res.ok) throw Error('Missing publication');
   const doc = await PDFDocument.load(await res.arrayBuffer());
   const page = doc.getPage(11);
+  const cover = doc.getPage(0);
   const mm = page.getWidth() / 210;
+  const t = copy(lang);
+  const target = name.trim();
+  const who = t('Prepared for', 'Propuesta para', 'Proposamena') + ' · ' + target;
   const picture = await doc.embedJpg(image);
   const width = 178 * mm,
     height = (width * 9) / 16;
@@ -23,12 +34,16 @@ export async function personalize(lang: Lang, image: string, name: string, boat:
   ctx.fillStyle = '#122f40';
   ctx.textBaseline = 'middle';
   ctx.font = '700 41px "Manrope Variable", Arial';
+  const caption =
+    layout === 'concept'
+      ? t(
+          'Concept only · Includes placements outside race limits',
+          'Concepto · Incluye ubicaciones fuera del reglamento',
+          'Kontzeptua · Arauditik kanpoko kokapenak ditu',
+        )
+      : t('Race study', 'Propuesta de regata', 'Estropadarako proposamena');
   ctx.fillText(
-    copy(lang)('Prepared for', 'Propuesta para', 'Proposamena') +
-      ' · ' +
-      (name.trim() || 'Carlos Torre') +
-      '   /   ' +
-      boat,
+    caption + '   /   ' + boat + '   /   ' + (target || (basque ? 'Euskadi' : 'Carlos Torre')),
     0,
     60,
     2050,
@@ -39,7 +54,26 @@ export async function personalize(lang: Lang, image: string, name: string, boat:
     width,
     height: 10 * mm,
   });
-  doc.setTitle('Carlos Torre · 2030 · ' + (name.trim() || boat));
+  if (target || mark) {
+    // Leave the live index and page furniture intact in all languages.
+    ctx.clearRect(0, 0, label.width, label.height);
+    ctx.font = '700 54px "Manrope Variable", Arial';
+    ctx.fillStyle = '#175953';
+    ctx.fillText(target ? who : boat, 0, 60, mark ? 1570 : 2060);
+    if (mark) {
+      const ratio = Math.min(450 / mark.naturalWidth, 108 / mark.naturalHeight);
+      const w = mark.naturalWidth * ratio,
+        h = mark.naturalHeight * ratio;
+      ctx.drawImage(mark, label.width - w, 60 - h / 2, w, h);
+    }
+    cover.drawImage(await doc.embedPng(label.toDataURL()), {
+      x: 16 * mm,
+      y: cover.getHeight() - 245.5 * mm,
+      width,
+      height: 10 * mm,
+    });
+  }
+  doc.setTitle('Carlos Torre · 2030 · ' + (target || boat));
   const result = await doc.save();
   return URL.createObjectURL(new Blob([new Uint8Array(result)], { type: 'application/pdf' }));
 }

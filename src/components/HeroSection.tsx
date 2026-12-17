@@ -100,9 +100,10 @@ export function HeroSection({ lang, language, donate, watch }: Props) {
         </div>
       </header>
       <section className="hero" id="top">
-        <div className="hero-art">
+        <picture className="hero-art">
+          <source media="(max-width: 740px)" srcSet="/images/art/atlantic-small.webp" />
           <img fetchPriority="high" src="/images/art/atlantic.webp" alt="" width="1672" height="941" />
-        </div>
+        </picture>
         <div className="wrap hero-inner">
           <div className="hero-copy">
             <div className="eyebrow">

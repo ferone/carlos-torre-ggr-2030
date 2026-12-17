@@ -44,7 +44,8 @@ export function SkipperSection({ lang }: { lang: Lang }) {
             <img
               key={img}
               loading="lazy"
-              src={src}
+              src={img === 'helm' ? '/images/carlos/carlos-helm.webp' : src}
+              fetchPriority="low"
               alt={'Carlos Torre · ' + caption}
               style={{ objectPosition: ['55% 40%', '18% center', '39% center', '81% center'][index] }}
             />
@@ -114,7 +115,7 @@ export function SkipperSection({ lang }: { lang: Lang }) {
           >
             <X />
           </button>
-          <img src={src} alt={caption} />
+          <img loading="lazy" src={src} alt={caption} />
           {controls}
         </dialog>
       </div>
@@ -132,7 +133,7 @@ export function Heritage({ lang }: { lang: Lang }) {
           {t('The Euskadi proposal', 'Propuesta para Euskadi', 'Euskadirako proposamena')}
         </div>
         <h2>
-          {t('Three generations of', 'Tres capítulos de', 'Gure itsas historiaren')}{' '}
+          {t('Three chapters of', 'Tres capítulos de', 'Gure itsas historiaren')}{' '}
           <em>{t('seamanship', 'historia marítima', 'hiru atal')}</em>
         </h2>
         <div className="heritage-grid">
@@ -140,7 +141,7 @@ export function Heritage({ lang }: { lang: Lang }) {
             [
               '1522',
               'Juan Sebastián Elcano',
-              '/images/art/lineage-elcano-victoria.webp',
+              '/images/art/lineage-elcano-victoria-small.webp',
               t(
                 'Elcano and his crew brought Victoria home, completing the first circumnavigation.',
                 'Elcano y su tripulación regresaron a bordo de la Victoria y completaron la primera vuelta al mundo.',
@@ -150,7 +151,7 @@ export function Heritage({ lang }: { lang: Lang }) {
             [
               '1993',
               'José Luis Ugarte',
-              '/images/art/lineage-ugarte-euskadi93.webp',
+              '/images/art/lineage-ugarte-euskadi93-small.webp',
               t(
                 'Ugarte finished sixth in the Vendée Globe aboard Euskadi Europa 93 BBK.',
                 'Ugarte terminó sexto en la Vendée Globe a bordo del Euskadi Europa 93 BBK.',
@@ -160,7 +161,7 @@ export function Heritage({ lang }: { lang: Lang }) {
             [
               '2030',
               'Carlos Torre',
-              '/images/carlos/carlos-arctic-lookout.jpg',
+              '/images/carlos/carlos-arctic-lookout.webp',
               t(
                 'A proposal to connect Basque schools, sailors and boatyards through an ocean campaign.',
                 'Una propuesta para unir a escuelas, navegantes y astilleros vascos en un proyecto oceánico.',

@@ -8,37 +8,45 @@ import { browser } from './chrome.mjs';
 const preview = process.argv.includes('--preview');
 const stills = process.argv.includes('--stills');
 const ketch = process.argv.includes('--ketch');
-const w = preview ? 960 : 1920;
+const w = preview ? 960 : stills ? 2880 : 3840;
 const id = ketch ? 'endurance' : 'george';
 const base = 'public/video/assembly-' + id;
-const master = '.local-work/assembly-' + id + '-master.mp4';
+const master = '.local-work/assembly-' + id + '-4k-master.mp4';
 const transcode = (...args) =>
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { windowsHide: true, stdio: 'inherit' });
 function publish() {
   mkdirSync('public/video', { recursive: true });
-  for (const mobile of [false, true]) {
+  // The UHD stream is offered on request. The scroll film defaults to
+  // a smaller, short-GOP stream that responds to frequent random seeks.
+  for (const [suffix, width, crf, rate, group] of [
+    ['-4k', 3840, 20, 10400, 45],
+    ['', 1920, 20, 3900, 15],
+    ['-small', 1024, 22, 1450, 12],
+  ]) {
+    console.log('Encoding', id, width);
     transcode(
       '-i',
       master,
-      ...(mobile ? ['-vf', 'scale=1024:576'] : []),
+      '-vf',
+      'scale=' + width + ':-2:flags=lanczos',
       '-an',
       '-c:v',
       'libx264',
       '-preset',
-      'slow',
+      width === 3840 ? 'medium' : 'slow',
       '-crf',
-      mobile ? '22' : '21',
+      String(crf),
       '-maxrate',
-      mobile ? '1450k' : '4100k',
+      rate + 'k',
       '-bufsize',
-      mobile ? '2200k' : '6200k',
+      Math.round(rate * 1.5) + 'k',
       '-g',
-      mobile ? '12' : '15',
+      String(group),
       '-pix_fmt',
       'yuv420p',
       '-movflags',
       '+faststart',
-      base + (mobile ? '-small' : '') + '.mp4',
+      base + suffix + '.mp4',
     );
   }
   for (const second of [2, 9, 15, 20, 27, 33]) {
@@ -49,6 +57,8 @@ function publish() {
       master,
       '-frames:v',
       '1',
+      '-vf',
+      'scale=1920:1080:flags=lanczos',
       '-c:v',
       'libwebp',
       '-quality',
@@ -61,7 +71,7 @@ if (process.argv.includes('--encode-only')) {
   publish();
   process.exit(0);
 }
-const fps = 24;
+const fps = 30;
 const server = await createServer({
   configFile: false,
   server: { host: '127.0.0.1', port: 5428, hmr: false, watch: null },
@@ -85,7 +95,7 @@ try {
   );
   await page.goto(server.resolvedUrls.local[0] + 'movie');
   await page.evaluate(
-    async ({ w, ketch }) => {
+    async ({ w, ketch, fps }) => {
       const { createScene } = await import('/src/lib/yacht/scene.ts');
       const { filmShot } = await import('/src/lib/yacht/timeline.ts');
       const { DEFAULT_LOGO_OPTIONS } = await import('/src/lib/yacht/types.ts');
@@ -117,10 +127,10 @@ try {
           cut,
           mood,
           time: t,
-          delta: 1 / 24,
+          delta: 1 / fps,
         };
         for (let j = 0; j < steps; j++)
-          scene.render({ ...view, time: t + (j - steps + 1) / 24, delta: steps > 1 ? 0.09 : 1 / 24 });
+          scene.render({ ...view, time: t + (j - steps + 1) / fps, delta: steps > 1 ? 0.09 : 1 / fps });
         if (t === 0 || Math.floor(t) > time + 4) {
           time = Math.floor(t);
           const info = scene.renderer.info.render;
@@ -129,7 +139,7 @@ try {
         return canvas.toDataURL('image/jpeg', 0.965).split(',')[1];
       };
     },
-    { w, ketch },
+    { w, ketch, fps },
   );
   const get = async (t, options) =>
     Buffer.from(await page.evaluate(([t, opts]) => window.frame(t, opts), [t, options]), 'base64');
@@ -152,6 +162,8 @@ try {
       sea: ['daylight', pose(0.5, 1.67, 25.6, 6.75)],
       storm: ['storm', pose(-0.65, 1.58, 13, 2.2)],
       deck: ['drydock', pose(-0.64, 0.62, 9, 0.78)],
+      cockpit: ['daylight', pose(-0.92, 1.02, 3.95, 1.16, -2.85)],
+      lights: ['sunset', pose(0.35, 1.26, 6.65, 1.06, 0)],
     };
     for (const [name, [mood, pose, cut]] of Object.entries(views)) {
       const file = id + '-' + name + '.jpg';
@@ -161,7 +173,7 @@ try {
           '-i',
           dir + file,
           '-vf',
-          'scale=1440:810',
+          'scale=1920:1080:flags=lanczos',
           '-c:v',
           'mjpeg',
           '-q:v',
@@ -199,15 +211,15 @@ try {
         '-c:v',
         'libx264',
         '-preset',
-        'slow',
+        'fast',
         '-crf',
-        '19',
+        '17',
         '-pix_fmt',
         'yuv420p',
         '-g',
-        '12',
+        '30',
         '-keyint_min',
-        '12',
+        '30',
         '-sc_threshold',
         '0',
         '-movflags',

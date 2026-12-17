@@ -107,7 +107,7 @@ export function cockpitBounds(model: YachtModelId) {
   // Endurance 35 ketch shifts its cockpit slightly forward so the mizzen steps cleanly aft of the cockpit
   // and forward of the rudder post (true ketch geometry).
   return model === 'cape-george-36'
-    ? { u0: 0.128, u1: 0.30, halfWidth: 0.66, soleDepth: 0.46 }
+    ? { u0: 0.128, u1: 0.3, halfWidth: 0.66, soleDepth: 0.46 }
     : { u0: 0.19, u1: 0.335, halfWidth: 0.64, soleDepth: 0.46 };
 }
 
@@ -136,30 +136,32 @@ export function hullSectionAt(model: YachtModelId, uRaw: number): HullSection {
   const { water, depth, deck: halfBeam, sheer: sheerY, beamFactor, keel, overhang } = offsetsAt(model, u);
   const keelY = DWL_Y - keel + overhang;
   const rootY = DWL_Y - depth;
-  const foot = Math.min(water * .43, .105 * Math.min(1, (keel - depth) / .32));
-  const root = Math.min(water * .52, foot * 1.65 + water * .09);
-  const flare = THREE.MathUtils.smoothstep(u, .55, 1);
+  const foot = Math.min(water * 0.43, 0.105 * Math.min(1, (keel - depth) / 0.32));
+  const root = Math.min(water * 0.52, foot * 1.65 + water * 0.09);
+  const flare = THREE.MathUtils.smoothstep(u, 0.55, 1);
   const point = (tHalfRaw: number): [number, number] => {
     const t = THREE.MathUtils.clamp(tHalfRaw, 0, 1);
     // Above-water sections at the counter and forefoot.
     if (depth <= 1e-7) {
-      return [THREE.MathUtils.lerp(keelY, sheerY, t), halfBeam * Math.pow(t, .44 + .55 * flare)];
+      return [THREE.MathUtils.lerp(keelY, sheerY, t), halfBeam * Math.pow(t, 0.44 + 0.55 * flare)];
     }
     if (t < LOWER_FRACTION) {
       const k = t / LOWER_FRACTION;
       return [THREE.MathUtils.lerp(keelY, rootY, k), foot * Math.min(1, k * 12) + (root - foot) * k ** 3];
     }
     // Continuous S-bilge from the garboard to the load waterline.
-    const wlT = .64;
+    const wlT = 0.64;
     if (t < wlT) {
       const b = (t - LOWER_FRACTION) / (wlT - LOWER_FRACTION);
-      const round = Math.sin(b * Math.PI * .5);
-      const section = THREE.MathUtils.lerp(round, b, .16 + .57 * flare);
+      const round = Math.sin(b * Math.PI * 0.5);
+      const section = THREE.MathUtils.lerp(round, b, 0.16 + 0.57 * flare);
       return [rootY + depth * b, root + (water - root) * section];
     }
     const a = (t - wlT) / (1 - wlT);
-    return [THREE.MathUtils.lerp(DWL_Y, sheerY, a),
-      THREE.MathUtils.lerp(water, halfBeam, a * (1 + (.56 - .54 * flare) * (1 - a)))];
+    return [
+      THREE.MathUtils.lerp(DWL_Y, sheerY, a),
+      THREE.MathUtils.lerp(water, halfBeam, a * (1 + (0.56 - 0.54 * flare) * (1 - a))),
+    ];
   };
 
   const insetPoint = (tHalf: number, inset: number): [number, number] => {
@@ -204,55 +206,65 @@ export function keelBottomAt(model: YachtModelId, x: number): number {
 /** Livery v-coordinate for a hull point: the painted waterline is a level line at PAINT_WL_Y. */
 function liveryV(y: number, keelY: number, sheerY: number): number {
   if (y >= PAINT_WL_Y) {
-    return WATERLINE_V + (1 - WATERLINE_V) * THREE.MathUtils.clamp((y - PAINT_WL_Y) / (sheerY - PAINT_WL_Y), 0, 1);
+    return (
+      WATERLINE_V + (1 - WATERLINE_V) * THREE.MathUtils.clamp((y - PAINT_WL_Y) / (sheerY - PAINT_WL_Y), 0, 1)
+    );
   }
   return WATERLINE_V * THREE.MathUtils.clamp((y - keelY) / Math.max(1e-4, PAINT_WL_Y - keelY), 0, 1);
 }
 
 /** ONE exterior hull side with outward normals and upright, non-mirrored livery UVs. */
-export function buildHullSideGeometry(model: YachtModelId, side: 'starboard' | 'port'): THREE.BufferGeometry {
+export function buildHullSideGeometry(
+  model: YachtModelId,
+  side: 'starboard' | 'port',
+  rows = HULL_PROFILE_PTS,
+  stations = HULL_STATIONS,
+): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
   const zSign = side === 'starboard' ? 1 : -1;
+  // Place the lettering aft of all three shroud chainplates on both tacks.
+  // Keep the text upright and its UV scale identical on the two faces.
+  const markU = (station: number) => 0.5 + zSign * (station - 0.32);
 
-  for (let i = 0; i <= HULL_STATIONS; i++) {
-    const u = i / HULL_STATIONS;
+  for (let i = 0; i <= stations; i++) {
+    const u = i / stations;
     const sec = hullSectionAt(model, u);
-    for (let j = 0; j < HULL_PROFILE_PTS; j++) {
-      const tHalf = j / (HULL_PROFILE_PTS - 1);
+    for (let j = 0; j < rows; j++) {
+      const tHalf = j / (rows - 1);
       const [y, zAbs] = sec.point(tHalf);
       positions.push(sec.x, y, zSign * (j === 0 ? 0 : zAbs));
-      uvs.push(side === 'starboard' ? u : 1 - u, liveryV(y, sec.keelY, sec.sheerY));
+      uvs.push(markU(u), liveryV(y, sec.keelY, sec.sheerY));
     }
   }
 
-  for (let i = 0; i < HULL_STATIONS; i++) {
-    for (let j = 0; j < HULL_PROFILE_PTS - 1; j++) {
-      const a = i * HULL_PROFILE_PTS + j;
-      const b = (i + 1) * HULL_PROFILE_PTS + j;
-      const c = (i + 1) * HULL_PROFILE_PTS + (j + 1);
-      const d = i * HULL_PROFILE_PTS + (j + 1);
+  for (let i = 0; i < stations; i++) {
+    for (let j = 0; j < rows - 1; j++) {
+      const a = i * rows + j;
+      const b = (i + 1) * rows + j;
+      const c = (i + 1) * rows + (j + 1);
+      const d = i * rows + (j + 1);
       if (side === 'starboard') indices.push(a, b, d, b, c, d);
       else indices.push(a, d, b, b, d, c);
     }
   }
 
-  // Watertight end-caps closing the sternpost (i = 0) and stempost (i = HULL_STATIONS) to centerline z = 0
+  // Watertight end-caps closing the sternpost (i = 0) and stempost (i = stations) to centerline z = 0
   const addEndCap = (stationIdx: number, uVal: number, faceAft: boolean) => {
     const sec = hullSectionAt(model, uVal);
-    const uvU = side === 'starboard' ? uVal : 1 - uVal;
-    const baseOuter = stationIdx * HULL_PROFILE_PTS;
+    const uvU = markU(uVal);
+    const baseOuter = stationIdx * rows;
     const baseCenter = positions.length / 3;
-    for (let j = 0; j < HULL_PROFILE_PTS; j++) {
-      const tHalf = j / (HULL_PROFILE_PTS - 1);
+    for (let j = 0; j < rows; j++) {
+      const tHalf = j / (rows - 1);
       const [y] = sec.point(tHalf);
       positions.push(sec.x, y, 0);
       uvs.push(uvU, liveryV(y, sec.keelY, sec.sheerY));
     }
     // Outward normal: aft (-X) at stern, forward (+X) at bow
     const flipWinding = (side === 'starboard') !== faceAft;
-    for (let j = 0; j < HULL_PROFILE_PTS - 1; j++) {
+    for (let j = 0; j < rows - 1; j++) {
       const o0 = baseOuter + j;
       const o1 = baseOuter + j + 1;
       const c0 = baseCenter + j;
@@ -262,7 +274,7 @@ export function buildHullSideGeometry(model: YachtModelId, side: 'starboard' | '
     }
   };
   addEndCap(0, 0, true);
-  addEndCap(HULL_STATIONS, 1, false);
+  addEndCap(stations, 1, false);
 
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -279,7 +291,10 @@ const LINER_T0 = 0.26;
  * ONE side of the inner laminate skin, offset inward along the section normal so it can never
  * poke through the outer skin. Splitting starboard/port enables a clean starboard cross-section cutaway.
  */
-export function buildHullLinerSideGeometry(model: YachtModelId, side: 'starboard' | 'port'): THREE.BufferGeometry {
+export function buildHullLinerSideGeometry(
+  model: YachtModelId,
+  side: 'starboard' | 'port',
+): THREE.BufferGeometry {
   const rows = HULL_PROFILE_PTS - Math.floor(LINER_T0 * (HULL_PROFILE_PTS - 1));
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -318,7 +333,10 @@ export function buildHullLinerSideGeometry(model: YachtModelId, side: 'starboard
 }
 
 /** Thin capping strip joining outer skin and liner along the sheer on ONE side. */
-export function buildSheerRimSideGeometry(model: YachtModelId, side: 'starboard' | 'port'): THREE.BufferGeometry {
+export function buildSheerRimSideGeometry(
+  model: YachtModelId,
+  side: 'starboard' | 'port',
+): THREE.BufferGeometry {
   const positions: number[] = [];
   const indices: number[] = [];
   const zSign = side === 'starboard' ? 1 : -1;
@@ -409,7 +427,7 @@ function buildDeckPatch(
   uvs: number[],
   indices: number[],
   inner?: number,
-  side: 1 | -1 = 1
+  side: 1 | -1 = 1,
 ) {
   const across = inner === undefined ? 16 : 6;
   const base = positions.length / 3;
@@ -447,7 +465,7 @@ function buildDeckPatch(
 export function buildDeckSideGeometry(
   model: YachtModelId,
   sideName: 'starboard' | 'port',
-  cabinCutout?: { aftX: number; fwdX: number; halfBaseAt: (x: number) => number }
+  cabinCutout?: { aftX: number; fwdX: number; halfBaseAt: (x: number) => number },
 ): THREE.BufferGeometry {
   const cp = cockpitBounds(model);
   const s: 1 | -1 = sideName === 'starboard' ? 1 : -1;
@@ -527,7 +545,13 @@ export function buildDeckGeometry(model: YachtModelId): THREE.BufferGeometry {
 }
 
 /** Points along the sheer (deck edge) on one side, slightly inboard. */
-export function sheerCurvePoints(model: YachtModelId, side: 1 | -1, lift = 0, inboard = 0, count = 40): THREE.Vector3[] {
+export function sheerCurvePoints(
+  model: YachtModelId,
+  side: 1 | -1,
+  lift = 0,
+  inboard = 0,
+  count = 40,
+): THREE.Vector3[] {
   const pts: THREE.Vector3[] = [];
   for (let i = 0; i <= count; i++) {
     const u = i / count;

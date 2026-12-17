@@ -16,15 +16,25 @@ import { basque, HULL_SWATCHES, sources } from '../data/campaignData';
 import { copy, type Lang } from '../lib/i18n';
 import { SAMPLE_SPONSOR_EMBLEMS } from '../lib/sponsorEmblems';
 import { DEFAULT_LOGO_OPTIONS, type YachtModelId } from '../lib/yacht/types';
-import type { createScene, Paint, View } from '../lib/yacht/scene';
+import type { createPlayer } from '../lib/yacht/player';
+import type { Paint, View } from '../lib/yacht/scene';
 import { BUILD_STOPS, RUN_TIME, filmShot, type Orbit } from '../lib/yacht/timeline';
 import { CAMERA_PRESETS, INTERIOR_STATIONS, type CameraPreset } from '../lib/yacht/cameras';
+import {
+  AutoQuality,
+  modesBySize,
+  renderSize,
+  requestedMode,
+  sizes,
+  type RenderMode,
+} from '../lib/yacht/resolution';
 import { designs } from '../lib/yacht/lines';
 
 import { ModelButtons, filmUrl, modelName, models } from './ScrollMorphStage';
 
 type Props = {
   near: boolean;
+  suspended: boolean;
   lang: Lang;
   model: YachtModelId;
   select: (id: YachtModelId) => void;
@@ -40,24 +50,47 @@ const readMark = async (src: string, name: string) => {
   if (!image.naturalWidth || image.naturalWidth * image.naturalHeight > 24e6) throw Error('Image size');
   return { image, name };
 };
+const requested = requestedMode(new URLSearchParams(location.search).get('studio'));
+const qualityKey = 'carlos-torre-3d-quality';
+function initialQuality(): RenderMode {
+  if (requested) return requested;
+  try {
+    const saved = localStorage.getItem(qualityKey);
+    return modesBySize.find((mode) => mode === saved) ?? 'auto';
+  } catch {
+    return 'auto';
+  }
+}
 const initialCamera = () => ({ ...CAMERA_PRESETS.hero });
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const modes = ['daylight', 'dawn', 'sunset', 'storm', 'drydock'] as const;
 
-export default function Yacht3DAssembly({ near, model, lang, select, brand, setBrand, contact }: Props) {
+export default function Yacht3DAssembly({
+  near,
+  suspended,
+  model,
+  lang,
+  select,
+  brand,
+  setBrand,
+  contact,
+}: Props) {
   const t = copy(lang);
   const design = designs[model];
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [runtime, setRuntime] = useState<typeof import('../lib/yacht/scene') | null>(null);
+  const [runtime, setRuntime] = useState<typeof import('../lib/yacht/player') | null>(null);
   const [ready, setReady] = useState(false);
   const [unavailable, fail] = useState(false);
+  const [fallback, setFallback] = useState(false);
   const [swatch, setSwatch] = useState<(typeof HULL_SWATCHES)[number]>(HULL_SWATCHES[0]);
   const [options, setOptions] = useState({ ...DEFAULT_LOGO_OPTIONS });
   const [logo, setLogo] = useState<Mark>(null);
   const [genoa, setGenoa] = useState<Mark>(null);
   const [preset, setPreset] = useState<CameraPreset>('hero');
   const [room, setRoom] = useState('');
-  const [full, fullscreen] = useState(false);
+  const [full, fullscreen] = useState(!!requested);
+  const [quality, setQuality] = useState<RenderMode>(initialQuality);
+  const resolution = useRef<HTMLSpanElement>(null);
   const [zoom, setZoom] = useState(false);
   const [playing, play] = useState(false);
   const [motion, setMotion] = useState(!reduced());
@@ -68,9 +101,11 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
   const [busy, working] = useState(false);
   const orbit = useRef<Orbit>(initialCamera());
   const instruments = useRef<HTMLSpanElement>(null);
-  const scene = useRef<ReturnType<typeof createScene> | null>(null);
-  const snapshot = useRef<(pdf: boolean) => string>(() => '');
-  const props = useRef({ mood, playing, motion, progress, explode, zoom, full, preset });
+  const scene = useRef<ReturnType<typeof createPlayer> | null>(null);
+  const snapshot = useRef<(pdf: boolean) => Promise<Blob>>(async () => {
+    throw Error('Studio loading');
+  });
+  const props = useRef({ mood, playing, motion, progress, explode, zoom, full, preset, quality, suspended });
   const paint: Paint = {
     name: brand,
     logo: logo?.image ?? null,
@@ -79,23 +114,45 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
     swatch,
     basque,
   };
-  props.current = { mood, playing, motion, progress, explode, zoom, full, preset };
+  props.current = { mood, playing, motion, progress, explode, zoom, full, preset, quality, suspended };
   const paintRef = useRef(paint);
   paintRef.current = paint;
   const [attempt, retry] = useState(0);
-  const dirty = useRef(true);
+  const invalidate = useRef<() => void>(() => {});
+  useEffect(() => {
+    invalidate.current();
+  }, [mood, playing, motion, progress, explode, quality, preset, room, suspended, full]);
   useEffect(() => {
     if (!full) return;
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') fullscreen(false);
     };
     document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
+    const box = canvas.current?.closest('.studio-stage');
+    const siblings: HTMLElement[] = [];
+    // Keep keyboard focus in the expanded studio while the rest of the site is covered.
+    let node: Element | null = box ?? null;
+    while (node?.parentElement && node.parentElement !== document.body) {
+      for (const other of node.parentElement.children) {
+        if (other !== node && other instanceof HTMLElement && !other.inert) {
+          other.inert = true;
+          siblings.push(other);
+        }
+      }
+      node = node.parentElement;
+    }
+    const previous = document.activeElement;
+    canvas.current?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('keydown', key);
+      for (const child of siblings) child.inert = false;
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
   }, [full]);
   useEffect(() => {
-    if (!near || runtime) return;
+    if ((!near && !requested) || runtime) return;
     let active = true;
-    import('../lib/yacht/scene')
+    import('../lib/yacht/player')
       .then((lib) => {
         if (active) setRuntime(lib);
       })
@@ -108,20 +165,10 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
   }, [near, runtime, attempt]);
   useEffect(() => {
     if (!runtime) return;
-    const { createScene, orbitControls } = runtime;
-    const el = canvas.current!;
-    const container = el.parentElement!;
-    let engine: ReturnType<typeof createScene>;
-    const desktop = window.innerWidth > 820;
-    setReady(false);
-    try {
-      engine = createScene(el, model, paintRef.current, desktop);
-      fail(false);
-    } catch (e) {
-      console.error(e);
-      fail(true);
-      return;
-    }
+    const { createPlayer, orbitControls } = runtime;
+    const el = canvas.current!,
+      container = el.parentElement!;
+    const desktop = window.innerWidth > 820 || props.current.full;
     const view: View = {
       orbit: { ...orbit.current },
       progress: props.current.progress,
@@ -132,149 +179,221 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
       delta: 1 / 60,
     };
     const keys = ['theta', 'phi', 'radius', 'targetX', 'targetY', 'targetZ'] as const;
-    scene.current = engine;
-    let initial = true;
-    let lift = 0,
-      raf = 0,
+    const auto = new AutoQuality();
+    let first = true,
+      prepared = false,
+      active = true,
       onScreen = false,
-      previous = performance.now(),
-      lastMeter = 0;
-    let frames = 0,
-      windowStart = 0,
-      quietFrames = 0;
-    let dpr = Math.min(devicePixelRatio, desktop ? 1.6 : 1.35);
-    const resize = () => {
-      engine.resize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight), dpr);
-      dirty.current = true;
-    };
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
-    resize();
+      dragging = false,
+      software = false;
+    let lastSize = 0,
+      width = 0,
+      height = 0,
+      maxSize = 4096,
+      lastMeter = 0,
+      lastProgress = 0;
+    let previous = performance.now(),
+      raf = 0;
+    let applied: RenderMode | undefined;
+    setReady(false);
+    fail(false);
+    const engine = createPlayer(
+      el,
+      {
+        model,
+        paint: paintRef.current,
+        // Keep textures and antialiasing available if the user switches up from a saved Lite mode.
+        highQuality: desktop,
+      },
+      (msg) => {
+        switch (msg.kind) {
+          case 'prepared':
+            prepared = true;
+            maxSize = msg.maxSize;
+            software = msg.software;
+            resize();
+            previous = performance.now();
+            void engine.repaint(paintRef.current).catch(() => fail(true));
+            requestDraw();
+            break;
+          case 'size':
+            if (resolution.current) resolution.current.textContent = msg.width + ' × ' + msg.height;
+            break;
+          case 'frame': {
+            if (first) {
+              first = false;
+              setReady(true);
+            }
+            const now = performance.now();
+            if (instruments.current && now - lastMeter > 130) {
+              lastMeter = now;
+              const label =
+                msg.speed > 0.1 ? msg.speed.toFixed(1) + ' kn   /   ' + msg.heel.toFixed(0) + '°' : '';
+              if (instruments.current.textContent !== label) instruments.current.textContent = label;
+            }
+            break;
+          }
+          case 'focus': {
+            const target = orbit.current;
+            target.targetX = Math.min(7, Math.max(-6.5, msg.x));
+            target.targetY = Math.min(12, Math.max(-1.2, msg.y));
+            target.targetZ = Math.min(2.5, Math.max(-2.5, msg.z));
+            target.radius = Math.max(1.85, Math.min(target.radius * 0.42, 3.6));
+            requestDraw();
+            break;
+          }
+          case 'failed':
+            if (!active) return;
+            active = false;
+            cancelAnimationFrame(raf);
+            if (!fallback && el.dataset.engine !== 'main') {
+              setFallback(true);
+            } else {
+              console.error('Studio', msg.reason);
+              fail(true);
+            }
+            break;
+        }
+      },
+      fallback,
+    );
+    scene.current = engine;
+    // Schedule a single frame on demand while paused. Hidden, offscreen and
+    // covered studios have no animation loop, even on high-refresh screens.
+    const visible = () => active && prepared && onScreen && !document.hidden && !props.current.suspended;
+    function requestDraw() {
+      if (!raf && visible()) raf = requestAnimationFrame(draw);
+    }
+    function resume() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      auto.skip();
+      previous = performance.now();
+      requestDraw();
+    }
+    invalidate.current = requestDraw;
+    function resize() {
+      if (!prepared) return;
+      const mode = props.current.quality;
+      const w = Math.max(1, container.clientWidth),
+        h = Math.max(1, container.clientHeight);
+      const nativeEdge = Math.round(Math.max(w, h) * devicePixelRatio);
+      if (lastSize !== nativeEdge || applied !== mode) {
+        auto.reset(nativeEdge, innerWidth < 820 || navigator.hardwareConcurrency <= 4 || software);
+        lastSize = nativeEdge;
+      }
+      const level = mode === 'auto' ? (software ? 'basic' : auto.mode) : mode;
+      const dims = renderSize(w, h, sizes[level], maxSize);
+      if (width !== dims.width || height !== dims.height) {
+        width = dims.width;
+        height = dims.height;
+        engine.send({ kind: 'resize', width, height });
+      }
+      applied = mode;
+      requestDraw();
+    }
     const io = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
-      previous = performance.now();
-      dirty.current = true;
+      resume();
     });
     io.observe(container);
-    const lost = (event: Event) => {
-      event.preventDefault();
-      fail(true);
+    const move = () => {
+      if (dragging) requestDraw();
     };
-    el.addEventListener('webglcontextlost', lost);
+    el.addEventListener('pointermove', move, { passive: true });
+    el.addEventListener('wheel', requestDraw, { passive: true });
+    el.addEventListener('keydown', requestDraw);
+    document.addEventListener('visibilitychange', resume);
+    addEventListener('resize', resize);
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
     const detach = orbitControls(
       el,
-      engine.camera,
-      engine.yacht,
       orbit.current,
-      () => lift,
+      (x, y) => engine.send({ kind: 'focus', x, y }),
+      (next) => {
+        dragging = next;
+      },
       () => props.current.zoom || props.current.full,
     );
     function draw(now: number) {
-      raf = requestAnimationFrame(draw);
-      if (!onScreen || document.hidden) {
-        frames = 0;
+      raf = 0;
+      if (!visible()) return;
+      if (engine.saturated) {
+        requestDraw();
         return;
       }
       const state = props.current;
-      const dt = Math.max(0.001, Math.min(0.075, (now - previous) / 1000));
+      if (state.quality !== applied) resize();
+      if (
+        state.quality === 'auto' &&
+        !software &&
+        (state.motion || state.playing) &&
+        auto.sample(now - previous)
+      )
+        resize();
+      const dt = Math.max(0.001, Math.min(0.09, (now - previous) / 1000));
       previous = now;
       const target = orbit.current;
-      const change =
-        keys.some((k) => Math.abs(view.orbit[k] - target[k]) > 0.0001) ||
-        Math.abs(view.progress - state.progress) > 0.0001 ||
-        Math.abs(view.explode - Number(state.explode)) > 0.0001 ||
-        Math.abs(view.cut - Number(state.preset === 'interior')) > 0.0001 ||
-        view.mood !== state.mood;
-      if (change || dirty.current) quietFrames = 0;
-      if (!state.motion && !state.playing && quietFrames > 1) return;
-      quietFrames++;
-      dirty.current = false;
-      const damping = state.motion ? 1 - Math.exp(-dt * 9.5) : 1;
+      const damping = state.motion ? 1 - Math.exp(-dt * 10.8) : 1;
+      const follow = dragging ? 1 - Math.exp(-dt * 48) : damping;
       if (state.motion || state.playing) view.time += dt;
-      view.delta = dt;
       if (state.playing) {
         view.progress = Math.min(1, view.progress + dt / RUN_TIME);
         Object.assign(target, filmShot(view.progress * RUN_TIME));
         Object.assign(view.orbit, target);
-        if (view.progress >= 1 || now - lastMeter > 80) setProgress(view.progress);
+        if (view.progress >= 1 || now - lastProgress > 80) {
+          setProgress(view.progress);
+          lastProgress = now;
+        }
         if (view.progress >= 1) play(false);
       } else {
-        for (const k of keys) view.orbit[k] += (target[k] - view.orbit[k]) * damping;
+        for (const k of keys) view.orbit[k] += (target[k] - view.orbit[k]) * follow;
         view.progress += (state.progress - view.progress) * damping;
       }
       view.explode += (Number(state.explode) - view.explode) * damping;
       view.cut += (Number(state.preset === 'interior') - view.cut) * damping;
-      if (!state.motion && !state.playing) view.delta = 2;
+      view.snap = !state.motion && !state.playing;
+      view.delta = view.snap ? 0 : dt;
       view.mood = state.mood;
-      const meter = engine.render(view);
-      if (initial) {
-        initial = false;
-        const gl = engine.renderer.getContext();
-        if (gl.getError() !== gl.NO_ERROR) {
-          fail(true);
-          return;
-        }
-        setReady(true);
-      }
-      lift = meter.lift;
-      if (now - lastMeter > 80) {
-        lastMeter = now;
-        if (instruments.current)
-          instruments.current.textContent =
-            meter.speed > 0.1 ? meter.speed.toFixed(1) + ' kn   /   ' + meter.heel.toFixed(0) + '°' : '';
-      }
-      if (!frames) windowStart = now;
-      if (++frames === 75) {
-        const fps = 74000 / Math.max(1, now - windowStart);
-        const next =
-          fps < (desktop ? 37 : 26)
-            ? Math.max(0.7, dpr - 0.2)
-            : fps > 56
-              ? Math.min(dpr + 0.1, devicePixelRatio, desktop ? 1.6 : 1.35)
-              : dpr;
-        if (dpr !== next) {
-          dpr = next;
-          resize();
-        }
-        frames = 0;
-      }
+      engine.frame(view);
+      if (state.motion || state.playing) requestDraw();
     }
     const start = () => {
       if (props.current.playing && props.current.progress >= 0.999) view.progress = 0;
     };
     el.addEventListener('assembly', start);
-    snapshot.current = (pdf) => {
-      try {
-        engine.resize(2560, 1440);
-        engine.render({
-          ...view,
-          delta: 0,
-          ...(pdf ? { orbit: initialCamera(), progress: 1, explode: 0, cut: 0 } : {}),
-        });
-        return el.toDataURL(pdf ? 'image/jpeg' : 'image/png', 0.96);
-      } finally {
-        resize();
-        engine.render({ ...view, delta: 0 });
-      }
+    snapshot.current = async (pdf) => {
+      await engine.repaint(paintRef.current);
+      return engine.snapshot(view, pdf);
     };
-    raf = requestAnimationFrame(draw);
     return () => {
+      active = false;
       cancelAnimationFrame(raf);
       io.disconnect();
       ro.disconnect();
-      detach();
-      el.removeEventListener('webglcontextlost', lost);
+      removeEventListener('resize', resize);
       el.removeEventListener('assembly', start);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('wheel', requestDraw);
+      el.removeEventListener('keydown', requestDraw);
+      document.removeEventListener('visibilitychange', resume);
+      invalidate.current = () => {};
+      detach();
       engine.dispose();
       scene.current = null;
     };
-  }, [model, attempt, runtime]);
+  }, [model, attempt, runtime, fallback]);
 
   useEffect(() => {
     if (!scene.current) return;
-    const timer = setTimeout(() => {
-      scene.current?.repaint(paintRef.current);
-      dirty.current = true;
+    const timer = setTimeout(async () => {
+      try {
+        await scene.current?.repaint(paintRef.current);
+        invalidate.current();
+      } catch {
+        fail(true);
+      }
     }, 150);
     return () => clearTimeout(timer);
   }, [brand, swatch, logo, genoa, options]);
@@ -283,13 +402,14 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
   }, [playing]);
 
   function apply(name: CameraPreset) {
+    if (name === 'genoaFlag' && mood === 'storm') weather('daylight');
     setPreset(name);
     setRoom('');
     play(false);
     explodeSet(false);
     setProgress(1);
     Object.assign(orbit.current, CAMERA_PRESETS[name]);
-    dirty.current = true;
+    invalidate.current();
   }
   async function upload(file: File | undefined, jib: boolean) {
     if (!file) return;
@@ -360,15 +480,16 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
     working(true);
     warn('');
     try {
-      scene.current?.repaint(paintRef.current);
-      const data = snapshot.current(pdf);
+      const data = await snapshot.current(pdf);
       const a = document.createElement('a');
       a.href = pdf
-        ? await (await import('../lib/personalize')).personalize(lang, data, brand, modelName(model))
-        : data;
+        ? await (
+            await import('../lib/personalize')
+          ).personalize(lang, await data.arrayBuffer(), brand, modelName(model), options.layout, logo?.image)
+        : URL.createObjectURL(data);
       a.download = 'Carlos-Torre-2030-' + model + (pdf ? '-' + lang + '.pdf' : '.png');
       a.click();
-      if (pdf) setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch {
       warn(
         t(
@@ -391,6 +512,7 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
   ];
   const zoomBy = (n: number) => {
     orbit.current.radius = Math.max(1.5, Math.min(42, orbit.current.radius * n));
+    invalidate.current();
   };
   return (
     <div className="wrap section studio">
@@ -419,12 +541,12 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
           <div className="viewport">
             {!unavailable && !ready && (
               <div className="studio-poster" aria-live="polite">
-                <img src={filmUrl(model) + '-33.webp'} loading="lazy" alt={modelName(model)} />
+                <img src={filmUrl(model, '-33.webp')} loading="lazy" alt={modelName(model)} />
                 <span>{t('Loading the model…', 'Cargando el modelo…', 'Eredua kargatzen…')}</span>
               </div>
             )}
             <canvas
-              key={attempt}
+              key={model + attempt + String(fallback)}
               ref={canvas}
               aria-label={modelName(model) + ' 3D'}
               tabIndex={0}
@@ -439,7 +561,17 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
             />
             {unavailable ? (
               <div className="no-webgl">
-                <img src={filmUrl(model) + '-33.webp'} alt={modelName(model)} />
+                <img src={filmUrl(model, '-33.webp')} alt={modelName(model)} />
+                {full && (
+                  <div className="view-buttons">
+                    <button
+                      onClick={() => fullscreen(false)}
+                      aria-label={t('Exit fullscreen', 'Salir de pantalla completa', 'Irten pantaila osotik')}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                )}
                 <button className="action" onClick={() => retry(attempt + 1)}>
                   {t(
                     '3D unavailable · Retry',
@@ -450,7 +582,59 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
               </div>
             ) : (
               <>
+                <div className="render-mode">
+                  <select
+                    title={t(
+                      'Auto adapts to your computer. Lite uses the least power.',
+                      'Auto se adapta al equipo. Ligera consume menos recursos.',
+                      'Auto ordenagailura egokitzen da. Arinak baliabide gutxiago erabiltzen ditu.',
+                    )}
+                    aria-label={t('3D resolution', 'Resolución 3D', '3D bereizmena')}
+                    value={quality}
+                    onChange={(event) => {
+                      const mode = event.target.value as RenderMode;
+                      setQuality(mode);
+                      // An explicit choice supersedes a shared preset on reload.
+                      if (requested) {
+                        const url = new URL(location.href);
+                        url.searchParams.delete('studio');
+                        history.replaceState(history.state, '', url);
+                      }
+                      try {
+                        localStorage.setItem(qualityKey, mode);
+                      } catch {
+                        /* Private browsing. */
+                      }
+                    }}
+                  >
+                    <option value="auto">Auto</option>
+                    <option value="basic">{t('Lite', 'Ligera', 'Arina')} · 640</option>
+                    <option value="eco">{t('Eco', 'Eco', 'Eko')} · 960</option>
+                    <option value="hd">HD · 1280</option>
+                    <option value="fullhd">Full HD · 1920</option>
+                    <option value="high">QHD · 2560</option>
+                    <option value="ultra">4K · 3840</option>
+                  </select>
+                  <span ref={resolution} />
+                </div>
                 <span className="meter" ref={instruments} />
+                {full && (
+                  <select
+                    className="full-model"
+                    aria-label={t('Yacht design', 'Diseño de barco', 'Ontzi eredua')}
+                    value={model}
+                    onChange={(event) => {
+                      select(event.target.value as YachtModelId);
+                      apply('hero');
+                    }}
+                  >
+                    {models.map((id) => (
+                      <option key={id} value={id}>
+                        {modelName(id)}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <div className="view-buttons">
                   <button aria-label={t('Zoom in', 'Acercar', 'Hurbildu')} onClick={() => zoomBy(0.82)}>
                     <Plus />
@@ -465,7 +649,11 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
                     <RotateCcw />
                   </button>
                   <button
-                    aria-label={t('Fullscreen', 'Pantalla completa', 'Pantaila osoa')}
+                    aria-label={
+                      full
+                        ? t('Exit fullscreen', 'Salir de pantalla completa', 'Irten pantaila osotik')
+                        : t('Fullscreen', 'Pantalla completa', 'Pantaila osoa')
+                    }
                     onClick={() => fullscreen(!full)}
                   >
                     {full ? <X /> : <Maximize />}
@@ -488,7 +676,8 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
                     value={mood}
                     onChange={(e) => {
                       weather(e.target.value as View['mood']);
-                      if (preset === 'interior' || explode || progress < 1) apply('hero');
+                      if (preset === 'interior' || preset === 'genoaFlag' || explode || progress < 1)
+                        apply('hero');
                     }}
                   >
                     {modes.map((id, i) => (
@@ -583,15 +772,29 @@ export default function Yacht3DAssembly({ near, model, lang, select, brand, setB
               )}
               <div className="viewer-help">
                 <span>
-                  {t(
-                    'Drag to orbit · Double-click to focus',
-                    'Arrastra para girar · Doble clic para enfocar',
-                    'Arrastatu biratzeko · Klik bikoitza fokuratzeko',
-                  )}
+                  {mood === 'storm' && progress === 1 && !explode && preset !== 'interior'
+                    ? t(
+                        'Reefed main · Outer jib furled',
+                        'Mayor rizada · Foque enrollado',
+                        'Nagusia errizatuta · Fokea bilduta',
+                      )
+                    : matchMedia('(pointer:coarse)').matches
+                      ? t(
+                          'Drag to orbit · Pinch to zoom',
+                          'Arrastra para girar · Pellizca para ampliar',
+                          'Arrastatu biratzeko · Bi hatzekin handitu',
+                        )
+                      : t(
+                          'Drag to orbit · Double-click to focus',
+                          'Arrastra para girar · Doble clic para enfocar',
+                          'Arrastatu biratzeko · Klik bikoitza fokuratzeko',
+                        )}
                 </span>
-                <button aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
-                  {t('Wheel zoom', 'Zoom con rueda', 'Zooma gurpilarekin')}
-                </button>
+                {!full && (
+                  <button className="wheel-zoom" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
+                    {t('Wheel zoom', 'Zoom con rueda', 'Zooma gurpilarekin')}
+                  </button>
+                )}
                 <button aria-pressed={motion} onClick={() => setMotion(!motion)}>
                   {t('Motion', 'Movimiento', 'Mugimendua')}
                 </button>

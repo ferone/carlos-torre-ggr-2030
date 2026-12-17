@@ -70,6 +70,7 @@ export function MediaImpact({ lang }: { lang: Lang }) {
   const t = copy(lang);
   return (
     <section className="media-band">
+      <img className="media-photo" loading="lazy" src="/images/carlos/carlos-arctic-lookout.webp" alt="" />
       <div className="wrap section">
         <div className="eyebrow">
           <i />

@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { deckHeightAt, drivetrainLayout, hullDims, hullSectionAt, keelAftX, keelBottomAt, rudderStockX, sheerHalfWidthAt } from './hull';
+import {
+  deckHeightAt,
+  drivetrainLayout,
+  hullDims,
+  hullSectionAt,
+  keelAftX,
+  keelBottomAt,
+  rudderStockX,
+  sheerHalfWidthAt,
+} from './hull';
 import type { DeckLayout } from './deckParts';
 import type { HardwareAssembly } from './hardwareParts';
 import { type YachtKit, placeRod, v3 } from './kit';
@@ -18,6 +27,8 @@ export interface YachtAnimateInput {
   power: number;
   /** 0..1 sail hoist/unfurl. */
   hoist: number;
+  /** 0..1 change from full canvas to the heavy-weather sail plan. */
+  reef: number;
   /** -1 = sails to port. */
   lee: number;
   /** Rudder angle (rad, rotation about the stock). */
@@ -65,7 +76,7 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
   const underwater = new THREE.Group();
   const rudderPivot = new THREE.Group();
   rudderPivot.position.set(stockX, 0, 0);
-  const chordTop = Math.min(.68, stockX + L / 2 - .09);
+  const chordTop = Math.min(0.68, stockX + L / 2 - 0.09);
   const chordBot = 0.56;
   // Sample keel depth where the full keel has reached full draft (forward of the sternpost taper)
   const yBot = keelBottomAt(model, kAftX + 0.51) + 0.065;
@@ -81,7 +92,14 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
   s.lineTo(0, yBot);
   s.closePath();
   const rudderGeom = kit.geom(
-    new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.02, bevelSegments: 3, curveSegments: 8 })
+    new THREE.ExtrudeGeometry(s, {
+      depth: 0.05,
+      bevelEnabled: true,
+      bevelThickness: 0.022,
+      bevelSize: 0.02,
+      bevelSegments: 3,
+      curveSegments: 8,
+    }),
   );
   rudderGeom.translate(0, 0, -0.025);
   kit.mesh(rudderGeom, antifoul, rudderPivot);
@@ -94,25 +112,38 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
   });
   underwater.add(rudderPivot);
   // Heavy bronze heel shoe bridging from keel foot aft under the rudder heel
-  kit.rod(v3(kAftX + 0.32, yBot - 0.05, 0), v3(stockX - 0.08, yBot - 0.05, 0), 0.034, mats.bronze, underwater);
+  kit.rod(
+    v3(kAftX + 0.32, yBot - 0.05, 0),
+    v3(stockX - 0.08, yBot - 0.05, 0),
+    0.034,
+    mats.bronze,
+    underwater,
+  );
 
   // The aft deadwood follows the trailing edge above and below the
   // propeller aperture. The pintles bear against this fixed sternpost.
-  const aperture=drivetrainLayout(model).propPos;
-  const postShape=new THREE.Shape();
-  const postTop=topAt(0);
-  postShape.moveTo(stockX+.043,postTop);
-  postShape.lineTo(stockX+.043,aperture.y+.325);
-  postShape.lineTo(kAftX+.055,aperture.y+.325);
-  postShape.lineTo(kAftX+.055,aperture.y-.325);
-  postShape.lineTo(stockX+.043,aperture.y-.325);
-  postShape.lineTo(stockX+.043,yBot-.03);
-  postShape.lineTo(kAftX+.5,yBot-.03);
-  postShape.lineTo(kAftX+.5,keelBottomAt(model,stockX)+.06);
+  const aperture = drivetrainLayout(model).propPos;
+  const postShape = new THREE.Shape();
+  const postTop = topAt(0);
+  postShape.moveTo(stockX + 0.043, postTop);
+  postShape.lineTo(stockX + 0.043, aperture.y + 0.325);
+  postShape.lineTo(kAftX + 0.055, aperture.y + 0.325);
+  postShape.lineTo(kAftX + 0.055, aperture.y - 0.325);
+  postShape.lineTo(stockX + 0.043, aperture.y - 0.325);
+  postShape.lineTo(stockX + 0.043, yBot - 0.03);
+  postShape.lineTo(kAftX + 0.5, yBot - 0.03);
+  postShape.lineTo(kAftX + 0.5, keelBottomAt(model, stockX) + 0.06);
   postShape.closePath();
-  const post=kit.geom(new THREE.ExtrudeGeometry(postShape,{depth:.085,bevelSegments:2,bevelSize:.012,bevelThickness:.012}));
-  post.translate(0,0,-.0425);
-  kit.mesh(post,antifoul,underwater);
+  const post = kit.geom(
+    new THREE.ExtrudeGeometry(postShape, {
+      depth: 0.085,
+      bevelSegments: 2,
+      bevelSize: 0.012,
+      bevelThickness: 0.012,
+    }),
+  );
+  post.translate(0, 0, -0.0425);
+  kit.mesh(post, antifoul, underwater);
   // Horizontal 3-blade bronze propeller tucked cleanly inside the keel-rudder aperture, coaxial with the level tail shaft!
   const drive = drivetrainLayout(model);
   const propAxisGroup = new THREE.Group();
@@ -139,7 +170,11 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
   // Horizontal external stern-tube shaft running strictly level from keel deadwood exit straight into the propeller hub
   kit.rod(drive.sternExit, drive.propPos, 0.024, mats.stainless, underwater);
   // Horizontal bronze stern-tube bearing boss where the level tail shaft exits the keel sternpost
-  const boss = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.045, 0.052, 0.09, 12)), mats.bronze, underwater);
+  const boss = kit.mesh(
+    kit.geom(new THREE.CylinderGeometry(0.045, 0.052, 0.09, 12)),
+    mats.bronze,
+    underwater,
+  );
   boss.position.copy(drive.sternExit);
   boss.rotation.z = Math.PI / 2;
   steeringGroup.add(underwater);
@@ -152,7 +187,14 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
     tiller.position.set(stockX, headY + 0.1, 0);
     const head = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.065, 0.075, 0.22, 16)), mats.bronze, tiller);
     head.position.y = -0.05;
-    kit.tube([v3(0, 0.03, 0), v3(0.45, 0.12, 0), v3(0.95, 0.2, 0), v3(1.35, 0.2, 0)], 0.032, mats.teak, tiller, 24, 8);
+    kit.tube(
+      [v3(0, 0.03, 0), v3(0.45, 0.12, 0), v3(0.95, 0.2, 0), v3(1.35, 0.2, 0)],
+      0.032,
+      mats.teak,
+      tiller,
+      24,
+      8,
+    );
   } else {
     // Classic Endurance 35 Ketch cockpit binnacle pedestal + grounded stainless guard + spoked teak & bronze helm wheel
     const pedX = lay.cockpitAftX + 0.44;
@@ -160,23 +202,31 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
     tiller.position.set(pedX, pedY, 0);
     const colH = 0.8;
     // Pedestal base flange bolted to cockpit sole + tapered column + bronze compass binnacle
-    kit.mesh(kit.geom(new THREE.CylinderGeometry(0.125, 0.135, 0.03, 18)), mats.stainless, tiller).position.y = 0.015;
+    kit.mesh(
+      kit.geom(new THREE.CylinderGeometry(0.125, 0.135, 0.03, 18)),
+      mats.stainless,
+      tiller,
+    ).position.y = 0.015;
     const col = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.072, 0.095, colH, 16)), mats.gelcoat, tiller);
     col.position.y = colH * 0.5;
-    const binnacleCollar = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.088, 0.082, 0.06, 16)), mats.bronze, tiller);
+    const binnacleCollar = kit.mesh(
+      kit.geom(new THREE.CylinderGeometry(0.088, 0.082, 0.06, 16)),
+      mats.bronze,
+      tiller,
+    );
     binnacleCollar.position.y = colH + 0.02;
-    const binnacle = kit.mesh(kit.geom(new THREE.SphereGeometry(0.085, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)), mats.bronze, tiller);
+    const binnacle = kit.mesh(
+      kit.geom(new THREE.SphereGeometry(0.085, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+      mats.bronze,
+      tiller,
+    );
     binnacle.position.y = colH + 0.045;
 
     // Grounded stainless steel binnacle guard (continuous U-arch bolted down to cockpit sole + brace to pedestal)
     const gx = 0.09;
     const gz = 0.155;
     const gTopStraight = colH + 0.05;
-    const guardPts: THREE.Vector3[] = [
-      v3(gx, 0.01, -gz),
-      v3(gx, 0.42, -gz),
-      v3(gx, gTopStraight, -gz),
-    ];
+    const guardPts: THREE.Vector3[] = [v3(gx, 0.01, -gz), v3(gx, 0.42, -gz), v3(gx, gTopStraight, -gz)];
     for (let k = 1; k < 12; k++) {
       const a = Math.PI - (Math.PI * k) / 12; // pi -> 0 (port to starboard over compass)
       guardPts.push(v3(gx, gTopStraight + Math.sin(a) * gz, Math.cos(a) * gz));
@@ -185,7 +235,11 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
     kit.tube(guardPts, 0.014, mats.stainless, tiller, 48, 8);
     // Sole mounting flanges + horizontal pedestal brace clamps
     ([-1, 1] as const).forEach((sg) => {
-      const fl = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.032, 0.036, 0.02, 12)), mats.stainless, tiller);
+      const fl = kit.mesh(
+        kit.geom(new THREE.CylinderGeometry(0.032, 0.036, 0.02, 12)),
+        mats.stainless,
+        tiller,
+      );
       fl.position.set(gx, 0.01, sg * gz);
       kit.rod(v3(0, colH - 0.08, sg * 0.065), v3(gx, colH - 0.08, sg * gz), 0.011, mats.stainless, tiller);
     });
@@ -197,11 +251,19 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
     const rimG = kit.geom(new THREE.TorusGeometry(wheelR, 0.019, 10, 32));
     rimG.rotateY(Math.PI / 2);
     kit.mesh(rimG, mats.teak, wheelSpokes);
-    const hubW = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 14)), mats.bronze, wheelSpokes);
+    const hubW = kit.mesh(
+      kit.geom(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 14)),
+      mats.bronze,
+      wheelSpokes,
+    );
     hubW.rotation.z = Math.PI / 2;
     for (let sp = 0; sp < 6; sp++) {
       const ang = (sp * Math.PI) / 3;
-      const spoke = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.01, 0.013, wheelR + 0.06, 8)), mats.teak, wheelSpokes);
+      const spoke = kit.mesh(
+        kit.geom(new THREE.CylinderGeometry(0.01, 0.013, wheelR + 0.06, 8)),
+        mats.teak,
+        wheelSpokes,
+      );
       spoke.position.set(0, Math.cos(ang) * (wheelR * 0.5 + 0.02), Math.sin(ang) * (wheelR * 0.5 + 0.02));
       spoke.rotation.x = ang;
     }
@@ -221,7 +283,15 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
   auxRudder.lineTo(-0.3, -0.9);
   auxRudder.lineTo(0, -0.9);
   auxRudder.closePath();
-  const auxGeom = kit.geom(new THREE.ExtrudeGeometry(auxRudder, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 1 }));
+  const auxGeom = kit.geom(
+    new THREE.ExtrudeGeometry(auxRudder, {
+      depth: 0.03,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.01,
+      bevelSegments: 1,
+    }),
+  );
   auxGeom.translate(0, -0.38, -0.015);
   const aux = kit.mesh(auxGeom, mats.black, vane);
   const vanePivot = new THREE.Group();
@@ -239,7 +309,9 @@ function buildSteering(kit: YachtKit, lay: DeckLayout) {
   // brackets to the stern
   [0.32, 0.8].forEach((y) => {
     const sec = hullSectionAt(model, 0.012);
-    ([1, -1] as const).forEach((sg) => kit.rod(v3(sec.x - vx, y, sg * 0.05), v3(0, y, 0), 0.016, mats.stainless, vane));
+    ([1, -1] as const).forEach((sg) =>
+      kit.rod(v3(sec.x - vx, y, sg * 0.05), v3(0, y, 0), 0.016, mats.stainless, vane),
+    );
   });
   steeringGroup.add(vane);
 
@@ -259,7 +331,12 @@ export interface SailTextureBuilders {
   genoa: (triUV: SailTriangleUV) => THREE.Texture;
 }
 
-export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAssembly, sailTextures: SailTextureBuilders): RigAssembly {
+export function buildRigAssembly(
+  kit: YachtKit,
+  lay: DeckLayout,
+  hw: HardwareAssembly,
+  sailTextures: SailTextureBuilders,
+): RigAssembly {
   const { model, mats } = kit;
   const L = hullDims(model).length;
   const isCG = model === 'cape-george-36';
@@ -284,9 +361,13 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   // Double spreaders, swept slightly aft
   const levels = [0.4, 0.7].map((f) => baseY + mastH * f);
   const spans = [1.0, 0.72];
-  const tips: THREE.Vector3[][] = levels.map((y, i) => ([1, -1] as const).map((sg) => v3(mastX - 0.12, y, sg * spans[i])));
+  const tips: THREE.Vector3[][] = levels.map((y, i) =>
+    ([1, -1] as const).map((sg) => v3(mastX - 0.12, y, sg * spans[i])),
+  );
   levels.forEach((y, i) =>
-    ([0, 1] as const).forEach((k) => kit.rod(v3(mastX, y, 0), tips[i][k], 0.03 - i * 0.004, mats.spar, rigGroup))
+    ([0, 1] as const).forEach((k) =>
+      kit.rod(v3(mastX, y, 0), tips[i][k], 0.03 - i * 0.004, mats.spar, rigGroup),
+    ),
   );
 
   // Chainplates + turnbuckles, then shrouds routed over the spreader tips
@@ -324,10 +405,16 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   // Bronze gammon iron at stemhead + tip band
   kit.box(0.14, 0.16, 0.18, mats.bronze, rigGroup, bow.x - 0.02, bow.sheerY + 0.12, 0);
   kit.box(0.12, 0.1, 0.14, mats.bronze, rigGroup, spritTip.x, spritTip.y, 0);
-  kit.rod(spritTip, v3(bow.x - (isCG ? .62 : 1.25), 0.15, 0), 0.012, mats.wire, rigGroup);
+  kit.rod(spritTip, v3(bow.x - (isCG ? 0.62 : 1.25), 0.15, 0), 0.012, mats.wire, rigGroup);
   ([1, -1] as const).forEach((sg) => {
     const sec = hullSectionAt(model, 0.95);
-    kit.rod(spritTip, v3(sec.x, sec.sheerY - 0.05, sg * (sec.point(1)[1] + 0.01)), 0.008, mats.wire, rigGroup);
+    kit.rod(
+      spritTip,
+      v3(sec.x, sec.sheerY - 0.05, sg * (sec.point(1)[1] + 0.01)),
+      0.008,
+      mats.wire,
+      rigGroup,
+    );
   });
   const forestayTop = v3(mastX + 0.06, topY - 0.25, 0);
   kit.rod(forestayTop, spritTip, 0.009, mats.wire, rigGroup);
@@ -358,7 +445,13 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       shroud([v3(mx, mBase + mH - 0.1, 0), mTips[si], v3(mx - 0.06, deckAt(mx - 0.06, z) + 0.02, z)], 0.007);
       const zFwd = sg * (sheerHalfWidthAt(model, mx + 0.35) - 0.06);
       shroud([v3(mx, mBase + mH * 0.55, 0), v3(mx + 0.35, deckAt(mx + 0.35, zFwd) + 0.02, zFwd)], 0.0065);
-      kit.rod(v3(mx, mBase + mH - 0.05, 0), v3(stern.x + 0.12, stern.sheerY + 0.04, sg * 0.16), 0.007, mats.wire, rigGroup);
+      kit.rod(
+        v3(mx, mBase + mH - 0.05, 0),
+        v3(stern.x + 0.12, stern.sheerY + 0.04, sg * 0.16),
+        0.007,
+        mats.wire,
+        rigGroup,
+      );
     });
     // Triatic stay linking main masthead to mizzen masthead
     kit.rod(v3(mastX - 0.05, topY - 0.1, 0), v3(mx + 0.04, mBase + mH - 0.05, 0), 0.007, mats.wire, rigGroup);
@@ -376,7 +469,9 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
 
   // Animated Spanish ensign seized directly onto the backstay wire
   const ensignTex = kit.tex(createEnsignTexture());
-  const ensignMat = kit.mat(new THREE.MeshStandardMaterial({ map: ensignTex, roughness: 0.8, side: THREE.DoubleSide }));
+  const ensignMat = kit.mat(
+    new THREE.MeshStandardMaterial({ map: ensignTex, roughness: 0.8, side: THREE.DoubleSide }),
+  );
   const ensignGeom = kit.geom(new THREE.PlaneGeometry(0.46, 0.3, 12, 4));
   ensignGeom.translate(-0.23, 0, 0);
   const ensignBase = Float32Array.from(ensignGeom.attributes.position.array as Float32Array);
@@ -387,7 +482,12 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   ensignPivot.add(ensignMesh);
   // Two stainless halyard shackles/seizings clamping the hoist onto the backstay wire
   ([-0.13, 0.13] as const).forEach((dy) => {
-    const seizing = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.015, 0.015, 0.024, 10)), mats.stainless, ensignPivot, false);
+    const seizing = kit.mesh(
+      kit.geom(new THREE.CylinderGeometry(0.015, 0.015, 0.024, 10)),
+      mats.stainless,
+      ensignPivot,
+      false,
+    );
     seizing.position.set(0, dy, 0);
   });
   rigGroup.add(ensignPivot);
@@ -409,9 +509,10 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   rigGroup.add(windex);
   kit.box(0.06, 0.07, 0.06, mats.navWhite, rigGroup, mastX + 0.05, topY + 0.13, 0);
 
+  kit.batchStatic(rigGroup, [ensignPivot, windex]);
   // ── Main boom on a gooseneck pivot (swings with the sheet) ──
   const boomLen = design.boom;
-  const boomY = baseY + (isCG ? .75 : .89);
+  const boomY = baseY + (isCG ? 0.75 : 0.89);
   const boomPivot = new THREE.Group();
   boomPivot.position.set(mastX - 0.12, boomY, 0);
   const boomGeom = kit.geom(new THREE.CylinderGeometry(0.05, 0.065, boomLen, 14));
@@ -469,7 +570,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
         roughness: 0.74,
         metalness: 0.02,
         side: THREE.FrontSide,
-      })
+      }),
     );
 
   const mainSailStbdMat = makeSailMat(sailTextures.main(mainSailMeta.stbdTri));
@@ -485,7 +586,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       roughness: 0.78,
       metalness: 0.02,
       side: THREE.DoubleSide,
-    })
+    }),
   );
 
   const sails: Array<{ sail: AnimatedSail; jib: boolean }> = [];
@@ -506,7 +607,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       faces: 'branded',
       material: { starboard: mainSailStbdMat, port: mainSailPortMat },
     }),
-    false
+    false,
   );
   const yankee = addSail(
     new AnimatedSail({
@@ -518,7 +619,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       faces: 'branded',
       material: { starboard: genoaStbdMat, port: genoaPortMat },
     }),
-    true
+    true,
   );
   const staysail = addSail(
     new AnimatedSail({
@@ -530,7 +631,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       faces: 'double',
       material: clothMat,
     }),
-    true
+    true,
   );
   let mizzenSail: AnimatedSail | null = null;
   if (mizzen) {
@@ -545,20 +646,21 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
         faces: 'double',
         material: clothMat,
       }),
-      false
+      false,
     );
   }
 
   // ── Running rigging (dynamic): realistic multi-leg sheets to all 4 cockpit winches + coachroof halyard/mainsheet winches ──
   const lineGeom = kit.geom(new THREE.CylinderGeometry(1, 1, 1, 5));
   const runningLines: THREE.Object3D[] = [];
-  const mkLine = (m: THREE.Material) => {
-    const l = new THREE.Mesh(lineGeom, m);
-    sailsGroup.add(l);
-    runningLines.push(l);
-    return l;
+  // The numerous sheet segments have just two rope materials. The individual
+  // transforms stay dynamic while WebGL draws all segments of a colour at once.
+  const ropes = new Map<THREE.Material, THREE.Object3D[]>();
+  const mkChain = (count: number, m: THREE.Material) => {
+    const group = Array.from({ length: count }, () => new THREE.Object3D());
+    ropes.set(m, [...(ropes.get(m) ?? []), ...group]);
+    return group;
   };
-  const mkChain = (count: number, m: THREE.Material) => Array.from({ length: count }, () => mkLine(m));
 
   // Bronze mainsheet blocks (4:1 purchase): upper double block at boom end + lower sliding traveller car block
   const boomBlock = kit.box(0.08, 0.09, 0.06, mats.bronze, sailsGroup);
@@ -580,7 +682,15 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
   // Endurance 35 Ketch: 2:1 mizzen sheet tackle + forward lead under mizzen boom to mizzen mast-base cleat
   const mizzenSheetLegs = mizzen ? mkChain(3, mats.rope) : null;
 
-  const placePolyline = (segments: THREE.Mesh[], pts: THREE.Vector3[], radius: number) => {
+  const instances = [...ropes].map(([material, segments]) => {
+    const batch = new THREE.InstancedMesh(lineGeom, material, segments.length);
+    batch.frustumCulled = false;
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    sailsGroup.add(batch);
+    runningLines.push(batch);
+    return { batch, segments };
+  });
+  const placePolyline = (segments: THREE.Object3D[], pts: THREE.Vector3[], radius: number) => {
     for (let i = 0; i < segments.length; i++) {
       placeRod(segments[i], pts[i], pts[i + 1], radius);
     }
@@ -620,14 +730,52 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       const lee = f.lee < 0 ? -1 : 1;
       boomPivot.rotation.y = lee * f.trim;
       boomPivot.updateMatrix();
-      main.update({ time: f.time, trim: f.trim, twist: f.twist, lee, flutter: f.flutter, luff: f.luff, power: f.power, hoist: THREE.MathUtils.smoothstep(f.hoist, 0, .82) });
-      yankee.update({ time: f.time + 0.37, trim: f.jibTrim, twist: f.twist * 1.3, lee, flutter: f.flutter * 1.2, luff: f.luff, power: f.power, hoist: THREE.MathUtils.smoothstep(f.hoist, .18, 1) });
+      main.update({
+        reef: 0.26 * f.reef,
+        time: f.time,
+        trim: f.trim,
+        twist: f.twist,
+        lee,
+        flutter: f.flutter,
+        luff: f.luff,
+        power: f.power,
+        hoist: THREE.MathUtils.smoothstep(f.hoist, 0, 0.82),
+      });
+      yankee.update({
+        time: f.time + 0.37,
+        trim: f.jibTrim,
+        twist: f.twist * 1.3,
+        lee,
+        flutter: f.flutter * 1.2,
+        luff: f.luff,
+        power: f.power,
+        hoist: THREE.MathUtils.smoothstep(f.hoist, 0.18, 1) * (1 - 0.988 * f.reef),
+      });
       // Staysail trims slightly tighter inboard of the outer yankee genoa for a clean aerodynamic slot
-      staysail.update({ time: f.time + 0.71, trim: f.jibTrim * 0.82, twist: f.twist, lee, flutter: f.flutter * 0.8, luff: f.luff * 0.7, power: f.power, hoist: f.hoist });
+      staysail.update({
+        time: f.time + 0.71,
+        trim: f.jibTrim * 0.82,
+        twist: f.twist,
+        lee,
+        flutter: f.flutter * 0.8,
+        luff: f.luff * 0.7,
+        power: f.power,
+        hoist: f.hoist,
+      });
       if (mizzenSail && mizzenPivot && mizzen) {
         const mt = f.trim * 1.05;
         mizzenPivot.rotation.y = lee * mt;
-        mizzenSail.update({ time: f.time + 1.1, trim: mt, twist: f.twist, lee, flutter: f.flutter * 0.8, luff: f.luff, power: f.power, hoist: f.hoist });
+        mizzenSail.update({
+          reef: 0.21 * f.reef,
+          time: f.time + 1.1,
+          trim: mt,
+          twist: f.twist,
+          lee,
+          flutter: f.flutter * 0.8,
+          luff: f.luff,
+          power: f.power,
+          hoist: f.hoist,
+        });
       }
 
       // topping lift: masthead -> boom end
@@ -645,11 +793,16 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
 
         // 1. 4:1 Mainsheet tackle between boom-end double block and sliding traveller car
         tmpTrav.set(hw.travellerX, hw.travellerY + 0.04, THREE.MathUtils.clamp(tmpA.z * 0.75, -0.55, 0.55));
-        boomBlock.position.copy(tmpA).add(v3(0, -0.05, 0));
+        boomBlock.position.copy(tmpA);
+        boomBlock.position.y -= 0.05;
         travCarBlock.position.copy(tmpTrav);
         const fallOffsets = [-0.024, -0.008, 0.008, 0.024];
         fallOffsets.forEach((off, idx) => {
-          tmpFallTop.set(boomBlock.position.x + off * 0.5, boomBlock.position.y - 0.035, boomBlock.position.z + off);
+          tmpFallTop.set(
+            boomBlock.position.x + off * 0.5,
+            boomBlock.position.y - 0.035,
+            boomBlock.position.z + off,
+          );
           tmpFallBot.set(tmpTrav.x + off * 0.5, tmpTrav.y + 0.035, tmpTrav.z + off);
           placeRod(mainsheetFalls[idx], tmpFallTop, tmpFallBot, 0.0065);
         });
@@ -658,8 +811,15 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
         tmpGoose.copy(boomGooseLocal).applyMatrix4(boomPivot.matrix);
         placePolyline(
           mainsheetTail,
-          [boomBlock.position, tmpGoose, mastBaseStbd, rt.organizer.stbd, rt.clutch.stbd, rt.coachroofWinch.stbd],
-          0.0075
+          [
+            boomBlock.position,
+            tmpGoose,
+            mastBaseStbd,
+            rt.organizer.stbd,
+            rt.clutch.stbd,
+            rt.coachroofWinch.stbd,
+          ],
+          0.0075,
         );
 
         // 2. Main halyard routed down mast -> mast base port -> organizer -> clutch -> port coachroof winch
@@ -667,7 +827,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
         placePolyline(
           mainHalyard,
           [tmpB, mastBasePort, rt.organizer.port, rt.clutch.port, rt.coachroofWinch.port],
-          0.007
+          0.007,
         );
 
         // 3. Yankee / Genoa sheets (red braid) -> Primary (forward) deck-mounted winches -> over coaming lip -> cockpit tail
@@ -681,7 +841,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             leeKey === 'port' ? rt.coamingOver.portPrimary : rt.coamingOver.stbdPrimary,
             leeKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
           ],
-          0.0085
+          0.0085,
         );
         // Lazy (windward) Yankee sheet sweeps strictly FORWARD around the front of the staysail inner forestay,
         // then cleanly aft along the windward side deck OUTSIDE shrouds & cabin trunk to the windward primary winch!
@@ -703,7 +863,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             windKey === 'port' ? rt.coamingOver.portPrimary : rt.coamingOver.stbdPrimary,
             windKey === 'port' ? rt.cockpitTail.portPrimary : rt.cockpitTail.stbdPrimary,
           ],
-          0.0072
+          0.0072,
         );
 
         // 4. Cutter Staysail sheets (cream braid) -> coachroof inner tracks -> aft coachroof cheek blocks -> Secondary deck winches -> over coaming
@@ -717,7 +877,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             leeKey === 'port' ? rt.coamingOver.portSecondary : rt.coamingOver.stbdSecondary,
             leeKey === 'port' ? rt.cockpitTail.portSecondary : rt.cockpitTail.stbdSecondary,
           ],
-          0.008
+          0.008,
         );
         // Lazy (windward) staysail sheet passes cleanly in the clear slot BEHIND the staysail leech,
         // IN FRONT OF the main mast, and strictly ABOVE the cabin trunk roof to the windward coachroof track!
@@ -733,7 +893,7 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
             windKey === 'port' ? rt.coamingOver.portSecondary : rt.coamingOver.stbdSecondary,
             windKey === 'port' ? rt.cockpitTail.portSecondary : rt.cockpitTail.stbdSecondary,
           ],
-          0.0068
+          0.0068,
         );
 
         // 5. Endurance 35 Ketch 2:1 Mizzen sheet tackle + forward hauling lead to mizzen mast-base cleat (never crosses cockpit coaming!)
@@ -745,6 +905,13 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
           placeRod(mizzenSheetLegs[1], mizzenSail.clewPoint, tmpMizB, 0.0065);
           placeRod(mizzenSheetLegs[2], tmpMizB, tmpMizCleat, 0.006);
         }
+        for (const { batch, segments } of instances) {
+          for (let i = 0; i < segments.length; i++) {
+            segments[i].updateMatrix();
+            batch.setMatrixAt(i, segments[i].matrix);
+          }
+          batch.instanceMatrix.needsUpdate = true;
+        }
       }
 
       // Animated Spanish ensign streaming from the backstay wire
@@ -752,7 +919,9 @@ export function buildRigAssembly(kit: YachtKit, lay: DeckLayout, hw: HardwareAss
       for (let i = 0; i < ensignArr.length; i += 3) {
         const x = ensignBase[i];
         const frac = -x / 0.46;
-        ensignArr[i + 2] = ensignBase[i + 2] + frac * (0.045 + 0.03 * f.gust) * Math.sin(f.time * 9 + frac * 7 + ensignBase[i + 1] * 3);
+        ensignArr[i + 2] =
+          ensignBase[i + 2] +
+          frac * (0.045 + 0.03 * f.gust) * Math.sin(f.time * 9 + frac * 7 + ensignBase[i + 1] * 3);
         ensignArr[i + 1] = ensignBase[i + 1] - frac * frac * 0.028;
       }
       ensignPos.needsUpdate = true;

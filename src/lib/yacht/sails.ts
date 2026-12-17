@@ -12,7 +12,7 @@ export function computeSailPlanarFrame(
   tack: THREE.Vector3,
   head: THREE.Vector3,
   clew: THREE.Vector3,
-  face: 'starboard' | 'port'
+  face: 'starboard' | 'port',
 ): { toUV: (p: THREE.Vector3) => [number, number]; triUV: SailTriangleUV } {
   // Along the foot from clew (-X) toward tack (+X):
   // Viewing starboard (+Z) puts +X to screen-right, so u runs +alongXZ.
@@ -91,6 +91,8 @@ export interface SailFrame {
   power: number;
   /** 0..1, how far the sail is hoisted / unfurled. */
   hoist: number;
+  /** Fraction of the original luff gathered along the boom. */
+  reef?: number;
 }
 
 /**
@@ -110,6 +112,9 @@ export class AnimatedSail {
   private readonly leechPt = new THREE.Vector3();
   private readonly chord = new THREE.Vector3();
   private readonly headEff = new THREE.Vector3();
+  private readonly depthProfile: Float32Array;
+  private readonly normals: THREE.BufferAttribute;
+  private readonly reverseNormals: THREE.BufferAttribute | null;
 
   constructor(options: SailOptions) {
     this.opts = {
@@ -128,6 +133,13 @@ export class AnimatedSail {
     const count = cols * (segV + 1);
     this.position = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     this.position.setUsage(THREE.DynamicDrawUsage);
+    const normalBuffer = () =>
+      new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.normals = normalBuffer();
+    this.reverseNormals = options.faces === 'branded' ? normalBuffer() : null;
+    this.depthProfile = Float32Array.from({ length: cols }, (_, i) =>
+      Math.sin(Math.PI * Math.pow(i / segU, 0.85)),
+    );
 
     const stbdPlanar = computeSailPlanarFrame(tack, head, clew, 'starboard');
     const portPlanar = computeSailPlanarFrame(tack, head, clew, 'port');
@@ -173,6 +185,7 @@ export class AnimatedSail {
       }
       const geom = new THREE.BufferGeometry();
       geom.setAttribute('position', this.position);
+      geom.setAttribute('normal', face === 'port' ? this.reverseNormals! : this.normals);
       geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geom.setIndex(indices);
       const mesh = new THREE.Mesh(geom, resolveMaterial(face));
@@ -200,15 +213,22 @@ export class AnimatedSail {
     const omega = 15.5;
     const t = f.time;
 
-    this.headEff.lerpVectors(tack, head, kind === 'boom' ? hoist : 1);
-    const chordScale = kind === 'stay' ? hoist : 1;
+    const reef = kind === 'boom' ? THREE.MathUtils.clamp(f.reef ?? 0, 0, 0.46) : 0;
+    this.headEff.lerpVectors(tack, head, kind === 'boom' ? hoist * (1 - reef) : 1);
+    const chordScale = kind === 'stay' ? hoist : 1 - reef;
 
     let k = 0;
     for (let iv = 0; iv <= segV; iv++) {
-      const v = iv / segV;
+      // A slab reef lowers the head and takes up cloth at the foot. Keep the
+      // original UVs so the sewn panels and marks retain their scale aloft.
+      const clothV = iv / segV;
+      const v = Math.max(0, (clothV - reef) / (1 - reef));
+      const fold = THREE.MathUtils.smoothstep(reef - clothV, 0, 0.04);
       this.luffPt.lerpVectors(tack, this.headEff, v);
       this.leechPt.lerpVectors(clew, this.headEff, v);
-      this.chord.subVectors(this.leechPt, this.luffPt).multiplyScalar(chordScale * (1 + roach * Math.sin(Math.PI * v)));
+      this.chord
+        .subVectors(this.leechPt, this.luffPt)
+        .multiplyScalar(chordScale * (1 + roach * Math.sin(Math.PI * Math.max(clothV, reef))));
       this.chord.applyAxisAngle(UP, lee * (f.trim + f.twist * Math.pow(v, 1.25)));
       const chordLen = this.chord.length();
 
@@ -220,23 +240,30 @@ export class AnimatedSail {
       pz /= pl;
 
       const heightProfile =
-        kind === 'boom' ? (0.45 + 0.55 * THREE.MathUtils.smoothstep(v, 0, 0.22)) * (1 - 0.3 * v) : 1 - 0.35 * v;
+        kind === 'boom'
+          ? (0.45 + 0.55 * THREE.MathUtils.smoothstep(v, 0, 0.22)) * (1 - 0.3 * v)
+          : 1 - 0.35 * v;
       const sinV = Math.sin(Math.PI * v);
 
       for (let iu = 0; iu <= segU; iu++) {
         const s = iu / segU;
-        const depth = f.power * camber * chordLen * Math.sin(Math.PI * Math.pow(s, 0.85)) * heightProfile;
+        const depth = f.power * camber * chordLen * this.depthProfile[iu] * heightProfile;
         const s2 = s * s;
         const flutter =
           f.flutter *
           sinV *
-          (0.03 * s2 * s * Math.sin(omega * t - v * 7.0 + s * 2.0) + 0.012 * s2 * Math.sin(omega * 1.7 * t + v * 11.0));
+          (0.03 * s2 * s * Math.sin(omega * t - v * 7.0 + s * 2.0) +
+            0.012 * s2 * Math.sin(omega * 1.7 * t + v * 11.0));
         const inv = 1 - s;
         const luffing = f.luff * 0.07 * s * inv * inv * inv * sinV * Math.sin(omega * 1.3 * t + v * 5.0);
-        const off = depth * (1 - 0.6 * f.luff * inv * inv) + flutter + luffing;
+        const off =
+          depth * (1 - 0.6 * f.luff * inv * inv) +
+          flutter +
+          luffing +
+          fold * (iv % 2 ? 0.047 : -0.047) * Math.sin(Math.PI * s);
 
         arr[k++] = this.luffPt.x + this.chord.x * s + px * off;
-        arr[k++] = this.luffPt.y + this.chord.y * s;
+        arr[k++] = this.luffPt.y + this.chord.y * s - 0.1 * Math.max(0, reef - clothV);
         arr[k++] = this.luffPt.z + this.chord.z * s + pz * off;
       }
     }
@@ -246,7 +273,41 @@ export class AnimatedSail {
     this.headPoint.copy(this.headEff);
 
     this.position.needsUpdate = true;
-    for (const g of this.geometries) g.computeVertexNormals();
+    // Tangents of the regular cloth grid give one normal per vertex. The
+    // reverse face shares positions and has the exact opposite normal.
+    const norm = this.normals.array as Float32Array;
+    const stride = (segU + 1) * 3;
+    const sign = this.reverseNormals ? 1 : -1;
+    for (let y = 0; y < segV; y++) {
+      for (let x = 0; x <= segU; x++) {
+        const i = y * stride + 3 * x;
+        const l = x === 0 ? i : i - 3,
+          r = x === segU ? i : i + 3,
+          d = y === 0 ? i : i - stride,
+          u = i + stride;
+        const ax = arr[u] - arr[d],
+          ay = arr[u + 1] - arr[d + 1],
+          az = arr[u + 2] - arr[d + 2];
+        const bx = arr[r] - arr[l],
+          by = arr[r + 1] - arr[l + 1],
+          bz = arr[r + 2] - arr[l + 2];
+        const nx = ay * bz - az * by,
+          ny = az * bx - ax * bz,
+          nz = ax * by - ay * bx;
+        const inv = sign / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        norm[i] = nx * inv;
+        norm[i + 1] = ny * inv;
+        norm[i + 2] = nz * inv;
+      }
+    }
+    // The top row collapses into the head; borrow the last nonzero tangent.
+    norm.copyWithin(segV * stride, (segV - 1) * stride, segV * stride);
+    this.normals.needsUpdate = true;
+    if (this.reverseNormals) {
+      const reverse = this.reverseNormals.array;
+      for (let i = 0; i < norm.length; i++) reverse[i] = -norm[i];
+      this.reverseNormals.needsUpdate = true;
+    }
   }
 
   set visible(v: boolean) {

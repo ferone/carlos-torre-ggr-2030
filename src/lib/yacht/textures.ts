@@ -1,3 +1,4 @@
+import { surface, type BrandImage, type Ink, type Surface } from './surface';
 import * as THREE from 'three';
 import { DEFAULT_LOGO_OPTIONS, type LogoRenderOptions, type SailTriangleUV } from './types';
 import { WATERLINE_V } from './hull';
@@ -5,11 +6,12 @@ import { WATERLINE_V } from './hull';
 /**
  * Generates a realistic weathered teak-plank deck texture with black caulking and subtle wood grain.
  */
-export function createTeakDeckTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
+export function createTeakDeckTexture(detail = true): THREE.CanvasTexture {
+  const canvas = surface();
+  canvas.width = detail ? 2048 : 1024;
+  canvas.height = detail ? 1024 : 512;
+  const ctx = canvas.getContext('2d') as Ink;
+  ctx.scale(canvas.width / 512, canvas.height / 512);
 
   ctx.fillStyle = '#9D6E42';
   ctx.fillRect(0, 0, 512, 512);
@@ -19,7 +21,7 @@ export function createTeakDeckTexture(): THREE.CanvasTexture {
   for (let i = 0; i < planks; i++) {
     const shade = ((i * 7) % 5) * 5 - 10;
     ctx.fillStyle = `rgb(${171 + shade}, ${128 + shade}, ${87 + Math.floor(shade * 0.6)})`;
-    ctx.fillRect(0, i * plankH + .45, 512, plankH - .9);
+    ctx.fillRect(0, i * plankH + 0.45, 512, plankH - 0.9);
     ctx.fillStyle = '#382A20';
     ctx.fillRect(0, i * plankH, 512, 1.1);
   }
@@ -27,20 +29,25 @@ export function createTeakDeckTexture(): THREE.CanvasTexture {
   // Grain, caulk joints and aligned wooden plugs. The grain is seeded to
   // keep it still between render passes and between assembly film frames.
   let seed = 193;
-  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let i=0; i<planks; i++) {
-    const join = Math.round(((i*197+38)%480)+16);
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < planks; i++) {
+    const join = Math.round(((i * 197 + 38) % 480) + 16);
     ctx.fillStyle = '#49382d';
-    ctx.fillRect(join, i*plankH, 1.15, plankH);
-    for(const dx of [-5,5]) for(const dy of [4,12]) {
-      ctx.beginPath(); ctx.arc(join+dx, i*plankH+dy,1.3,0,Math.PI*2); ctx.fill();
-    }
-    for (let j=0; j<150; j++) {
-      const x=rand()*512, y=(i+rand())*plankH;
-      ctx.strokeStyle=rand()<.49?'rgba(75,35,9,.16)':'rgba(255,230,177,.17)';
-      ctx.lineWidth=.25+rand()*.45;
-      ctx.beginPath(); ctx.moveTo(x,y);
-      ctx.quadraticCurveTo(x+28,y+rand()-.5,x+15+rand()*96,y+rand()-.5);
+    ctx.fillRect(join, i * plankH, 1.15, plankH);
+    for (const dx of [-5, 5])
+      for (const dy of [4, 12]) {
+        ctx.beginPath();
+        ctx.arc(join + dx, i * plankH + dy, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    for (let j = 0; j < 150; j++) {
+      const x = rand() * 512,
+        y = (i + rand()) * plankH;
+      ctx.strokeStyle = rand() < 0.49 ? 'rgba(75,35,9,.16)' : 'rgba(255,230,177,.17)';
+      ctx.lineWidth = 0.25 + rand() * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 28, y + rand() - 0.5, x + 15 + rand() * 96, y + rand() - 0.5);
       ctx.stroke();
     }
   }
@@ -54,16 +61,44 @@ export function createTeakDeckTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// Subtle longitudinal grain for varnished cockpit furniture and companionway.
+export function createTimberTexture() {
+  const panel = surface();
+  panel.width = 1024;
+  panel.height = 256;
+  const ctx = panel.getContext('2d') as Ink;
+  ctx.fillStyle = '#efe6d9';
+  ctx.fillRect(0, 0, 1024, 256);
+  let seed = 2137;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 790; i++) {
+    const y = random() * 270 - 7;
+    const k = random();
+    const bend = Math.sin(y * 0.08) * 3;
+    ctx.lineWidth = k > 0.88 ? 1.9 : 0.2 + random();
+    ctx.strokeStyle = k > 0.58 ? 'rgba(93,49,21,.14)' : 'rgba(255,244,227,.38)';
+    ctx.beginPath();
+    ctx.moveTo(-2, y);
+    ctx.bezierCurveTo(340, y + bend, 535, y + Math.sin(y * 0.04) * 8, 1026, y);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(panel);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 /**
  * Tileable hand-laid laminate for the inside of the hull: cream flow-coat over chopped-strand mat.
  * The frames and stringers are real geometry now, so nothing structural is painted on.
  */
 export function createHullInteriorTexture(): THREE.CanvasTexture {
   const S = 512;
-  const canvas = document.createElement('canvas');
+  const canvas = surface();
   canvas.width = S;
   canvas.height = S;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d') as Ink;
   ctx.fillStyle = '#D3CCBC';
   ctx.fillRect(0, 0, S, S);
 
@@ -113,10 +148,10 @@ export function createHullInteriorTexture(): THREE.CanvasTexture {
 
 /** Spanish civil ensign (red-yellow-red, 1:2:1) with a little cloth shading. */
 export function createEnsignTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
+  const canvas = surface();
   canvas.width = 192;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d') as Ink;
   ctx.fillStyle = '#AA151B';
   ctx.fillRect(0, 0, 192, 128);
   ctx.fillStyle = '#F1BF00';
@@ -130,10 +165,10 @@ export function createEnsignTexture(): THREE.CanvasTexture {
 export function createNavChartTexture(): THREE.CanvasTexture {
   const W = 512;
   const H = 384;
-  const canvas = document.createElement('canvas');
+  const canvas = surface();
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d') as Ink;
 
   // Parchment ocean chart base
   ctx.fillStyle = '#F4ECDA';
@@ -231,15 +266,15 @@ export function createNavChartTexture(): THREE.CanvasTexture {
 
 /** Helper to optionally render an image tinted crisp white or deep navy onto an offscreen canvas. */
 function getTintedLogoCanvas(
-  img: HTMLImageElement,
+  img: BrandImage,
   tintHex: string | null,
   targetW: number,
-  targetH: number
-): HTMLCanvasElement {
-  const off = document.createElement('canvas');
+  targetH: number,
+): Surface {
+  const off = surface();
   off.width = Math.max(2, Math.round(targetW));
   off.height = Math.max(2, Math.round(targetH));
-  const octx = off.getContext('2d')!;
+  const octx = off.getContext('2d') as Ink;
   octx.drawImage(img, 0, 0, off.width, off.height);
   if (tintHex) {
     octx.globalCompositeOperation = 'source-in';
@@ -250,7 +285,7 @@ function getTintedLogoCanvas(
 }
 
 /**
- * Creates a 2048x512 aspect-matched EXTERIOR hull finish texture:
+ * Creates an aspect-matched EXTERIOR hull finish texture:
  * - Upper freeboard (tHalf 0.46..1.0): glossy topsides, burnished gold cove stripe,
  *   and Sponsor Logo + Wordmark positioned proudly ABOVE the waterline with 1:1 world aspect compensation.
  * - Lower underwater body (tHalf < 0.46): white boot-top + anti-fouling red.
@@ -259,18 +294,21 @@ export function createHullBrandingTexture(
   brandName: string,
   hullHex: string,
   coveHex: string,
-  logoImg?: HTMLImageElement | null,
+  logoImg?: BrandImage | null,
   options: LogoRenderOptions = DEFAULT_LOGO_OPTIONS,
   defaultLabel = 'YOUR BRAND',
   hullSubtitleShort = 'CARLOS TORRE · GGR 2030',
-  hullSubtitleLong = 'CARLOS TORRE · GOLDEN GLOBE RACE 2030'
+  hullSubtitleLong = 'CARLOS TORRE · GOLDEN GLOBE RACE 2030',
+  detail = true,
 ): THREE.CanvasTexture {
   const W = 2048;
   const H = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
+  const canvas = surface();
+  const density = detail ? 2 : 1;
+  canvas.width = W * density;
+  canvas.height = H * density;
+  const ctx = canvas.getContext('2d') as Ink;
+  ctx.scale(density, density);
 
   // The hull UVs map a level painted waterline to v = WATERLINE_V (see hull.ts liveryV)
   const WATERLINE_Y = Math.round((1 - WATERLINE_V) * H); // 292
@@ -305,10 +343,14 @@ export function createHullBrandingTexture(
   if (options.layout === 'race') {
     // Conservative name strip below the gunwale. The unmarked forward
     // quarter and working jib are reserved for the organiser.
-    ctx.font = 'bold 17px Arial';
+    ctx.font = 'bold 20px Arial';
+    ctx.save();
+    ctx.translate(W * 0.5, 0);
+    ctx.scale(0.85, 1);
     ctx.fillStyle = hullHex.toLowerCase() === '#f4f1ea' ? '#111' : '#fff';
     ctx.textAlign = 'center';
-    ctx.fillText(label, W * .5, 25, W * .38);
+    ctx.fillText(label, 0, 25, W * 0.34);
+    ctx.restore();
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
@@ -323,8 +365,8 @@ export function createHullBrandingTexture(
   ctx.shadowColor = 'rgba(0,0,0,0.65)';
   ctx.shadowBlur = 14;
 
-  if (logoImg && logoImg.naturalWidth > 0) {
-    const aspect = logoImg.naturalWidth / Math.max(1, logoImg.naturalHeight);
+  if (logoImg && logoImg.width > 0) {
+    const aspect = logoImg.width / Math.max(1, logoImg.height);
     const maxH = 165 * options.scale;
     const maxW = 300 * options.scale;
     let drawW = maxH * aspect;
@@ -338,13 +380,15 @@ export function createHullBrandingTexture(
       logoImg,
       options.hullTone === 'white' ? '#F4F1EA' : null,
       drawW * 2,
-      drawH * 2
+      drawH * 2,
     );
 
     if (options.showNameWithLogo) {
       const totalGap = 32;
       ctx.font = '800 84px "Manrope Variable", Arial, sans-serif';
       const textW = Math.min(640, ctx.measureText(label).width);
+      const fit = Math.min(1, (W * 0.34) / (drawW + totalGap + textW));
+      ctx.scale(fit, fit);
       const lockupLeft = -(drawW + totalGap + textW) * 0.5;
 
       ctx.drawImage(logoCanvas, lockupLeft, -drawH * 0.5, drawW, drawH);
@@ -357,7 +401,7 @@ export function createHullBrandingTexture(
 
       ctx.fillStyle = coveHex;
       ctx.font = '700 28px "IBM Plex Mono", monospace';
-      ctx.fillText(hullSubtitleShort, textX, 38);
+      ctx.fillText(hullSubtitleShort, textX, 38, textW);
     } else {
       ctx.drawImage(logoCanvas, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
     }
@@ -366,7 +410,7 @@ export function createHullBrandingTexture(
     ctx.font = '800 88px "Manrope Variable", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 0, -18, 820);
+    ctx.fillText(label, 0, -18, W * 0.34);
 
     ctx.fillStyle = coveHex;
     ctx.font = '700 28px "IBM Plex Mono", monospace';
@@ -381,7 +425,7 @@ export function createHullBrandingTexture(
 }
 
 /** Measures wide letter-spaced single-line uppercase string width. */
-function measureSpacedText(ctx: CanvasRenderingContext2D, text: string, trackingPx: number): number {
+function measureSpacedText(ctx: Ink, text: string, trackingPx: number): number {
   if (!text) return 0;
   let w = 0;
   for (let i = 0; i < text.length; i++) {
@@ -393,12 +437,12 @@ function measureSpacedText(ctx: CanvasRenderingContext2D, text: string, tracking
 
 /** Renders uppercase typography centered at cx with generous custom letter spacing & optional thin outline. */
 function drawSpacedText(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ink,
   text: string,
   cx: number,
   y: number,
   trackingPx: number,
-  strokeHalo = false
+  strokeHalo = false,
 ) {
   const totalW = measureSpacedText(ctx, text, trackingPx);
   let cursor = cx - totalW * 0.5;
@@ -417,12 +461,12 @@ function drawSpacedText(
 
 /** Fits uppercase lines with wide tracking into maxWidth, splitting 2+ word phrases cleanly if helpful. */
 function layoutSailTitleLines(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ink,
   label: string,
   maxWidth: number,
   maxFontPx: number,
   minFontPx: number,
-  trackingRatio = 0.22
+  trackingRatio = 0.22,
 ): { lines: string[]; fontSize: number; tracking: number } {
   const words = label.trim().split(/\s+/).filter(Boolean);
   let candidateLines = [label];
@@ -472,10 +516,10 @@ function sailRowSpanAtY(tri: SailTriangleUV, size: number, yPx: number): [number
 /** High-resolution tiled woven Dacron cloth bump map. */
 export function createDacronBumpTexture(): THREE.CanvasTexture {
   const S = 512;
-  const c = document.createElement('canvas');
+  const c = surface();
   c.width = S;
   c.height = S;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d') as Ink;
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, S, S);
 
@@ -495,10 +539,10 @@ export function createDacronBumpTexture(): THREE.CanvasTexture {
 /** 1024x1024 Plain stitched ocean Dacron texture for Cutter Staysail & Mizzen. */
 export function createPlainDacronTexture(): THREE.CanvasTexture {
   const S = 1024;
-  const c = document.createElement('canvas');
+  const c = surface();
   c.width = S;
   c.height = S;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d') as Ink;
   const grad = ctx.createLinearGradient(0, 0, S, S);
   grad.addColorStop(0, '#F4EFE3');
   grad.addColorStop(1, '#E4D9C4');
@@ -521,7 +565,33 @@ export function createPlainDacronTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Creates a high-resolution 2048x2048 isotropic Dacron mainsail CanvasTexture mapped into
+ * Trim the unused columns either side of the triangle without altering
+ * the planar coordinates. The transform restores the original 1:1 UVs on
+ * each face, leaving a margin for the curved leech. A 4096-row main thus
+ * needs less than half the memory of a square 4K texture.
+ */
+function sailPanel(uv: SailTriangleUV, pixels: number) {
+  const u = [uv.tack[0], uv.head[0], uv.clew[0]];
+  const start = Math.floor((Math.min(...u) - 0.028) * pixels);
+  const end = Math.ceil((Math.max(...u) + 0.028) * pixels);
+  const panel = surface();
+  panel.width = end - start;
+  panel.height = pixels;
+  const ctx = panel.getContext('2d') as Ink;
+  ctx.setTransform(pixels / 2048, 0, 0, pixels / 2048, -start, 0);
+  function finish() {
+    const tex = new THREE.CanvasTexture(panel);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.repeat.x = pixels / panel.width;
+    tex.offset.x = -start / panel.width;
+    return tex;
+  }
+  return { ctx, finish };
+}
+
+/**
+ * Creates a high-resolution isotropic Dacron mainsail CanvasTexture mapped into
  * the sail's exact 1:1 planar triangle (`triUV`), so logos, wide-spaced typography,
  * corner patches, and batten pockets NEVER suffer triangular UV squeeze on either side.
  */
@@ -529,16 +599,14 @@ export function createSailBrandingTexture(
   brandName: string,
   accentHex: string,
   triUV: SailTriangleUV,
-  logoImg?: HTMLImageElement | null,
+  logoImg?: BrandImage | null,
   options: LogoRenderOptions = DEFAULT_LOGO_OPTIONS,
   subtitle = 'GGR 2030 · ESP-CT',
-  defaultLabel = 'YOUR BRAND'
+  defaultLabel = 'YOUR BRAND',
+  detail = true,
 ): THREE.CanvasTexture {
   const S = 2048;
-  const canvas = document.createElement('canvas');
-  canvas.width = S;
-  canvas.height = S;
-  const ctx = canvas.getContext('2d')!;
+  const { ctx, finish } = sailPanel(triUV, detail ? 4096 : 2048);
 
   const tk: [number, number] = [triUV.tack[0] * S, (1 - triUV.tack[1]) * S];
   const hd: [number, number] = [triUV.head[0] * S, (1 - triUV.head[1]) * S];
@@ -631,26 +699,31 @@ export function createSailBrandingTexture(
   if (options.layout === 'race') {
     // One small panel on both sides. Sized from the 86% UV span using
     // the largest main luff; artwork stays inside 2.5 by 1.2 metres.
-    const cy = topY + sailH * .53;
-    const [left,right] = sailRowSpanAtY(triUV,S,cy) ?? [S*.45,S*.55];
-    const cx=(left+right)/2;
-    const width=Math.min(286, (right-left)*.74);
+    const cy = topY + sailH * 0.53;
+    const [left, right] = sailRowSpanAtY(triUV, S, cy) ?? [S * 0.45, S * 0.55];
+    const cx = (left + right) / 2;
+    const width = Math.min(286, (right - left) * 0.74);
     const withText = !logoImg || options.showNameWithLogo;
     if (logoImg) {
-      const k=Math.min(1,options.scale);
-      const ratio=logoImg.naturalWidth/Math.max(1,logoImg.naturalHeight);
-      const h=Math.min(withText ? 82 : 134, width / ratio)*k;
-      const logo=getTintedLogoCanvas(logoImg,options.sailTone==='navy'?'#081424':null,h*ratio*3,h*3);
-      ctx.drawImage(logo,cx-h*ratio/2,cy-h/2-(withText?24:0),h*ratio,h);
+      const k = Math.min(1, options.scale);
+      const ratio = logoImg.width / Math.max(1, logoImg.height);
+      const h = Math.min(withText ? 82 : 134, width / ratio) * k;
+      const logo = getTintedLogoCanvas(
+        logoImg,
+        options.sailTone === 'navy' ? '#081424' : null,
+        h * ratio * 3,
+        h * 3,
+      );
+      ctx.drawImage(logo, cx - (h * ratio) / 2, cy - h / 2 - (withText ? 24 : 0), h * ratio, h);
     }
-    if(withText){
-      ctx.fillStyle='#102739'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.font = '800 '+(logoImg ? 31 : 48)+'px "Manrope Variable", Arial';
-      ctx.fillText(label,cx,cy+(logoImg?46:0),width);
+    if (withText) {
+      ctx.fillStyle = '#102739';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 ' + (logoImg ? 31 : 48) + 'px "Manrope Variable", Arial';
+      ctx.fillText(label, cx, cy + (logoImg ? 46 : 0), width);
     }
-    const tex=new THREE.CanvasTexture(canvas);
-    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=8;
-    return tex;
+    return finish();
   }
   const emblemY = topY + sailH * 0.555;
   const textZoneY = topY + sailH * 0.725;
@@ -664,8 +737,8 @@ export function createSailBrandingTexture(
   const safeEmblemCX = (spanAtEmblem[0] + spanAtEmblem[1]) * 0.5 + inwardDirX * safeEmblemW * 0.04;
 
   ctx.save();
-  if (logoImg && logoImg.naturalWidth > 0) {
-    const aspect = logoImg.naturalWidth / Math.max(1, logoImg.naturalHeight);
+  if (logoImg && logoImg.width > 0) {
+    const aspect = logoImg.width / Math.max(1, logoImg.height);
     const maxEmblemH = Math.min(235 * options.scale, safeEmblemW * 0.78);
     const maxEmblemW = Math.min(340 * options.scale, safeEmblemW);
     let drawW = maxEmblemH * aspect;
@@ -679,7 +752,7 @@ export function createSailBrandingTexture(
       logoImg,
       options.sailTone === 'navy' ? '#081424' : null,
       drawW * 2,
-      drawH * 2
+      drawH * 2,
     );
 
     const drawY = options.showNameWithLogo
@@ -741,28 +814,23 @@ export function createSailBrandingTexture(
   }
   ctx.restore();
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
-  return tex;
+  return finish();
 }
 
 /**
- * 2048x2048 Undistorted Dual-Faced Yankee Genoa Texture:
+ * Undistorted Dual-Faced Yankee Genoa Texture:
  * Features heavy Dacron panel seams, deep navy/gold sacrificial UV leech/foot trim,
  * corner patches, and a LARGE centered secondary emblem rendered distortion-free on both faces.
  */
 export function createGenoaBrandingTexture(
   accentHex: string,
   triUV: SailTriangleUV,
-  genoaLogoImg?: HTMLImageElement | null,
-  logoScale = 1.0
+  genoaLogoImg?: BrandImage | null,
+  logoScale = 1.0,
+  detail = true,
 ): THREE.CanvasTexture {
   const S = 2048;
-  const canvas = document.createElement('canvas');
-  canvas.width = S;
-  canvas.height = S;
-  const ctx = canvas.getContext('2d')!;
+  const { ctx, finish } = sailPanel(triUV, detail ? (genoaLogoImg ? 4096 : 3072) : 2048);
 
   const tk: [number, number] = [triUV.tack[0] * S, (1 - triUV.tack[1]) * S];
   const hd: [number, number] = [triUV.head[0] * S, (1 - triUV.head[1]) * S];
@@ -820,14 +888,14 @@ export function createGenoaBrandingTexture(
   ctx.restore();
 
   // Large Undistorted Secondary Emblem centered in wide lower-mid Genoa belly
-  if (genoaLogoImg && genoaLogoImg.naturalWidth > 0) {
+  if (genoaLogoImg && genoaLogoImg.width > 0) {
     const genoaH = footY - topY;
     const emblemY = topY + genoaH * 0.67;
     const span = sailRowSpanAtY(triUV, S, emblemY) || [S * 0.3, S * 0.7];
     const safeCX = (span[0] + span[1]) * 0.5;
     const safeW = (span[1] - span[0]) * 0.68;
 
-    const aspect = genoaLogoImg.naturalWidth / Math.max(1, genoaLogoImg.naturalHeight);
+    const aspect = genoaLogoImg.width / Math.max(1, genoaLogoImg.height);
     const maxDim = Math.min(390 * logoScale, safeW);
     let drawW = maxDim * aspect;
     let drawH = maxDim;
@@ -843,10 +911,7 @@ export function createGenoaBrandingTexture(
     ctx.restore();
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
-  return tex;
+  return finish();
 }
 
 /**
@@ -854,10 +919,10 @@ export function createGenoaBrandingTexture(
  * so clearcoat hull topsides, bronze winches, and stainless rigging catch crisp reflections.
  */
 export function createTwilightEnvTexture(renderer: THREE.WebGLRenderer): THREE.Texture {
-  const c = document.createElement('canvas');
+  const c = surface();
   c.width = 512;
   c.height = 256;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d') as Ink;
 
   const skyGrad = ctx.createLinearGradient(0, 0, 0, 256);
   skyGrad.addColorStop(0.0, '#071426');

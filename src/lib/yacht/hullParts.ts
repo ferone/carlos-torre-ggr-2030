@@ -36,7 +36,7 @@ function buildFramesGeometry(
   xs: number[],
   depth: number,
   thick: number,
-  side: 'port' | 'starboard'
+  side: 'port' | 'starboard',
 ): THREE.BufferGeometry {
   const pos: number[] = [];
   const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
@@ -67,7 +67,12 @@ function buildFramesGeometry(
       // Floor timber across the bilge keel sump
       for (let k = 1; k <= 4; k++) {
         const f = k / 4;
-        path.push([THREE.MathUtils.lerp(pb[0], stbd0[0], f), THREE.MathUtils.lerp(pb[1], stbd0[1], f), depth, 0]);
+        path.push([
+          THREE.MathUtils.lerp(pb[0], stbd0[0], f),
+          THREE.MathUtils.lerp(pb[1], stbd0[1], f),
+          depth,
+          0,
+        ]);
       }
     } else {
       path.push(...sidePts(1));
@@ -111,7 +116,7 @@ function buildBulkhead(
   opts?: {
     sideDoors?: { innerZ: number; outerZ: number };
     centerEngineBay?: { engineTopY: number; stairBotY: number };
-  }
+  },
 ) {
   const L = hullDims(kit.model).length;
   const sec = hullSectionAt(kit.model, x / L + 0.5);
@@ -168,13 +173,19 @@ function buildBulkhead(
   if (doorHalf > 0) {
     const ceilEdge = Math.min(
       interiorCeilingAt(kit.model, lay, x, -doorHalf),
-      interiorCeilingAt(kit.model, lay, x, doorHalf)
+      interiorCeilingAt(kit.model, lay, x, doorHalf),
     );
     if (opts?.centerEngineBay) {
       // Lower compact engine-room mechanical door beneath the companionway stairs
       addArchedHole(-doorHalf, doorHalf, SOLE_Y + 0.03, opts.centerEngineBay.engineTopY, true);
       // Upper companionway stairwell portal above the stairs up to the cabin ceiling
-      addArchedHole(-doorHalf - 0.02, doorHalf + 0.02, opts.centerEngineBay.stairBotY, ceilEdge - 0.06, false);
+      addArchedHole(
+        -doorHalf - 0.02,
+        doorHalf + 0.02,
+        opts.centerEngineBay.stairBotY,
+        ceilEdge - 0.06,
+        false,
+      );
     } else {
       // Full-height standing walk-through cabin doorway (nearly floor-to-ceiling!)
       const doorTop = Math.min(ceilEdge - 0.08, SOLE_Y + 1.52);
@@ -188,21 +199,29 @@ function buildBulkhead(
     const sideTop = Math.min(
       interiorCeilingAt(kit.model, lay, x, maxAllowedZ) - 0.08,
       interiorCeilingAt(kit.model, lay, x, innerZ) - 0.08,
-      SOLE_Y + 1.44
+      SOLE_Y + 1.44,
     );
     // Full-height standing walk-through doors into Port & Starboard aft single-bed cabins!
     addArchedHole(innerZ, maxAllowedZ, SOLE_Y + 0.03, sideTop, true);
     addArchedHole(-maxAllowedZ, -innerZ, SOLE_Y + 0.03, sideTop, true);
   }
 
-  const geom = kit.geom(new THREE.ExtrudeGeometry(shape, { depth: 0.024, bevelEnabled: false, curveSegments: 6 }));
+  const geom = kit.geom(
+    new THREE.ExtrudeGeometry(shape, { depth: 0.024, bevelEnabled: false, curveSegments: 6 }),
+  );
   geom.rotateY(-Math.PI / 2);
   geom.translate(x + 0.012, 0, 0);
   kit.mesh(geom, kit.mats.plywood, parent);
 }
 
 /** Teak-and-holly cabin sole: a flat floor clipped to the inside of the hull with a bilge-tank inspection cutout. */
-function buildCabinSole(kit: YachtKit, u0: number, u1: number, parent: THREE.Object3D, tankWindow?: [number, number]) {
+function buildCabinSole(
+  kit: YachtKit,
+  u0: number,
+  u1: number,
+  parent: THREE.Object3D,
+  tankWindow?: [number, number],
+) {
   const inset = LINER_INSET + 0.01;
   const edge: Array<[number, number]> = [];
   for (let k = 0; k <= 24; k++) {
@@ -271,11 +290,19 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   // ── Interior structure & furnished accommodation ──
   const interiorGroup = new THREE.Group();
   interiorGroup.name = 'interior';
-  const linerStbd = kit.mesh(kit.geom(buildHullLinerSideGeometry(model, 'starboard')), mats.laminate, interiorGroup);
+  const linerStbd = kit.mesh(
+    kit.geom(buildHullLinerSideGeometry(model, 'starboard')),
+    mats.laminate,
+    interiorGroup,
+  );
   starboardCutawayParts.push(linerStbd);
   kit.mesh(kit.geom(buildHullLinerSideGeometry(model, 'port')), mats.laminate, interiorGroup);
 
-  const rimStbd = kit.mesh(kit.geom(buildSheerRimSideGeometry(model, 'starboard')), mats.gelcoat, interiorGroup);
+  const rimStbd = kit.mesh(
+    kit.geom(buildSheerRimSideGeometry(model, 'starboard')),
+    mats.gelcoat,
+    interiorGroup,
+  );
   rimStbd.receiveShadow = false;
   starboardCutawayParts.push(rimStbd);
   const rimPort = kit.mesh(kit.geom(buildSheerRimSideGeometry(model, 'port')), mats.gelcoat, interiorGroup);
@@ -284,7 +311,11 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   const frameXs: number[] = [];
   for (let u = 0.1; u <= 0.9; u += 0.052) frameXs.push((u - 0.5) * L);
   kit.mesh(buildFramesGeometry(kit, frameXs, 0.055, 0.045, 'port'), mats.frame, interiorGroup);
-  const framesStbd = kit.mesh(buildFramesGeometry(kit, frameXs, 0.055, 0.045, 'starboard'), mats.frame, interiorGroup);
+  const framesStbd = kit.mesh(
+    buildFramesGeometry(kit, frameXs, 0.055, 0.045, 'starboard'),
+    mats.frame,
+    interiorGroup,
+  );
   starboardCutawayParts.push(framesStbd);
 
   // Longitudinal top-hat stringers (starboard ones hide cleanly during cross-section cutaway)
@@ -336,7 +367,12 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
     kit.box(hatchLen + 0.03, 0.008, hatchW + 0.03, mats.black, interiorGroup, hatchMidX, SOLE_Y + 0.004, 0);
     kit.box(hatchLen, 0.011, hatchW, mats.teak, interiorGroup, hatchMidX, SOLE_Y + 0.007, 0);
     // Recessed bronze lifting ring pull on the bilge hatch
-    const ring = kit.mesh(kit.geom(new THREE.TorusGeometry(0.024, 0.0045, 8, 18)), mats.bronze, interiorGroup, false);
+    const ring = kit.mesh(
+      kit.geom(new THREE.TorusGeometry(0.024, 0.0045, 8, 18)),
+      mats.bronze,
+      interiorGroup,
+      false,
+    );
     ring.rotation.x = Math.PI / 2;
     ring.position.set(hatchMidX + hatchLen * 0.34, SOLE_Y + 0.015, 0);
   }
@@ -346,7 +382,13 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   kit.box(0.46, 0.32, 0.32, mats.teak, interiorGroup, mastX, SOLE_Y - 0.01 - 0.16, 0);
   kit.box(0.28, 0.024, 0.24, mats.stainless, interiorGroup, mastX, SOLE_Y + 0.014, 0);
   // Compression post rising continuously from stainless mast-step flange up to coachroof beneath mast step
-  kit.rod(v3(mastX, SOLE_Y + 0.024, 0), v3(mastX, lay.roofAt(mastX, 0) - 0.04, 0), 0.055, mats.teak, interiorGroup);
+  kit.rod(
+    v3(mastX, SOLE_Y + 0.024, 0),
+    v3(mastX, lay.roofAt(mastX, 0) - 0.04, 0),
+    0.055,
+    mats.teak,
+    interiorGroup,
+  );
 
   // Full furnished 3D hull-conforming interior: V-berth, head, wet locker, saloon table & curved settees/shelves,
   // bilge water tanks, port L-galley, starboard chart & SSB radio station, stairs, coaxial diesel & fuel tank
@@ -355,6 +397,8 @@ export function buildHullAssembly(kit: YachtKit): HullAssembly {
   interiorGroup.add(furniture);
   buildFurnishedInterior(kit, furniture, { aftX, saloonFwdX, vBerthX, crashX });
 
+  const quarter = furniture.getObjectByName('starboard-quarter')!;
+  kit.batchStatic(furniture, [quarter]);
   return {
     hullGroup,
     interiorGroup,

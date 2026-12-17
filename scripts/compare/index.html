@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:," />
+    <title>Compare editions · Carlos Torre 2030</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #e8f3fa;
+        background: #061925;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      header > div,
+      section > div,
+      a {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        min-height: 84px;
+        gap: 14px 36px;
+        padding: 14px 3.25vw;
+        border-bottom: 1px solid #ffffff26;
+        flex-wrap: wrap;
+      }
+      header > div {
+        background: #102c3c;
+        border-radius: 28px;
+        padding: 4px;
+        gap: 4px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 auto 0 0;
+        letter-spacing: -0.02em;
+      }
+      small {
+        display: block;
+        color: #9eb4c2;
+        letter-spacing: 0.15em;
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      button {
+        border: 0;
+        border-radius: 24px;
+        padding: 9px 16px;
+        color: #c3d6e1;
+        background: transparent;
+        font: 600 13px/1.4 system-ui;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #244357;
+      }
+      button[aria-pressed='true'] {
+        color: #102637;
+        background: #f8f6f0;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #ff804e;
+        outline-offset: 3px;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        gap: 8px;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      a:after {
+        content: '↗';
+        font-size: 16px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 32px;
+        padding: 26px 3.25vw 40px;
+      }
+      section {
+        min-width: 0;
+      }
+      section > div {
+        justify-content: space-between;
+        gap: 12px;
+        max-width: var(--width, 100%);
+        margin: 0 auto 14px;
+      }
+      h2 {
+        margin: 0;
+        font:
+          400 clamp(22px, 2.4vw, 36px)/1.2 Georgia,
+          serif;
+        letter-spacing: -0.035em;
+      }
+      h2 b {
+        font: 500 11px/1 monospace;
+        color: #ff906a;
+        letter-spacing: 0.08em;
+        margin-right: 8px;
+        vertical-align: middle;
+      }
+      figure {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+        box-shadow: 0 12px 40px #010f184a;
+        background: #132e41;
+        max-width: 100%;
+        margin: auto;
+      }
+      iframe {
+        border: 0;
+        position: absolute;
+        inset: 0;
+        transform-origin: top left;
+        background: #061925;
+      }
+      footer {
+        margin: 0 3.25vw;
+        padding-top: 20px;
+        border-top: 1px solid #ffffff26;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 24px;
+        flex-wrap: wrap;
+        color: #aac0cd;
+        font-size: 13px;
+      }
+      footer a {
+        color: #fff;
+      }
+      footer nav {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      footer nav a {
+        border: 1px solid #ffffff36;
+        border-radius: 22px;
+        padding: 4px 14px;
+      }
+      footer nav a:hover {
+        background: #17384b;
+      }
+      @media (max-width: 980px) {
+        header {
+          gap: 12px;
+        }
+        h1 {
+          width: 100%;
+        }
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 550px) {
+        button {
+          padding: 7px 10px;
+          font-size: 12px;
+        }
+        h2 b {
+          display: none;
+        }
+        header {
+          gap: 9px;
+        }
+        a {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Carlos Torre <small>GGR 2030 · Design review</small></h1>
+      <div role="group" aria-label="Edition">
+        <button data-edition="international" aria-pressed="true">International</button>
+        <button data-edition="euskadi" aria-pressed="false">Euskadi</button>
+      </div>
+      <div role="group" aria-label="Screen size">
+        <button data-size="desktop" aria-pressed="true">Desktop</button>
+        <button data-size="phone" aria-pressed="false">Phone</button>
+      </div>
+      <a id="open" target="_blank" rel="noopener">Open redesign</a>
+    </header>
+    <main>
+      <section>
+        <div>
+          <h2><b>01</b> Original</h2>
+          <a target="_blank" rel="noopener"></a>
+        </div>
+        <figure><iframe title="Current public campaign"></iframe></figure>
+      </section>
+      <section>
+        <div>
+          <h2><b>02</b> Redesign</h2>
+          <a target="_blank" rel="noopener"></a>
+        </div>
+        <figure><iframe title="New local campaign"></iframe></figure>
+      </section>
+    </main>
+    <footer>
+      <nav aria-label="Open local fullscreen studio">
+        <strong>3D studio</strong>
+        <a id="lite" target="_blank" rel="noopener">Lite</a>
+        <a id="auto" target="_blank" rel="noopener">Auto</a>
+        <a id="4k" target="_blank" rel="noopener">4K</a>
+      </nav>
+      <a id="proposal" target="_blank" rel="noopener">Full proposal</a>
+      <a id="brief" target="_blank" rel="noopener">Two-page summary</a>
+      <a id="public" target="_blank" rel="noopener">Public preview</a>
+    </footer>
+    <script type="module">
+      const query = new URLSearchParams(location.search);
+      const all = (s) => [...document.querySelectorAll(s)];
+      const state = {
+        edition: query.get('edition') === 'euskadi' ? 'euskadi' : 'international',
+        size: query.get('size') === 'phone' ? 'phone' : 'desktop',
+      };
+      const panels = all('section');
+      function resize() {
+        const phone = state.size === 'phone',
+          w = phone ? 390 : 1440,
+          h = phone ? 844 : 900;
+        for (const section of panels) {
+          const scale = Math.min(
+            section.clientWidth / w,
+            phone ? Math.max(0.63, (innerHeight - 245) / h) : 1.2,
+            phone ? 1 : 1.2,
+          );
+          const box = section.querySelector('figure');
+          section.style.setProperty('--width', w * scale + 'px');
+          Object.assign(box.style, { width: w * scale + 'px', height: h * scale + 'px' });
+          Object.assign(box.querySelector('iframe').style, {
+            width: w + 'px',
+            height: h + 'px',
+            transform: 'scale(' + scale + ')',
+          });
+        }
+      }
+      function update() {
+        for (const key of Object.keys(state))
+          for (const b of all('[data-' + key + ']'))
+            b.setAttribute('aria-pressed', String(b.dataset[key] === state[key]));
+        const eus = state.edition === 'euskadi';
+        const original = 'https://' + (eus ? 'ct' : 'cte') + '.ikutu.app/';
+        const local = 'http://localhost:' + (eus ? '5174' : '5173') + '/';
+        const doc = local + 'dossiers/' + (eus ? 'euskadi-es' : 'international-en');
+        document.getElementById('open').href = local;
+        for (const mode of ['lite', 'auto', '4k']) {
+          document.getElementById(mode).href = local + '?studio=' + mode + '#yacht-studio';
+        }
+        document.getElementById('proposal').href = doc + '.pdf';
+        document.getElementById('brief').href = doc + '-brief.pdf';
+        document.getElementById('public').href = original.replace('.ikutu', '2.ikutu');
+        resize();
+        panels.forEach((section, i) => {
+          const frame = section.querySelector('iframe');
+          const url = i ? local : original;
+          const a = section.querySelector('a');
+          a.href = url;
+          a.textContent = new URL(url).host;
+          if (frame.src !== url) frame.src = url;
+        });
+        history.replaceState(null, '', '?' + new URLSearchParams(state));
+      }
+      for (const button of all('button'))
+        button.onclick = () => {
+          Object.assign(state, button.dataset);
+          update();
+        };
+      window.addEventListener('resize', resize);
+      update();
+    </script>
+  </body>
+</html>

@@ -7,7 +7,11 @@ import { CHAPTERS as chapters } from '../lib/yacht/timeline';
 const posters = [2, 9, 15, 20, 27, 33];
 export const models = ['cape-george-36', 'endurance-35'] as const;
 export const modelName = (id: YachtModelId) => (id === models[0] ? 'Cape George 36' : 'Endurance 35');
-export const filmUrl = (id: YachtModelId) => '/video/assembly-' + (id === models[0] ? 'george' : 'endurance');
+// Vercel caches the public movie files for a day. Keep each release's
+// posters and the streams they stand in for on the same cache key.
+export function filmUrl(id: YachtModelId, suffix: string) {
+  return '/video/assembly-' + (id === models[0] ? 'george' : 'endurance') + suffix + '?v=uhd30-1';
+}
 type Props = { lang: Lang; model: YachtModelId; select: (id: YachtModelId) => void };
 export function ModelButtons({ model, select, lang }: Props) {
   const t = copy(lang);
@@ -25,8 +29,55 @@ export function ModelButtons({ model, select, lang }: Props) {
     </div>
   );
 }
+const formats = [
+  ['-small', '576p'],
+  ['', '1080p'],
+  ['-4k', '4K'],
+] as const;
+type Quality = (typeof formats)[number][0];
+function useFilmStream(lang: Lang, model: YachtModelId) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [quality, change] = useState<Quality>(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    return matchMedia('(max-width: 800px)').matches || connection?.saveData ? '-small' : '';
+  });
+  const pending = useRef<{ time: number; playing: boolean } | null>(null);
+  const stream = filmUrl(model, quality + '.mp4');
+  const selector = (
+    <select
+      className="film-quality"
+      aria-label={copy(lang)('Film resolution', 'Resolución del vídeo', 'Bideoaren bereizmena')}
+      value={quality}
+      onChange={(e) => {
+        const v = video.current;
+        if (v && !pending.current) pending.current = { time: v.currentTime, playing: !v.paused };
+        change(e.target.value as Quality);
+      }}
+    >
+      {formats.map(([value, label]) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+  function restore() {
+    const resume = pending.current;
+    pending.current = null;
+    const v = video.current;
+    if (v && resume) {
+      v.currentTime = resume.time;
+      if (resume.playing) void v.play().catch(() => {});
+      else v.pause();
+      return true;
+    }
+    return false;
+  }
+  return { video, stream, selector, restore };
+}
 export function FilmDialog({ lang, model, close }: { lang: Lang; model: YachtModelId; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const { video, stream, selector, restore } = useFilmStream(lang, model);
   const t = copy(lang);
   useEffect(() => {
     ref.current?.showModal();
@@ -48,14 +99,17 @@ export function FilmDialog({ lang, model, close }: { lang: Lang; model: YachtMod
       >
         <X />
       </button>
+      {selector}
       <video
-        src={filmUrl(model) + '.mp4'}
+        src={stream}
+        ref={video}
+        onLoadedMetadata={restore}
         aria-label={modelName(model) + ' · 3D'}
         autoPlay
         muted
         controls
         playsInline
-        poster={filmUrl(model) + '-33.webp'}
+        poster={filmUrl(model, '-33.webp')}
       />
     </dialog>
   );
@@ -64,20 +118,34 @@ export function FilmDialog({ lang, model, close }: { lang: Lang; model: YachtMod
 export function ScrollMorphStage({ model, select, lang }: Props) {
   const t = copy(lang);
   const container = useRef<HTMLElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+  const { video, stream, selector, restore } = useFilmStream(lang, model);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [unavailable, fail] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [inRange, load] = useState(false);
+  const [inRange, inView] = useState(false);
+  const [resident, load] = useState<YachtModelId | null>(null);
+  const attached = resident === model;
   const [manual, setManual] = useState(false);
   const [scrub, setScrub] = useState(
     () =>
       matchMedia('(min-width: 900px) and (min-height: 660px) and (prefers-reduced-motion: no-preference)')
         .matches,
   );
-  const src = filmUrl(model);
+  useEffect(() => {
+    // The shared model can also change in the live studio below.
+    setLoading(true);
+    fail(false);
+    setPlaying(false);
+    setTime(0);
+    setManual(false);
+  }, [model]);
+  useEffect(() => {
+    fail(false);
+    setLoading(true);
+  }, [stream]);
   const chapter = chapters.reduce<number>((acc, start, i) => (time >= start ? i : acc), 0);
+  const poster = filmUrl(model, '-' + posters[chapter] + '.webp');
   const titles = [
     t('Lines & hull', 'Líneas y casco', 'Lerroak eta kroskoa'),
     t('Below deck', 'Bajo cubierta', 'Bizkar azpia'),
@@ -95,8 +163,8 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
     mq.addEventListener('change', update);
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) load(true);
-        else video.current?.pause();
+        inView(entry.isIntersecting);
+        if (!entry.isIntersecting) video.current?.pause();
       },
       { rootMargin: '360px' },
     );
@@ -106,8 +174,15 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
       mq.removeEventListener('change', update);
     };
   }, []);
+  // Passing the film on a navigation jump, or changing the design in the
+  // studio, should not start downloading another movie in the background.
   useEffect(() => {
-    if (!scrub || manual || !inRange) return;
+    if (!inRange || attached) return;
+    const timer = setTimeout(() => load(model), 180);
+    return () => clearTimeout(timer);
+  }, [inRange, model, attached]);
+  useEffect(() => {
+    if (!scrub || manual || !inRange || !attached) return;
     const section = container.current!;
     const clip = video.current;
     let frame = 0,
@@ -138,9 +213,10 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
       removeEventListener('scroll', request);
       removeEventListener('resize', request);
     };
-  }, [scrub, manual, inRange, model]);
+  }, [scrub, manual, inRange, model, attached, stream, video]);
 
   function jump(at: number) {
+    if (!attached) load(model);
     setManual(true);
     setTime(at);
     if (video.current) {
@@ -175,28 +251,24 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
                 <em>{t('to open water', 'al océano', 'itsas zabalera')}</em>
               </h2>
             </div>
-            <ModelButtons
-              lang={lang}
-              model={model}
-              select={(id) => {
-                if (id === model) return;
-                select(id);
-                setLoading(true);
-                fail(false);
-                setPlaying(false);
-                setTime(0);
-                setManual(false);
-              }}
-            />
+            <ModelButtons lang={lang} model={model} select={select} />
           </div>
           <div className="film-stage">
-            {(unavailable || loading || !inRange) && (
-              <img loading="lazy" src={src + '-' + posters[chapter] + '.webp'} alt={titles[chapter]} />
+            {inRange && (
+              <div aria-hidden className="film-edge" style={{ backgroundImage: 'url(' + poster + ')' }} />
             )}
-            {!unavailable && inRange && (
+            {selector}
+            {(unavailable || loading || !attached) && (
+              <img loading="lazy" fetchPriority="low" src={poster} alt={titles[chapter]} />
+            )}
+            {!unavailable && attached && (
               <video
                 ref={video}
-                key={src}
+                key={model}
+                src={stream}
+                onLoadedMetadata={(event) => {
+                  if (!restore() && manual) event.currentTarget.currentTime = time;
+                }}
                 muted
                 playsInline
                 preload="auto"
@@ -213,10 +285,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
                 onTimeUpdate={(e) => {
                   if (manual || !scrub) setTime(e.currentTarget.currentTime);
                 }}
-              >
-                <source media="(max-width: 800px)" src={src + '-small.mp4'} type="video/mp4" />
-                <source src={src + '.mp4'} type="video/mp4" />
-              </video>
+              />
             )}
             <span className="film-title">
               0{chapter + 1} &nbsp; / &nbsp; {titles[chapter]}
@@ -225,6 +294,7 @@ export function ScrollMorphStage({ model, select, lang }: Props) {
               <div className="playbar">
                 <button
                   onClick={toggle}
+                  disabled={!attached}
                   aria-label={
                     playing ? t('Pause', 'Pausar', 'Gelditu') : t('Play', 'Reproducir', 'Erreproduzitu')
                   }

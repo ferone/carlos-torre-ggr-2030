@@ -1,14 +1,6 @@
 import type { LocalizedText } from '../i18n';
 export type CameraPreset =
-  | 'hero'
-  | 'sailCrest'
-  | 'genoaFlag'
-  | 'hullLogo'
-  | 'portSide'
-  | 'cockpit'
-  | 'interior'
-  | 'stern'
-  | 'bow';
+  'hero' | 'sailCrest' | 'genoaFlag' | 'hullLogo' | 'portSide' | 'cockpit' | 'interior' | 'stern' | 'bow';
 
 export interface OrbitState {
   theta: number;
@@ -22,7 +14,7 @@ export interface OrbitState {
 export const CAMERA_PRESETS: Record<CameraPreset, { label: LocalizedText } & OrbitState> = {
   hero: {
     label: { es: '3/4 Mar', eu: '3/4 Itsasoa', en: '3/4 Ocean' },
-    theta: .51,
+    theta: 0.51,
     phi: 1.65,
     radius: 25.6,
     targetX: 0.35,
@@ -49,10 +41,10 @@ export const CAMERA_PRESETS: Record<CameraPreset, { label: LocalizedText } & Orb
   },
   hullLogo: {
     label: { es: 'Nombre Casco', eu: 'Krosko Izena', en: 'Hull Logo' },
-    theta: 0.08,
+    theta: -0.15,
     phi: 1.42,
     radius: 8.6,
-    targetX: 0.65,
+    targetX: -1.94,
     targetY: 0.48,
     targetZ: 0,
   },

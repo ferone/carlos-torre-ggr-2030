@@ -764,9 +764,22 @@ figcaption {
   margin-top: 15px;
 }
 .media-band {
-  background:
-    linear-gradient(90deg, #061724ea, #062332b8),
-    url('/images/carlos/carlos-arctic-lookout.jpg') center 54% / cover;
+  position: relative;
+  isolation: isolate;
+}
+.media-band .media-photo,
+.media-band:before {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  object-position: center 54%;
+  height: 100%;
+  z-index: -2;
+}
+.media-band:before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(90deg, #061724ea, #062332b8);
 }
 .media-stats {
   display: grid;

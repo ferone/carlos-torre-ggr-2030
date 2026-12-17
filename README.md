@@ -9,7 +9,7 @@ Two comparison editions share one React 19, TypeScript and Three.js codebase. Ea
 
 ## Running the project
 
-Use Node.js 22.12 or newer and pnpm. Run these commands from either comparison branch. Use two terminals to view both sites.
+Use Node.js 22.12 or newer and pnpm. Run these commands from either comparison branch. Use two terminals to view both sites. Run `pnpm compare` in a third terminal to open the original and the local version [side by side](http://localhost:5175/).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -24,11 +24,31 @@ pnpm dev:euskadi
 | `pnpm build` | Strict TypeScript check and Vite production build |
 | `pnpm test` | Offline tests for contact, checkout, Stripe webhook handling and hull geometry |
 | `pnpm smoke` | Exercise both running servers with Chrome, including the PDF, forms, 3D and axe accessibility checks |
+| `pnpm test:studio` | Check buffer sizes, controls, both boats, context fallback, persistence and high-resolution exports |
+| `pnpm test:film` | Verify desktop and phone defaults, 4K decoding, playback and paused seeks across quality changes |
+| `pnpm benchmark original ultra eco --cpu4` | Compare orbit rates under Chrome main-thread throttling |
+| `pnpm benchmark original auto --software` | Compare the original with Auto under forced SwiftShader |
 | `pnpm dossiers` | Render all four print editions, briefs and cover thumbnails |
-| `pnpm film` or `pnpm film --ketch` | Render the desktop and phone assembly films and chapter stills |
+| `pnpm film` or `pnpm film --ketch` | Render all three versions of each assembly film and the chapter stills |
 | `pnpm film --stills` or `pnpm film --stills --ketch` | Render stills for the dossier |
 
 Chrome or Chromium is needed for browser checks and exports. Set `CHROME_PATH` when the browser is outside the built-in search paths. Install FFmpeg for the film and dossier tools. Generated proofs, captured downloads and uncompressed working files stay in the ignored `.local-work/` directory.
+
+## Offline presentation
+
+Run `pnpm meeting`, then `pnpm test:meeting`. Open `.local-work/meeting/Carlos-Torre-2030/index.html` in a browser. Copy the complete generated folder to the meeting laptop. Select Euskadi in Spanish, Basque or English, or International in English. Use the arrow keys to advance and the fullscreen button to present. Nine slides include the route, both 1080p assembly films, milestones, a proposed three-year funding mix and a closing QR code. The dossiers and summaries open locally. The QR destination and links inside the PDFs require an internet connection.
+
+The generator copies public assets and bundled font licences from a fixed list. Rebuild the folder after changing copy, assets or QR destinations. Keep private documents outside that directory.
+
+## Working with the studio
+
+Open the [live viewer](http://localhost:5173/#yacht-studio), [Lite](http://localhost:5173/?studio=lite#yacht-studio), the [fullscreen Cape George](http://localhost:5173/?studio=4k#yacht-studio) or the [fullscreen Endurance](http://localhost:5173/?studio=4k&boat=endurance#yacht-studio). Drag to orbit, double-click to focus, and press Escape to return. Arrow keys adjust the camera when it has focus.
+
+The upper-left selector shows the current drawing buffer. Auto watches frame intervals over several seconds. It scales down after sustained delays and limits repeated upgrades that the device cannot sustain. A confirmed software renderer starts in Lite. Manual choices are stored locally. Lite (640) and Eco (960) suit slower computers. HD (1280), Full HD (1920), QHD (2560) and 4K (3840) are targets for the longest side in pixels. Screen aspect ratio, an 11-megapixel memory limit and device texture limits affect the exact dimensions. A PNG export targets 3840 × 2160 even when the preview runs in Lite. The custom proposal uses a separate 3072 × 1728 image with the entire boat, main and hull detail views.
+
+The player sends camera and assembly state to a module worker when the browser supports a transferable WebGL 2 canvas. Other browsers use the same scene on the main thread. The site pauses off-screen rendering. Use the Motion button to freeze both the vessel and sea while placing artwork. The pre-rendered 35-second films run at 30 fps. 576p is the starting stream on phones and with data saving enabled. Desktop starts at 1080p. Choose 4K explicitly in the film player.
+
+For reproducible performance checks set `STUDIO_URL` to a running build and `ORIGINAL_URL` to the comparison baseline. The defaults are the International development server and the original international site. Run benchmarks separately on an otherwise idle machine. They measure 3D render submissions during a 6.5-second orbit, independent of other CSS animations. Main-thread throttling and software rasterisation simulate different constraints. These numbers do not predict a monitor's actual presentation rate.
 
 ## Editing the campaign
 
@@ -38,7 +58,7 @@ Chrome or Chromium is needed for browser checks and exports. Set `CHROME_PATH` w
 - `src/components/Dossier.tsx` is the source for 16-page A4 proposals and two-page briefs. Use `/?print=full&lang=eu` on the Euskadi host to inspect a layout. Printing the website directly opens the brief. The PDF button downloads the full, preprinted document. Chrome exports include selectable text, embedded fonts, document outlines, working links and a QR code. Check page 12 after any layout change because `src/lib/personalize.ts` places a private custom render in its 178 mm-wide window.
 - Local uploaded logos and personalised PDF files remain in memory. Users explicitly download the result. The public image gallery reuses photographs supplied in this repository.
 - `src/lib/yacht/lines.ts` holds dimensions and reconstructed offsets. `hull.ts` derives sections and waterline contacts. Part builders register resources in `kit.ts`. `scene.ts` coordinates assembly, sea, motion, lighting, paint changes and disposal. `timeline.ts` provides the film and live studio camera path. A shared module is loaded near the viewer. Keep the still fallback and never pass negative bases to GLSL power functions.
-- The six chapters and two films are generated from geometry. Use `--preview` for selected rehearsal frames and `--encode-only` to re-encode an existing local master. Regenerate films, stills and dossiers when geometry or lighting changes.
+- The six chapters and two films are generated from geometry. Use `--preview` for selected rehearsal frames and `--encode-only` to re-encode an existing local master. Regenerate films, stills and dossiers when geometry or lighting changes. Bump the video cache key in `filmUrl` in `ScrollMorphStage.tsx` before publishing a new cut.
 - The route is illustrative. The map in `Chart.tsx` and the existing Python route renderer use matched waypoints. The historical route film has a different asset pipeline from the assembly films.
 
 ## Enquiries and contributions
