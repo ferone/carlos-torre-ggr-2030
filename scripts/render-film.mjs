@@ -51,6 +51,22 @@ function publish() {
     );
     indexFilm(base + suffix + '.mp4');
   }
+  // Keep the loading still smaller than the worker needed to replace it.
+  transcode(
+    '-ss',
+    '33',
+    '-i',
+    master,
+    '-frames:v',
+    '1',
+    '-vf',
+    'scale=960:540:flags=lanczos',
+    '-c:v',
+    'libwebp',
+    '-quality',
+    '73',
+    base + '-loading.webp',
+  );
   for (const second of [2, 9, 15, 20, 27, 33]) {
     transcode(
       '-ss',

@@ -14,6 +14,26 @@ export const initialConfig: SupportConfig = {
   privacy: null,
   raised: null,
 };
+
+// A stale configuration endpoint must not break the rest of the site or
+// enable a payment flow without the recipient and privacy information.
+export async function readCampaignConfig(): Promise<SupportConfig> {
+  const config = await requestCampaign();
+  if (
+    !config ||
+    (config.raised !== null && (!Number.isSafeInteger(config.raised) || config.raised < 0)) ||
+    (config.recipient !== null && typeof config.recipient !== 'string') ||
+    (config.contact !== null && typeof config.contact !== 'string') ||
+    (config.privacy !== null && typeof config.privacy !== 'string') ||
+    typeof config.mailReady !== 'boolean' ||
+    !['off', 'test', 'live'].includes(config.payments) ||
+    (config.mailReady && !(config.recipient && config.contact && config.privacy?.startsWith('https://'))) ||
+    (!config.mailReady && config.payments !== 'off')
+  )
+    return initialConfig;
+  return config;
+}
+
 export async function requestCampaign(data?: Record<string, unknown>) {
   const response = await fetch('/api/campaign', {
     signal: AbortSignal.timeout(16000),

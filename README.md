@@ -25,7 +25,7 @@ pnpm dev:euskadi
 | `pnpm test` | Offline tests for contact, checkout, Stripe webhook handling and hull geometry |
 | `pnpm smoke` | Exercise both running servers with Chrome, including the PDF, forms, 3D and axe accessibility checks |
 | `pnpm test:studio` | Check buffer sizes, controls, both boats, context fallback, persistence and high-resolution exports |
-| `node scripts/recovery.test.mjs http://localhost:4173` | On a running production preview, simulate a failed loader and a non-responsive renderer, then verify the film alternative and recovery |
+| `node scripts/recovery.test.mjs http://localhost:4173` | On a production preview, check isolated 3D startup, incomplete configuration, missed preloads, interrupted imports and recovery after a stalled renderer |
 | `node scripts/stream.test.mjs` | Check bounded downloads, complete playback, replay, reverse seeks and the native fallback |
 | `pnpm test:film` | Verify desktop and phone defaults, 4K decoding, playback and paused seeks across quality changes |
 | `pnpm benchmark original ultra eco --cpu4` | Compare orbit rates under Chrome main-thread throttling |
@@ -47,6 +47,8 @@ The generator copies public assets and bundled font licences from a fixed list. 
 ## Working with the studio
 
 Open the [live viewer](http://localhost:5173/#yacht-studio), [Lite](http://localhost:5173/?studio=lite#yacht-studio), the [fullscreen Cape George](http://localhost:5173/?studio=4k#yacht-studio) or the [fullscreen Endurance](http://localhost:5173/?studio=4k&boat=endurance#yacht-studio). Drag to orbit, double-click to focus, and press Escape to return. Arrow keys adjust the camera when it has focus.
+
+For a demonstration link, use [Auto](http://localhost:5173/?studio=auto#yacht-studio). Fullscreen links prioritise the player and one small loading still. The surrounding images, film and partner sections mount when the viewer closes, preserving the selected yacht and camera. Keep the module URL in `index.html` in sync with the player entry in `vite.config.ts`.
 
 The upper-left selector shows the current drawing buffer. Auto watches frame intervals over several seconds. It scales down after sustained delays and limits repeated upgrades that the device cannot sustain. When two adjacent settings produce the same stable frame rate, Auto restores the sharper image. Software rendering starts in Lite and can reach HD if sustained performance allows. The instrument line displays the rate of renderer replies and adds CPU when software rendering is detected. Manual choices are stored locally. Lite (640) and Eco (960) suit slower computers. HD (1280), Full HD (1920), QHD (2560) and 4K (3840) are targets for the longest side in pixels. Screen aspect ratio, an 11-megapixel memory limit and device texture limits affect the exact dimensions. A PNG export targets 3840 × 2160 even when the preview runs in Lite. The custom proposal uses a separate 3072 × 1728 image with the entire boat, main and hull detail views.
 
@@ -90,6 +92,8 @@ Configure Stripe to send `checkout.session.completed` and `checkout.session.asyn
 See [Stripe checkout fulfilment](https://docs.stripe.com/checkout/fulfillment), [webhook verification](https://docs.stripe.com/webhooks/signature) and [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys).
 
 ## Release checklist
+
+The two sponsor preview branches use `VERCEL_PREVIEW_FEEDBACK_ENABLED=0` for preview builds only. This keeps the Vercel feedback control clear of the full-screen studio.
 
 The lazy 3D and document modules have stable `ct-v1-*.js` entry points. Keep them independent of the React entry chunk. The Vercel rewrites let tabs from earlier builds finish loading. When changing the rendering protocol or PDF call signature, keep a compatible v1 entry point for tabs that are already open. For an end-to-end rollout check, leave a tab at the home page during a branch deployment, then open the studio and export a custom PDF without refreshing.
 
