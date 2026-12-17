@@ -1,18 +1,31 @@
 import { PDFDocument } from 'pdf-lib';
-import { basque } from '../data/campaignData';
+import { basque, pdfPath } from '../data/campaignData';
 import { copy, type Lang } from './i18n';
 
 // Page 12 has an exact 178 mm-wide 16:9 window. Privacy by design: the
 // uploaded image and the resulting PDF never leave the browser.
-export async function personalize(
-  lang: Lang,
-  publication: ArrayBuffer,
-  image: string | ArrayBuffer,
+type Plate = [
+  image: ArrayBuffer,
   name: string,
   boat: string,
   layout: 'race' | 'concept',
   mark?: HTMLImageElement,
-) {
+];
+type WithPublication = [publication: ArrayBuffer, ...Plate];
+
+// Tabs opened before parallel PDF fetching still send the original five
+// arguments. Resolve their language-specific base PDF on demand.
+function hasPublication(args: Plate | WithPublication): args is WithPublication {
+  return typeof args[1] !== 'string';
+}
+export async function personalize(lang: Lang, ...args: Plate | WithPublication) {
+  async function original(): Promise<ArrayBuffer> {
+    const response = await fetch(pdfPath(lang));
+    if (!response.ok) throw Error('Missing publication');
+    return response.arrayBuffer();
+  }
+  const input: WithPublication = hasPublication(args) ? args : [await original(), ...args];
+  const [publication, image, name, boat, layout, mark] = input;
   const doc = await PDFDocument.load(publication);
   const page = doc.getPage(11);
   const cover = doc.getPage(0);

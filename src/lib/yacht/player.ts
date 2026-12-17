@@ -34,9 +34,18 @@ export function createPlayer(
     revision = 0;
   let capture: ((file: Blob | null) => void) | undefined;
   let applied = init.paint;
+  // A browser can accept a worker and never finish its first WebGL context.
+  // Allow the caller to switch to the page renderer instead of waiting forever.
+  const startup = window.setTimeout(
+    () => {
+      if (active && !prepared) fail('Renderer startup timed out');
+    },
+    fallback ? 22000 : 12000,
+  );
   const receive = (event: StudioReply) => {
     if (!active) return;
     if (event.kind === 'prepared') {
+      clearTimeout(startup);
       prepared = true;
     }
     if (event.kind === 'frame') frames--;
@@ -45,6 +54,7 @@ export function createPlayer(
       capture = undefined;
     }
     if (event.kind === 'failed') {
+      clearTimeout(startup);
       capture?.(null);
       capture = undefined;
     }
@@ -138,6 +148,7 @@ export function createPlayer(
   }
   function dispose() {
     active = false;
+    clearTimeout(startup);
     capture?.(null);
     worker?.terminate();
     local?.dispose();

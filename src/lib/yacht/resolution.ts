@@ -41,13 +41,17 @@ export class AutoQuality {
   private count = 0;
   private missed = 0;
   private sinceUpshift = Infinity;
+  private beforeReduction = 0;
+  private stableLimit = 0;
 
   get mode() {
     return modesBySize[this.level];
   }
-  reset(nativeEdge: number, lowPower: boolean) {
-    this.ceiling = nativeEdge > 2900 ? 5 : nativeEdge > 1600 ? 4 : 3;
-    this.level = lowPower ? 2 : Math.min(3, this.ceiling);
+  reset(nativeEdge: number, lowPower: boolean, software = false) {
+    this.ceiling = software ? 2 : nativeEdge > 2900 ? 5 : nativeEdge > 1600 ? 4 : 3;
+    this.level = software ? 0 : lowPower ? 2 : 3;
+    this.beforeReduction = 0;
+    this.stableLimit = 0;
     this.sinceUpshift = Infinity;
     this.skip();
   }
@@ -63,7 +67,8 @@ export class AutoQuality {
       this.skip();
       return false;
     }
-    ms = Math.min(ms, 350);
+    // A one-off compile, resize or background task should have limited weight.
+    ms = Math.min(ms, 80);
     this.sinceUpshift += ms;
     this.settled += ms;
     if (this.settled < 450) return false;
@@ -71,17 +76,42 @@ export class AutoQuality {
     this.count++;
     if (ms > 24) this.missed++;
     const average = this.elapsed / this.count;
-    const slow = this.elapsed >= 850 && (average > 21 || this.missed / this.count > 0.22);
-    const fast = this.elapsed >= 3000 && average < 17.9 && this.missed / this.count < 0.04;
-    if (slow && this.level > 0) {
-      this.level = Math.max(0, this.level - (average > 45 ? 2 : 1));
-      if (this.sinceUpshift < 9000) this.ceiling = this.level;
+    const slow =
+      this.elapsed >= 1050 &&
+      average > this.stableLimit &&
+      (average > 23.5 || this.missed / this.count > 0.36);
+    const fast = this.elapsed >= 3000 && average < 18.5 && this.missed / this.count < 0.085;
+    if (fast) {
+      this.beforeReduction = 0;
+      this.stableLimit = 0;
+    }
+    if (
+      slow &&
+      this.beforeReduction &&
+      average <= 37 &&
+      Math.abs(1 - average / this.beforeReduction) < 0.08
+    ) {
+      // A capped browser (for example 30 Hz) or CPU-bound page can show
+      // identical pacing at two sizes. Keep the sharper one until the rate
+      // changes. A real slow-down still triggers another reduction.
+      this.level = Math.min(this.ceiling, this.level + 1);
+      this.stableLimit = Math.min(40, average * 1.15);
+      this.beforeReduction = 0;
+    } else if (slow && this.level > 0) {
+      const step = average > 45 ? 2 : 1;
+      this.level = Math.max(0, this.level - step);
+      const failedUpgrade = this.sinceUpshift < 9000;
+      if (failedUpgrade) this.ceiling = this.level;
+      this.beforeReduction = !failedUpgrade && step === 1 ? average : 0;
       this.sinceUpshift = Infinity;
     } else if (fast && this.level < this.ceiling) {
       this.level++;
       this.sinceUpshift = 0;
     } else {
-      if (this.elapsed >= 3000) this.skip();
+      if (this.elapsed >= 3000) {
+        this.beforeReduction = 0;
+        this.skip();
+      }
       return false;
     }
     this.skip();

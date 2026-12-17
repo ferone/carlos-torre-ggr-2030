@@ -750,3 +750,25 @@ input[type='range'] {
     display: none;
   }
 }
+
+.studio-recovery {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.studio-recovery .studio-film {
+  pointer-events: auto;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 750;
+  border-radius: 30px;
+  padding: 11px 20px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.studio-recovery .studio-film:hover {
+  background: var(--accent);
+}

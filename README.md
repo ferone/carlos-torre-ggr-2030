@@ -25,6 +25,7 @@ pnpm dev:euskadi
 | `pnpm test` | Offline tests for contact, checkout, Stripe webhook handling and hull geometry |
 | `pnpm smoke` | Exercise both running servers with Chrome, including the PDF, forms, 3D and axe accessibility checks |
 | `pnpm test:studio` | Check buffer sizes, controls, both boats, context fallback, persistence and high-resolution exports |
+| `node scripts/recovery.test.mjs http://localhost:4173` | On a running production preview, simulate a failed loader and a non-responsive renderer, then verify the film alternative and recovery |
 | `pnpm test:film` | Verify desktop and phone defaults, 4K decoding, playback and paused seeks across quality changes |
 | `pnpm benchmark original ultra eco --cpu4` | Compare orbit rates under Chrome main-thread throttling |
 | `pnpm benchmark original auto --software` | Compare the original with Auto under forced SwiftShader |
@@ -45,7 +46,7 @@ The generator copies public assets and bundled font licences from a fixed list. 
 
 Open the [live viewer](http://localhost:5173/#yacht-studio), [Lite](http://localhost:5173/?studio=lite#yacht-studio), the [fullscreen Cape George](http://localhost:5173/?studio=4k#yacht-studio) or the [fullscreen Endurance](http://localhost:5173/?studio=4k&boat=endurance#yacht-studio). Drag to orbit, double-click to focus, and press Escape to return. Arrow keys adjust the camera when it has focus.
 
-The upper-left selector shows the current drawing buffer. Auto watches frame intervals over several seconds. It scales down after sustained delays and limits repeated upgrades that the device cannot sustain. A confirmed software renderer starts in Lite. Manual choices are stored locally. Lite (640) and Eco (960) suit slower computers. HD (1280), Full HD (1920), QHD (2560) and 4K (3840) are targets for the longest side in pixels. Screen aspect ratio, an 11-megapixel memory limit and device texture limits affect the exact dimensions. A PNG export targets 3840 × 2160 even when the preview runs in Lite. The custom proposal uses a separate 3072 × 1728 image with the entire boat, main and hull detail views.
+The upper-left selector shows the current drawing buffer. Auto watches frame intervals over several seconds. It scales down after sustained delays and limits repeated upgrades that the device cannot sustain. When two adjacent settings produce the same stable frame rate, Auto restores the sharper image. Software rendering starts in Lite and can reach HD if sustained performance allows. The instrument line displays the rate of renderer replies and adds CPU when software rendering is detected. Manual choices are stored locally. Lite (640) and Eco (960) suit slower computers. HD (1280), Full HD (1920), QHD (2560) and 4K (3840) are targets for the longest side in pixels. Screen aspect ratio, an 11-megapixel memory limit and device texture limits affect the exact dimensions. A PNG export targets 3840 × 2160 even when the preview runs in Lite. The custom proposal uses a separate 3072 × 1728 image with the entire boat, main and hull detail views.
 
 The player sends camera and assembly state to a module worker when the browser supports a transferable WebGL 2 canvas. Other browsers use the same scene on the main thread. The site pauses off-screen rendering. Use the Motion button to freeze both the vessel and sea while placing artwork. The pre-rendered 35-second films run at 30 fps. 576p is the starting stream on phones and with data saving enabled. Desktop starts at 1080p. Choose 4K explicitly in the film player.
 
@@ -85,5 +86,7 @@ Configure Stripe to send `checkout.session.completed` and `checkout.session.asyn
 See [Stripe checkout fulfilment](https://docs.stripe.com/checkout/fulfillment), [webhook verification](https://docs.stripe.com/webhooks/signature) and [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys).
 
 ## Release checklist
+
+The lazy 3D and document modules have stable `ct-v1-*.js` entry points. Keep them independent of the React entry chunk. The Vercel rewrites let tabs from earlier builds finish loading. When changing the rendering protocol or PDF call signature, keep a compatible v1 entry point for tabs that are already open. For an end-to-end rollout check, leave a tab at the home page during a branch deployment, then open the studio and export a custom PDF without refreshing.
 
 Verify the full proposal and brief for all languages, review the sponsor supplement and artwork against the current race rules, and confirm the candidate vessel, commercial terms, cost schedule and any public-sector commitments with the skipper. Keep the preview domains DNS-only and mapped to their own comparison deployments. Update the public website URLs, QR codes, social previews and indexing policy together before any future change to the original domains.
