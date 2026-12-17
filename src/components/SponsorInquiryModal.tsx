@@ -322,10 +322,13 @@ export function SponsorInquiryModal({ lang, intent, config, brand, boat, close, 
                   <select value={tier} onChange={(e) => choose(e.target.value as Tier)}>
                     {offers.map((o) => (
                       <option key={o.id} value={o.id}>
-                        {o.title} · {o.price}
+                        {o.title}
                       </option>
                     ))}
                   </select>
+                  <span className="selected-tier" aria-live="polite">
+                    {offer.price}
+                  </span>
                 </label>
                 <div className="field-pair">
                   <label>

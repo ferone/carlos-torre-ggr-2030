@@ -1,10 +1,11 @@
+import { surface, type Ink } from './surface';
 import * as THREE from 'three';
 
 function createSoftDotTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
+  const c = surface();
   c.width = 64;
   c.height = 64;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d') as Ink;
   const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
   g.addColorStop(0, 'rgba(255,255,255,1)');
   g.addColorStop(0.45, 'rgba(255,255,255,0.55)');
@@ -34,7 +35,10 @@ export class SprayParticles {
   private cursor = 0;
   private alive = 0;
 
-  constructor(count = 520, private readonly random = Math.random) {
+  constructor(
+    count = 520,
+    private readonly random = Math.random,
+  ) {
     this.count = count;
     this.pos = new Float32Array(count * 3);
     this.col = new Float32Array(count * 4);
@@ -48,8 +52,14 @@ export class SprayParticles {
       this.col[i * 4 + 2] = 0.99;
     }
     this.geometry = new THREE.BufferGeometry();
-    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    this.geometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    this.geometry.setAttribute(
+      'color',
+      new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage),
+    );
     this.texture = createSoftDotTexture();
     this.material = new THREE.PointsMaterial({
       size: 0.115,
@@ -62,9 +72,11 @@ export class SprayParticles {
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
     this.points.renderOrder = 3;
+    this.points.visible = false;
   }
 
   emit(origin: THREE.Vector3, velocity: THREE.Vector3, jitter: number): void {
+    this.points.visible = true;
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % this.count;
     const r = () => (this.random() * 2 - 1) * jitter;
@@ -81,6 +93,7 @@ export class SprayParticles {
 
   /** air = wind velocity relative to the yacht (m/s), killY = level below which drops vanish. */
   update(dt: number, air: THREE.Vector3, killY: number): void {
+    if (!this.points.visible) return;
     const drag = Math.min(1, dt * 1.6);
     let alive = 0;
     for (let i = 0; i < this.count; i++) {
@@ -108,6 +121,7 @@ export class SprayParticles {
       this.geometry.attributes.color.needsUpdate = true;
     }
     this.alive = alive;
+    this.points.visible = alive > 0;
   }
 
   dispose(): void {

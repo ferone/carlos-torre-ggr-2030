@@ -442,3 +442,13 @@ footer p {
 .support-modal button[disabled] {
   opacity: 0.6;
 }
+
+.selected-tier {
+  color: #295c54;
+  font-weight: 650;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.support-modal .support-footer a {
+  min-height: 32px;
+}

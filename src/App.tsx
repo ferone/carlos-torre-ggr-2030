@@ -21,7 +21,9 @@ const initialLang: Lang = basque ? (language === 'eu' || language === 'en' ? lan
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
-  const [model, select] = useState<YachtModelId>('cape-george-36');
+  const [model, select] = useState<YachtModelId>(
+    params.get('boat') === 'endurance' ? 'endurance-35' : 'cape-george-36',
+  );
   const [brand, setBrand] = useState('');
   const [printing, setPrinting] = useState(false);
   const [watch, film] = useState(false);
@@ -49,12 +51,19 @@ export default function App() {
     requestCampaign()
       .then(configure)
       .catch(() => {});
+    let pending: number | undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          load(true);
-          observer.disconnect();
-        }
+        window.clearTimeout(pending);
+        // Crossing the viewer on an anchor jump should not compile Three.js.
+        if (entry.isIntersecting)
+          pending = window.setTimeout(
+            () => {
+              load(true);
+              observer.disconnect();
+            },
+            location.hash === '#yacht-studio' ? 0 : 180,
+          );
       },
       { rootMargin: '520px' },
     );
@@ -70,6 +79,7 @@ export default function App() {
       );
     return () => {
       active = false;
+      window.clearTimeout(pending);
       observer.disconnect();
     };
   }, [print]);
@@ -104,6 +114,7 @@ export default function App() {
           <section id="yacht-studio" ref={studio}>
             <Studio
               near={near}
+              suspended={watch || !!intent || printing}
               model={model}
               select={select}
               lang={lang}

@@ -1,3 +1,5 @@
+import { lowPowerMode } from './yacht/lowPower';
+import type { BrandImage } from './yacht/surface';
 import * as THREE from 'three';
 import { buildDeckAssembly } from './yacht/deckParts';
 import { buildHardwareAssembly } from './yacht/hardwareParts';
@@ -66,6 +68,7 @@ export interface BuiltYachtMeshes {
   waterHalfLength: number;
   waterHalfBeam: number;
   /** Hides starboard outer skin & liner for a longitudinal naval cross-section cutaway of the furnished interior. */
+  lowPower: ReturnType<typeof lowPowerMode>;
   setCutaway(enabled: boolean): void;
   animate(input: YachtAnimateInput): void;
   disposables: {
@@ -85,10 +88,11 @@ export function buildComplexYacht(
   brandName: string,
   hullHex: string,
   coveHex: string,
-  logoImg: HTMLImageElement | null,
+  logoImg: BrandImage | null,
   logoOptions: LogoRenderOptions,
-  genoaLogoImg: HTMLImageElement | null = null,
-  copyOverrides?: YachtCopyOverrides
+  genoaLogoImg: BrandImage | null = null,
+  copyOverrides?: YachtCopyOverrides,
+  detail = true,
 ): BuiltYachtMeshes {
   const kit = new YachtKit(
     model,
@@ -100,10 +104,11 @@ export function buildComplexYacht(
       logoOptions,
       copyOverrides?.defaultLabel,
       copyOverrides?.hullSubtitleShort,
-      copyOverrides?.hullSubtitleLong
+      copyOverrides?.hullSubtitleLong,
+      detail,
     ),
     createHullInteriorTexture(),
-    createTeakDeckTexture()
+    createTeakDeckTexture(detail),
   );
 
   const { hullGroup, interiorGroup, setCutaway: setHullCutaway } = buildHullAssembly(kit);
@@ -122,9 +127,10 @@ export function buildComplexYacht(
         logoImg,
         logoOptions,
         copyOverrides?.sailSubtitle,
-        copyOverrides?.defaultLabel
+        copyOverrides?.defaultLabel,
+        detail,
       ),
-    genoa: (triUV) => createGenoaBrandingTexture(coveHex, triUV, genoaLogoImg, logoOptions.scale),
+    genoa: (triUV) => createGenoaBrandingTexture(coveHex, triUV, genoaLogoImg, logoOptions.scale, detail),
   });
 
   let keelBottomY = 0;
@@ -134,6 +140,15 @@ export function buildComplexYacht(
   const mid = hullSectionAt(model, 0.5);
 
   return {
+    lowPower: lowPowerMode(kit, [
+      hullGroup,
+      deckGroup,
+      hw.hardwareGroup,
+      rig.steeringGroup,
+      rig.rigGroup,
+      rig.sailsGroup,
+      interiorGroup,
+    ]),
     hullGroup,
     interiorLinerGroup: interiorGroup,
     deckGroup,

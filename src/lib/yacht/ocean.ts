@@ -29,10 +29,10 @@ const WAVE_TRAINS: WaveTrain[] = [
   { dirDeg: 268, length: 1.05, amp: 0.007, steep: 0.8, phase0: 4.8 },
   // Short, wind-driven waves with cross-sea energy. Normals are filtered
   // with screen-space derivatives to avoid distant shimmer.
-  { dirDeg: 168, length: .84, amp: .009, steep: .76, phase0: 2.4 },
-  { dirDeg: 218, length: .55, amp: .0057, steep: .75, phase0: 3.7 },
-  { dirDeg: 192, length: .31, amp: .0031, steep: .7, phase0: .4 },
-  { dirDeg: 251, length: .19, amp: .0018, steep: .5, phase0: 1.4 },
+  { dirDeg: 168, length: 0.84, amp: 0.009, steep: 0.76, phase0: 2.4 },
+  { dirDeg: 218, length: 0.55, amp: 0.0057, steep: 0.75, phase0: 3.7 },
+  { dirDeg: 192, length: 0.31, amp: 0.0031, steep: 0.7, phase0: 0.4 },
+  { dirDeg: 251, length: 0.19, amp: 0.0018, steep: 0.5, phase0: 1.4 },
 ];
 
 export const OCEAN_GEOMETRY_WAVES = 6;
@@ -152,7 +152,7 @@ export interface SeaMood {
 
 const moodPreset = (
   values: Omit<SeaMood, 'skyZenith' | 'skyHorizon' | 'deep' | 'scatter' | 'foam' | 'sun' | 'cloudColor'>,
-  colors: Record<'skyZenith' | 'skyHorizon' | 'deep' | 'scatter' | 'foam' | 'sun' | 'cloudColor', string>
+  colors: Record<'skyZenith' | 'skyHorizon' | 'deep' | 'scatter' | 'foam' | 'sun' | 'cloudColor', string>,
 ): SeaMood => ({
   ...values,
   skyZenith: new THREE.Color(colors.skyZenith),
@@ -166,7 +166,17 @@ const moodPreset = (
 
 export const SEA_MOODS: Record<SeaMoodId, SeaMood> = {
   dawn: moodPreset(
-    { seaState: 1.0, heelDeg: 6, speed: 3.1, gust: 0.22, flutter: 1.0, whitecap: 0.69, fogDensity: 0.0021, cloud: 0.35, hullWave: 0.16 },
+    {
+      seaState: 1.0,
+      heelDeg: 6,
+      speed: 3.1,
+      gust: 0.22,
+      flutter: 1.0,
+      whitecap: 0.69,
+      fogDensity: 0.0021,
+      cloud: 0.35,
+      hullWave: 0.16,
+    },
     {
       skyZenith: '#355683',
       skyHorizon: '#f2b686',
@@ -175,24 +185,64 @@ export const SEA_MOODS: Record<SeaMoodId, SeaMood> = {
       foam: '#e8edf1',
       sun: '#ffcf8f',
       cloudColor: '#e5c4ad',
-    }
+    },
   ),
   daylight: moodPreset(
-    { seaState: .82, heelDeg: 7, speed: 3.32, gust: .24, flutter: .88, whitecap: .67, fogDensity: .00125, cloud: .48, hullWave: .19 },
     {
-      skyZenith: '#185799', skyHorizon: '#c4e3ed', deep: '#002541',
-      scatter: '#087986', foam: '#f5ffff', sun: '#fffae7', cloudColor: '#f3f5ef'
-    }
+      seaState: 0.82,
+      heelDeg: 7,
+      speed: 3.32,
+      gust: 0.24,
+      flutter: 0.88,
+      whitecap: 0.67,
+      fogDensity: 0.00125,
+      cloud: 0.48,
+      hullWave: 0.19,
+    },
+    {
+      skyZenith: '#185799',
+      skyHorizon: '#c4e3ed',
+      deep: '#002541',
+      scatter: '#087986',
+      foam: '#f5ffff',
+      sun: '#fffae7',
+      cloudColor: '#f3f5ef',
+    },
   ),
   sunset: moodPreset(
-    { seaState: .92, heelDeg: 7.5, speed: 3.3, gust: .24, flutter: .9, whitecap: .68, fogDensity: .0029, cloud: .57, hullWave: .19 },
     {
-      skyZenith: '#2d4873', skyHorizon: '#fb9162', deep: '#051c34',
-      scatter: '#12475a', foam: '#fff2de', sun: '#ffba6b', cloudColor: '#886376'
-    }
+      seaState: 0.92,
+      heelDeg: 7.5,
+      speed: 3.3,
+      gust: 0.24,
+      flutter: 0.9,
+      whitecap: 0.68,
+      fogDensity: 0.0029,
+      cloud: 0.57,
+      hullWave: 0.19,
+    },
+    {
+      skyZenith: '#2d4873',
+      skyHorizon: '#fb9162',
+      deep: '#051c34',
+      scatter: '#12475a',
+      foam: '#fff2de',
+      sun: '#ffba6b',
+      cloudColor: '#886376',
+    },
   ),
   drydock: moodPreset(
-    { seaState: 0.6, heelDeg: 4.5, speed: 2.5, gust: 0.15, flutter: 0.7, whitecap: 0.52, fogDensity: 0.0016, cloud: 0.25, hullWave: 0.12 },
+    {
+      seaState: 0.6,
+      heelDeg: 4.5,
+      speed: 2.5,
+      gust: 0.15,
+      flutter: 0.7,
+      whitecap: 0.52,
+      fogDensity: 0.0016,
+      cloud: 0.25,
+      hullWave: 0.12,
+    },
     {
       skyZenith: '#3f6f9e',
       skyHorizon: '#b7c8d8',
@@ -201,10 +251,20 @@ export const SEA_MOODS: Record<SeaMoodId, SeaMood> = {
       foam: '#f4f7f9',
       sun: '#fff3dc',
       cloudColor: '#dfe6ee',
-    }
+    },
   ),
   storm: moodPreset(
-    { seaState: 1.95, heelDeg: 9.5, speed: 3.8, gust: 0.4, flutter: 1.8, whitecap: 0.86, fogDensity: 0.0042, cloud: 0.85, hullWave: 0.2 },
+    {
+      seaState: 1.95,
+      heelDeg: 9.5,
+      speed: 3.8,
+      gust: 0.4,
+      flutter: 1.8,
+      whitecap: 0.86,
+      fogDensity: 0.0042,
+      cloud: 0.85,
+      hullWave: 0.2,
+    },
     {
       skyZenith: '#121a24',
       skyHorizon: '#4c5966',
@@ -213,7 +273,7 @@ export const SEA_MOODS: Record<SeaMoodId, SeaMood> = {
       foam: '#d7dee3',
       sun: '#b9c6d2',
       cloudColor: '#2a323c',
-    }
+    },
   ),
 };
 
@@ -230,7 +290,17 @@ export function cloneSeaMood(m: SeaMood): SeaMood {
   };
 }
 
-const MOOD_SCALARS = ['seaState', 'heelDeg', 'speed', 'gust', 'flutter', 'whitecap', 'fogDensity', 'cloud', 'hullWave'] as const;
+const MOOD_SCALARS = [
+  'seaState',
+  'heelDeg',
+  'speed',
+  'gust',
+  'flutter',
+  'whitecap',
+  'fogDensity',
+  'cloud',
+  'hullWave',
+] as const;
 const MOOD_COLORS = ['skyZenith', 'skyHorizon', 'deep', 'scatter', 'foam', 'sun', 'cloudColor'] as const;
 
 /** Eases `current` toward `target` in place (t = blend factor 0..1). */
@@ -261,23 +331,33 @@ vec3 skyGradient(vec3 d) {
 }
 `;
 
-const NOISE_GLSL = /* glsl */ `
-float hash12(vec2 p) {
-  p = mod(p, 289.0);
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
+// One deterministic, periodic noise lattice for both sky and sea. Hardware
+// bilinear sampling replaces four hashes per octave per fragment.
+export function createNoiseLattice() {
+  const size = 289;
+  const values = new Uint8Array(size * size);
+  const fract = (x: number) => x - Math.floor(x);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const a = fract(x * 0.1031),
+        b = fract(y * 0.1031);
+      const d = a * (b + 33.33) + (a + b) * (a + 33.33);
+      values[y * size + x] = Math.round(255 * fract((a + b + 2 * d) * (a + d)));
+    }
+  const lattice = new THREE.DataTexture(values, size, size, THREE.RedFormat);
+  lattice.minFilter = lattice.magFilter = THREE.LinearFilter;
+  lattice.wrapS = lattice.wrapT = THREE.RepeatWrapping;
+  lattice.needsUpdate = true;
+  return lattice;
 }
 
+const NOISE_GLSL = /* glsl */ `
+uniform sampler2D uLattice;
+uniform bool uEconomy;
 float vnoise(vec2 p) {
-  vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  float a = hash12(i);
-  float b = hash12(i + vec2(1.0, 0.0));
-  float c = hash12(i + vec2(0.0, 1.0));
-  float d = hash12(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  return texture2D(uLattice, (floor(p) + u + .5) / 289.0).r;
 }
 
 float fbm3(vec2 p) {
@@ -319,6 +399,7 @@ uniform float uKelvinLength;
 varying vec3 vWorld;
 varying vec2 vGrid;
 varying float vHeight;
+varying vec3 vSwell;
 
 ${HULL_GLSL}
 
@@ -327,6 +408,7 @@ void main() {
   vec2 g = wp.xz;
   float r = length(g);
   vec3 disp = vec3(0.0);
+  vSwell=vec3(0.,1.,0.);
   for (int i = 0; i < VWAVES; i++) {
     vec4 a = uWaveA[i];
     vec4 b = uWaveB[i];
@@ -335,7 +417,10 @@ void main() {
     float c = cos(th) * att;
     disp.x += b.x * a.x * c;
     disp.z += b.x * a.y * c;
-    disp.y += a.w * sin(th) * att;
+    float s=sin(th)*att;
+    disp.y += a.w*s;
+    vSwell.xz-=a.xy*(a.z*a.w*c);
+    vSwell.y-=a.z*b.x*s;
   }
 
   // Hull-generated transverse wave train: bow crest climbing the stem, trough amidships.
@@ -371,14 +456,97 @@ uniform vec3 uFoamColor;
 varying vec3 vWorld;
 varying vec2 vGrid;
 varying float vHeight;
+varying vec3 vSwell;
+
+// Inverse-transform the reflected sun and eye rays into the moving yacht.
+// The contact silhouette uses an elliptical section and the same measured
+// beam, rig and waterline as the boat. Soft edges represent unresolved ripples.
+uniform mat4 uToVessel;
+uniform vec3 uPaint;
+uniform vec4 uRig; // mainmast station, height, boom, bowsprit tip
+uniform vec2 uSize; // half length and half beam
+uniform float uCloudCover;
+uniform float uReef;
+vec2 vesselMask(vec3 p, vec3 ray, float rough) {
+  vec2 a = p.xz/uSize;
+  vec2 b = ray.xz/uSize;
+  float proj = dot(a,b);
+  float aa = max(.00001,dot(b,b));
+  float det = proj*proj - aa*(dot(a,a)-1.);
+  float hit = max(0.,(-proj-sqrt(max(0.,det)))/aa);
+  vec3 q = p+ray*hit;
+  float end = min(1.,abs(q.x)/uSize.x);
+  float deck = .57+.47*end*end+.12*max(0.,q.x/uSize.x);
+  float wall=(1.-smoothstep(deck-rough,deck+rough,q.y))
+            * smoothstep(-.4,-.14,q.y)
+            * smoothstep(-.015,.025,det)*step(proj,0.);
+  float cabin=(1.-smoothstep(1.-rough,1.36+rough,q.y))
+             *(1.-smoothstep(1.7,2.4,abs(q.x-.1)))
+             *smoothstep(.02,.13,det)*step(proj,0.);
+  float t=-p.z*sign(ray.z)/max(.001,abs(ray.z));
+  vec2 s=p.xy+ray.xy*t;
+  float h=(s.y-1.94)/max(1.,(uRig.y-1.94)*(1.-.26*uReef));
+  float sailWidth=max(0.,1.-h);
+  float cloth=(1.-smoothstep(-rough,rough,
+    max(max(uRig.x-uRig.z*sailWidth*(1.-.26*uReef)-s.x,s.x-mix(uRig.x,uRig.w,sailWidth*(1.-.4*uReef))),
+        abs(h-.5)*8.-4.)))*step(.05,t)*smoothstep(.035,.18,abs(ray.z));
+  return vec2(max(wall,cabin),cloth);
+}
 
 ${SKY_GLSL}
 ${NOISE_GLSL}
 ${HULL_GLSL}
 
+// Lightweight water shares displacement with the buoyancy field. Interpolate
+// the long swell across triangles and sample just one layer of small ripples.
+vec3 lightSea(){
+  vec3 toCam=cameraPosition-vWorld;
+  float dist=length(toCam);
+  vec3 V=toCam/max(dist,.001);
+  vec2 lp=boatLocal(vWorld.xz);
+  float side=abs(lp.y)-hullHalf(lp.x);
+  float fore=uWLRange.y-lp.x;
+  float aft=uWLRange.x-lp.x;
+  if(side < -.35 && aft < -.8 && fore > .8) discard;
+  float near=1.-smoothstep(8.,75.,dist);
+  vec2 q=(vGrid+vec2(uTravel,0.))*1.93+vec2(1.,.61)*uNoiseTime;
+  vec3 n=vSwell;
+  float h0=vnoise(q);
+  n.xz-=near*(vec2(vnoise(q+vec2(.13,0.)),vnoise(q+vec2(0.,.13)))-h0);
+  n=normalize(n);
+  vec3 R=reflect(-V,n);
+  float fres=1.-max(0.,dot(n,V)); fres*=fres;
+  float skyMix=.11+.76*fres*fres;
+  float crest=clamp(vHeight*uHeightNorm+.5,0.,1.);
+  vec3 water=uDeepColor+uScatterColor*(.19+crest*.69);
+  vec3 sky=mix(uSkyHorizon,uSkyZenith,sqrt(abs(R.y)));
+  vec3 col=mix(water,sky,skyMix);
+  float spec=max(0.,dot(R,uSunDir));
+  col+=uSunColor*pow(spec,220.)*2.*(1.-uCloudCover);
+  // A soft contact shadow and broken white water anchor the hull at low
+  // resolution. Reuse its measured waterplane and the ripple noise sample.
+  float along=smoothstep(-.6,.2,fore)*(1.-smoothstep(0.,.85,aft));
+  float shadow=(1.-smoothstep(-.08,1.35,side))*along;
+  col=mix(col,uDeepColor*.51,shadow*(.84-.3*h0));
+  float bow=1.-smoothstep(.2,2.4,fore);
+  float contact=(1.-smoothstep(-.15,.42+.4*bow,side))*along*(.66+.6*bow);
+  float wake=smoothstep(-.4,.4,aft)*(1.-smoothstep(0.,.78+.11*max(0.,aft),abs(lp.y)));
+  float arm=(1.-smoothstep(.0,.32+.04*max(0.,fore),abs(abs(lp.y)-fore*.34)))*smoothstep(2.,6.,fore);
+  float foam=near*(contact+(wake+.6*arm)*exp(-.058*max(0.,aft)))*uWakeStrength;
+  float froth=clamp(.17*foam+.82*smoothstep(.46,1.03,foam*(.38+h0)),0.,1.);
+  col=mix(col,uFoamColor*.91,froth);
+  return mix(col,uSkyHorizon*.92,1.-exp(-dist*uFogDensity));
+}
 void main() {
+  if(uEconomy) {
+    gl_FragColor=vec4(lightSea(),uOpacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return;
+  }
   vec2 g = vGrid;
   vec3 n = vec3(0.0, 1.0, 0.0);
+  vec2 dx=dFdx(g), dy=dFdy(g);
   float jxx = 1.0;
   float jzz = 1.0;
   float jxz = 0.0;
@@ -386,7 +554,7 @@ void main() {
     vec4 a = uWaveA[i];
     vec4 b = uWaveB[i];
     float th = a.z * dot(a.xy, g) + b.y;
-    float fade = 1.0 - smoothstep(0.8, 2.6, fwidth(th));
+    float fade = 1.0 - smoothstep(.68, 2.15, a.z * (abs(dot(a.xy,dx))+abs(dot(a.xy,dy))));
     float s = sin(th);
     float c = cos(th);
     float wa = a.z * a.w * c * fade;
@@ -412,13 +580,13 @@ void main() {
     float h0 = vnoise(q);
     float hx = vnoise(q + vec2(e, 0.0));
     float hz = vnoise(q + vec2(0.0, e));
+    float amp = (0.126 + .045*uCloudCover) * rippleFade;
+    n.xz -= vec2(hx-h0,hz-h0) * (amp/e);
     vec2 q2 = wq * 4.3 - vec2(uNoiseTime * 1.3, 0.0) + 17.0;
     float g0 = vnoise(q2);
     float gx = vnoise(q2 + vec2(e, 0.0));
     float gz = vnoise(q2 + vec2(0.0, e));
-    float amp = 0.155 * rippleFade;
-    n.x -= ((hx - h0) + 0.5 * (gx - g0)) / e * amp;
-    n.z -= ((hz - h0) + 0.5 * (gz - g0)) / e * amp;
+    n.xz -= vec2(gx-g0,gz-g0) * (.5*amp/e);
   }
 
   // A streak of choppy short waves in the wake, carried aft.
@@ -437,8 +605,23 @@ void main() {
   vec3 sky = skyGradient(normalize(R));
   // Broken reflection of the low cloud deck.
   vec2 cloudUv=R.xz/(R.y+.095)*2.1 + vec2(uNoiseTime*.019,uNoiseTime*.008);
-  float reflection=smoothstep(.43,.78,vnoise(cloudUv))*.36;
+  float reflection=smoothstep(.62-uCloudCover*.36,.84-uCloudCover*.32,fbm3(cloudUv))*.55;
   sky=mix(sky,mix(uSkyHorizon,uSunColor,.25),reflection);
+
+  float shadowStrength=0.;
+  float reflected=0.;
+  if (dot(vWorld.xz,vWorld.xz)<2025.) {
+    vec3 local=(uToVessel*vec4(vWorld,1.)).xyz;
+    vec2 silhouette=vesselMask(local,mat3(uToVessel)*R,.13);
+    vec2 shade=vesselMask(local,mat3(uToVessel)*uSunDir,.27);
+    float nearField=1.-smoothstep(20.,45.,length(local.xz));
+    silhouette*=nearField;
+    vec3 canvas=mix(vec3(.43,.4,.36),uSunColor*.81,1.-uCloudCover);
+    sky=mix(sky,canvas,silhouette.y*.8);
+    sky=mix(sky,uPaint*.7+uSkyZenith*.065,silhouette.x*.94);
+    reflected=max(silhouette.x,silhouette.y);
+    shadowStrength=max(shade.x,shade.y*.74)*nearField*(1.-uCloudCover*.76);
+  }
 
   // Water body: deep tone + scattering through thin, sunlit crests
   float crest = clamp(vHeight * uHeightNorm + 0.5, 0.0, 1.0);
@@ -454,7 +637,9 @@ void main() {
   vec2 shadow=boatLocal(vWorld.xz + uSunDir.xz*.52);
   float under=1.0-smoothstep(0.0,.95,abs(shadow.y)-hullHalf(shadow.x));
   body*=1.0-.65*under*smoothstep(uWLRange.x-1.0,uWLRange.x,shadow.x)*(1.0-smoothstep(uWLRange.y,uWLRange.y+1.0,shadow.x));
+  body*=1.-shadowStrength*.37;
   vec3 col = mix(body, sky, F*.85);
+  col*=1.-shadowStrength*.09;
 
   // Sun glitter + broad sheen
   vec3 H = normalize(uSunDir + V);
@@ -466,7 +651,7 @@ void main() {
   float capEnv = 1.0 - smoothstep(uWhitecap - 0.24, uWhitecap, J);
   capEnv *= smoothstep(.34,.8,crest);
 
-  vec2 lp = boatLocal(vWorld.xz);
+  vec2 lp = stern;
   float hb = hullHalf(lp.x);
   float bowX = uWLRange.y;
   float sternX = uWLRange.x;
@@ -511,12 +696,12 @@ void main() {
     foam = clamp(foam*(.84+.24*lace), 0.0, 0.91);
   }
 
-  col += sunSpec * (1.0 - foam);
+  col += sunSpec * (1.0 - foam) * (1.-max(reflected,shadowStrength)) * (1.-.85*uCloudCover*uCloudCover);
   float lambert = max(dot(N, uSunDir), 0.0);
   // Aerated, milky water under the foam (wake and bow wave read as one continuous trail)
   float sheen = clamp((wake * 1.0 + contact * 0.5 + arm * 0.4) * uWakeStrength, 0.0, 1.0);
   col = mix(col, mix(uScatterColor * 1.6, uFoamColor * 0.7, 0.35), sheen * 0.32);
-  col = mix(col, uFoamColor * (0.72 + 0.28 * lambert), foam);
+  col = mix(col, uFoamColor * (0.61 + 0.39 * lambert) * (1.-shadowStrength*.28), foam);
 
   // Atmospheric haze toward the horizon
   float fogF = 1.0 - exp(-dist * uFogDensity);
@@ -554,7 +739,7 @@ float weather(vec2 p){
   mat2 rot=mat2(.8,-.6,.6,.8);
   float f=.43*vnoise(p); p=rot*p*2.08+13.;
   f+=.26*vnoise(p); p=rot*p*2.07+8.;
-  f+=.145*vnoise(p); p=rot*p*2.0+31.;
+  f+=.145*vnoise(p); if (uEconomy) return f/.835; p=rot*p*2.0+31.;
   f+=.075*vnoise(p); p=rot*p*2.15+1.;
   f+=.055*vnoise(p);p=rot*p*2.15+11.;return f+.035*vnoise(p);
 }
@@ -562,6 +747,16 @@ void main() {
   vec3 d=normalize(vDir);
   vec3 col=skyGradient(d);
   float mu=clamp(dot(d,uSunDir),0.,1.);
+  if(uEconomy){
+    vec2 uv=d.xz*1.77/(max(.0,d.y)+.11)+uTime*.019;
+    float cover=smoothstep(.59-uCloud*.34,.83-uCloud*.34,fbm3(uv))*smoothstep(0.,.18,d.y);
+    col=mix(col,uCloudColor,cover*.86);
+    col+=uSunColor*(smoothstep(.99972,.99994,mu)*10.+pow(mu,110.)*.56)*(1.-cover);
+    gl_FragColor=vec4(col,uOpacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return;
+  }
   float halo=pow(mu,55.);
   float sunDisc= smoothstep(.99979,.99990,mu);
   if(d.y>0.0) {
@@ -598,10 +793,11 @@ export interface WaterlineProfile {
 /** Polar grid: ~16 cm spacing around the yacht, growing geometrically out to the horizon. */
 function buildOceanGeometry(maxRadius = 1500, segments = 256): THREE.BufferGeometry {
   const radii: number[] = [];
-  let r = 0.16;
+  const minSpacing = segments < 64 ? 0.53 : segments < 200 ? 0.37 : 0.16;
+  let r = minSpacing;
   while (r < maxRadius) {
     radii.push(r);
-    r += Math.max(0.16, r * 0.034);
+    r += Math.max(minSpacing, r * (segments < 64 ? 0.14 : segments < 200 ? 0.087 : 0.034));
   }
   radii.push(maxRadius);
 
@@ -642,6 +838,9 @@ export interface OceanFrame {
   travel: number;
   opacity: number;
   boatYaw: number;
+  vessel: THREE.Matrix4;
+  hullPaint: THREE.Color;
+  reef: number;
   wakeStrength: number;
   mood: SeaMood;
   sunDir: THREE.Vector3;
@@ -649,12 +848,20 @@ export interface OceanFrame {
 
 export interface OceanSurface {
   mesh: THREE.Mesh;
+  economy(enabled: boolean, lite?: boolean): void;
   update(field: OceanWaveField, frame: OceanFrame): void;
   dispose(): void;
 }
 
-export function createOceanSurface(field: OceanWaveField, waterline: WaterlineProfile): OceanSurface {
+export function createOceanSurface(
+  field: OceanWaveField,
+  waterline: WaterlineProfile,
+  rig: { mastX: number; airDraft: number; boom: number; length: number; maxBeam: number; sprit: number },
+  lattice: THREE.Texture,
+): OceanSurface {
   const geometry = buildOceanGeometry();
+  let economyGrid: THREE.BufferGeometry | undefined;
+  let liteGrid: THREE.BufferGeometry | undefined;
   const wl = new Float32Array(24);
   waterline.halfBreadths.forEach((v, i) => {
     if (i < 24) wl[i] = v;
@@ -664,9 +871,19 @@ export function createOceanSurface(field: OceanWaveField, waterline: WaterlinePr
     transparent: true,
     depthWrite: true,
     uniforms: {
+      uLattice: { value: lattice },
+      uEconomy: { value: false },
       uWaveA: { value: field.uniformA },
       uWaveB: { value: field.uniformB },
       uWL: { value: wl },
+      uToVessel: { value: new THREE.Matrix4() },
+      uPaint: { value: new THREE.Color() },
+      uRig: {
+        value: new THREE.Vector4(rig.mastX, rig.airDraft - 0.17, rig.boom, rig.length * 0.5 + rig.sprit),
+      },
+      uSize: { value: new THREE.Vector2(rig.length * 0.5, rig.maxBeam * 0.5) },
+      uCloudCover: { value: 0.45 },
+      uReef: { value: 0 },
       uWLRange: { value: new THREE.Vector2(waterline.xMin, waterline.xMax) },
       uBoatYaw: { value: 0 },
       uHullWave: { value: 0.15 },
@@ -696,6 +913,13 @@ export function createOceanSurface(field: OceanWaveField, waterline: WaterlinePr
 
   return {
     mesh,
+    economy(enabled, lite = false) {
+      material.uniforms.uEconomy.value = enabled;
+      // Preserve the same six physical wave trains and shrink only the polar grid.
+      if (lite) mesh.geometry = liteGrid ??= buildOceanGeometry(1500, 48);
+      else if (enabled) mesh.geometry = economyGrid ??= buildOceanGeometry(1500, 100);
+      else mesh.geometry = geometry;
+    },
     update(f, frame) {
       const u = material.uniforms;
       const m = frame.mood;
@@ -703,6 +927,10 @@ export function createOceanSurface(field: OceanWaveField, waterline: WaterlinePr
       u.uNoiseTime.value = wrapNoiseTime(frame.time);
       u.uTravel.value = wrapTravel(frame.travel);
       u.uBoatYaw.value = frame.boatYaw;
+      u.uToVessel.value.copy(frame.vessel).invert();
+      u.uPaint.value.copy(frame.hullPaint);
+      u.uCloudCover.value = m.cloud;
+      u.uReef.value = frame.reef;
       u.uWakeStrength.value = frame.wakeStrength;
       u.uWhitecap.value = m.whitecap;
       u.uFogDensity.value = m.fogDensity;
@@ -720,6 +948,8 @@ export function createOceanSurface(field: OceanWaveField, waterline: WaterlinePr
     },
     dispose() {
       geometry.dispose();
+      economyGrid?.dispose();
+      liteGrid?.dispose();
       material.dispose();
     },
   };
@@ -727,17 +957,26 @@ export function createOceanSurface(field: OceanWaveField, waterline: WaterlinePr
 
 export interface SkyDome {
   mesh: THREE.Mesh;
-  update(frame: { time: number; opacity: number; mood: SeaMood; sunDir: THREE.Vector3; cameraPosition: THREE.Vector3 }): void;
+  economy(enabled: boolean): void;
+  update(frame: {
+    time: number;
+    opacity: number;
+    mood: SeaMood;
+    sunDir: THREE.Vector3;
+    cameraPosition: THREE.Vector3;
+  }): void;
   dispose(): void;
 }
 
-export function createSkyDome(radius = 1800): SkyDome {
+export function createSkyDome(lattice: THREE.Texture, radius = 1800): SkyDome {
   const geometry = new THREE.SphereGeometry(radius, 48, 24);
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     transparent: true,
     depthWrite: false,
     uniforms: {
+      uLattice: { value: lattice },
+      uEconomy: { value: false },
       uOpacity: { value: 0 },
       uCloud: { value: 0.3 },
       uTime: { value: 0 },
@@ -756,6 +995,9 @@ export function createSkyDome(radius = 1800): SkyDome {
 
   return {
     mesh,
+    economy(enabled) {
+      material.uniforms.uEconomy.value = enabled;
+    },
     update({ time, opacity, mood, sunDir, cameraPosition }) {
       const u = material.uniforms;
       u.uOpacity.value = opacity;
@@ -768,6 +1010,9 @@ export function createSkyDome(radius = 1800): SkyDome {
       (u.uSunDir.value as THREE.Vector3).copy(sunDir);
       mesh.position.copy(cameraPosition);
       mesh.visible = opacity > 0.005;
+      // Once the launch fade is complete, let the depth buffer reject the
+      // lower half of the sky before evaluating its cloud shader.
+      mesh.renderOrder = opacity > 0.999 ? 2 : -1;
     },
     dispose() {
       geometry.dispose();

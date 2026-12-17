@@ -1,3 +1,4 @@
+import type { BrandImage, Surface } from './surface';
 import * as THREE from 'three';
 import {
   buildComplexYacht,
@@ -14,19 +15,20 @@ import {
   SEA_MOODS,
   cloneSeaMood,
   createOceanSurface,
+  createNoiseLattice,
   createSkyDome,
   lerpSeaMood,
   type SeaMoodId,
 } from './ocean';
 import { SprayParticles } from './spray';
+import { designs } from './lines';
 import { linesPlan, smooth } from './film';
 import { RUN_TIME, type Orbit } from './timeline';
-export { orbitControls } from './controls';
 
 export interface Paint {
   name: string;
-  logo: HTMLImageElement | null;
-  genoa: HTMLImageElement | null;
+  logo: BrandImage | null;
+  genoa: BrandImage | null;
   options: LogoRenderOptions;
   swatch: { hex: string; cove: string };
   basque: boolean;
@@ -48,10 +50,11 @@ export interface View {
   mood: SeaMoodId;
   time: number;
   delta: number;
+  snap?: boolean;
 }
 
 export function createScene(
-  canvas: HTMLCanvasElement,
+  canvas: Surface,
   model: YachtModelId,
   paint: Paint,
   highQuality: boolean,
@@ -59,7 +62,7 @@ export function createScene(
 ) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: highQuality,
     alpha: false,
     powerPreference: 'high-performance',
   });
@@ -78,7 +81,12 @@ export function createScene(
   const hemi = new THREE.HemisphereLight(0xfffaff, 0x59748b, 1.3);
   const sun = new THREE.DirectionalLight(0xffebc8, 3);
   sun.castShadow = highQuality;
-  sun.shadow.mapSize.setScalar(film ? 2048 : 1024);
+  sun.shadow.mapSize.setScalar(Math.min(film ? 3072 : 2048, renderer.capabilities.maxTextureSize));
+  // Hull, mast and deck move together. On lightweight profiles sample moving
+  // shadows at a lower rate, and reveal camera movements at the full frame rate.
+  renderer.shadowMap.autoUpdate = false;
+  let lastShadow = -Infinity,
+    lastProgress = -1;
   Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 15, bottom: -5, near: 1, far: 65 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0002;
@@ -94,6 +102,7 @@ export function createScene(
   const label = paint.basque ? 'EUSKADI' : 'CARLOS TORRE';
   const subtitle = paint.basque ? 'EUSKADI · 2030' : 'GGR · 2030';
   const activeJib = (p: Paint) => (p.options.layout === 'concept' ? p.genoa : null);
+  const detail = highQuality && renderer.capabilities.maxTextureSize >= 4096;
   const built = buildComplexYacht(
     model,
     paint.name,
@@ -103,6 +112,7 @@ export function createScene(
     paint.options,
     activeJib(paint),
     { defaultLabel: label, sailSubtitle: subtitle },
+    detail,
   );
   const yacht = new THREE.Group();
   yacht.rotation.order = 'YZX';
@@ -127,8 +137,10 @@ export function createScene(
   let spraySeed = 20;
   const rndSpray = () => (spraySeed = (spraySeed * 16807) % 2147483647) / 2147483647;
   const field = new OceanWaveField();
-  const ocean = createOceanSurface(field, built.waterline);
-  const sky = createSkyDome();
+  const noise = createNoiseLattice();
+  const ocean = createOceanSurface(field, built.waterline, designs[model], noise);
+  const hullPaint = new THREE.Color(paint.swatch.hex);
+  const sky = createSkyDome(noise);
   const spray = new SprayParticles(highQuality ? 700 : 260, rndSpray);
   scene.add(sky.mesh, ocean.mesh, spray.points);
   const motion = new BoatMotion(built.waterHalfLength, built.waterHalfBeam);
@@ -158,38 +170,76 @@ export function createScene(
     built.genoaStbdMat,
     built.genoaPortMat,
   ];
+  let appliedPaint = paint;
   function repaint(next: Paint) {
     const { name, options, swatch, logo } = next;
-    const newMaps = [
-      createHullBrandingTexture(name, swatch.hex, swatch.cove, logo, options, label),
-      ...[built.mainSailMeta.stbdTri, built.mainSailMeta.portTri].map((uv) =>
-        createSailBrandingTexture(name, swatch.cove, uv, logo, options, subtitle, label),
-      ),
-      ...[built.genoaMeta.stbdTri, built.genoaMeta.portTri].map((uv) =>
-        createGenoaBrandingTexture(swatch.cove, uv, activeJib(next), options.scale),
-      ),
-    ];
-    maps.forEach((mat, i) => {
-      const old = mat.map!;
+    const prior = appliedPaint;
+    hullPaint.set(swatch.hex);
+    const replace = (n: number, map: THREE.Texture) => {
+      const old = maps[n].map!;
       const index = built.disposables.textures.indexOf(old);
-      if (index !== -1) built.disposables.textures[index] = newMaps[i];
-      else built.disposables.textures.push(newMaps[i]);
-      mat.map = newMaps[i];
+      if (index !== -1) built.disposables.textures[index] = map;
+      else built.disposables.textures.push(map);
+      maps[n].map = map;
       old.dispose();
-    });
+    };
+    const newScale = options.scale !== prior.options.scale;
+    const layout = options.layout !== prior.options.layout;
+    const logoChanged = !!logo || !!prior.logo;
+    const artChange =
+      logoChanged ||
+      layout ||
+      name !== prior.name ||
+      options.showNameWithLogo !== prior.options.showNameWithLogo;
+    const trim = swatch.cove !== prior.swatch.cove;
+    if (artChange || trim || swatch.hex !== prior.swatch.hex || newScale)
+      replace(
+        0,
+        createHullBrandingTexture(
+          name,
+          swatch.hex,
+          swatch.cove,
+          logo,
+          options,
+          label,
+          undefined,
+          undefined,
+          detail,
+        ),
+      );
+    if (artChange || (trim && options.layout === 'concept') || newScale)
+      [built.mainSailMeta.stbdTri, built.mainSailMeta.portTri].forEach((uv, i) =>
+        replace(
+          1 + i,
+          createSailBrandingTexture(name, swatch.cove, uv, logo, options, subtitle, label, detail),
+        ),
+      );
+    if (trim || activeJib(next) || activeJib(prior))
+      [built.genoaMeta.stbdTri, built.genoaMeta.portTri].forEach((uv, i) =>
+        replace(3 + i, createGenoaBrandingTexture(swatch.cove, uv, activeJib(next), options.scale, detail)),
+      );
+    built.lowPower.refresh();
+    appliedPaint = next;
   }
 
-  function resize(w: number, h: number, pixelRatio = 1) {
+  let economy = false,
+    basic = false;
+  function resize(w: number, h: number) {
+    basic = !film && Math.max(w, h) <= 960;
+    economy = !film && Math.max(w, h) <= 1280;
+    const lite = !film && Math.max(w, h) <= 640;
+    built.lowPower.toggle(lite);
+    ocean.economy(economy, lite);
+    sky.economy(economy);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(w, h, false);
   }
 
   function render(view: View) {
     const { time, delta: dt, progress: p, explode, cut, orbit } = view;
     const s = p * RUN_TIME;
-    const ease = 1 - Math.exp(-dt * 3);
+    const ease = view.snap ? 1 : 1 - Math.exp(-dt * 3);
     const target = SEA_MOODS[view.mood];
     lerpSeaMood(mood, target, ease);
     dock += ((view.mood === 'drydock' ? 1 : 0) - dock) * ease;
@@ -199,6 +249,7 @@ export function createScene(
     const rig = smooth(s, 20.1, 23.5);
     const sails = smooth(s, 23.6, 27.55);
     const water = smooth(s, 27.85, 29.8) * (1 - explode) * (1 - cut) * (1 - dock);
+    const reef = water * smooth(mood.seaState, 1.08, 1.9);
     plan.update(p);
     const shell = smooth(s, 2.85, 5.1);
     built.hullGroup.visible = shell > 0.001;
@@ -241,11 +292,16 @@ export function createScene(
     sunDir.lerp(sunPosition, ease).normalize();
     sun.position.copy(sunDir).multiplyScalar(27);
     sun.color.copy(mood.sun);
-    sun.intensity = 3.6 - water * mood.cloud * 1.96;
+    built.lowPower.light(sunDir, mood.sun);
+    // Subdue hard light and warm reflections beneath the storm front.
+    const overcast = water * smooth(mood.cloud, 0.53, 0.85);
+    scene.environmentIntensity = 0.76 - 0.28 * overcast;
+    sun.intensity = 3.6 - water * mood.cloud * 1.96 - 0.95 * overcast;
     hemi.color.set(0xfffaff).lerp(mood.skyHorizon, 0.35 * water);
     hemi.intensity = 1.6 - 0.42 * water;
     rim.intensity = 1.45 - water * 1.15;
-    fill.intensity = 1.04 + water * (1.15 - mood.cloud);
+    fill.intensity = 1.04 + water * (1.15 - mood.cloud) - 0.55 * overcast;
+    fill.color.set(0xfff5df).lerp(mood.skyHorizon, 0.5 * water);
     interiorFill.intensity = (1 - water) * 2.1 + cut * 2.9;
     fog.color.set(0x0d2435).lerp(mood.skyHorizon, water);
     fog.density = THREE.MathUtils.lerp(0.013, mood.fogDensity, water);
@@ -266,6 +322,7 @@ export function createScene(
         luff: Math.max(0, 0.95 - st.gust) * 2.2 * water,
         power: (0.56 + 0.44 * water) * (0.92 + 0.08 * st.gust),
         hoist: sails,
+        reef,
         lee: -1,
         rudder: THREE.MathUtils.clamp(-st.yawRate * 3.5, -0.35, 0.35) * water,
         apparentWind: -0.8 + 0.06 * Math.sin(time * 0.7),
@@ -274,7 +331,11 @@ export function createScene(
       });
     ocean.mesh.visible = water > 0.001;
     ocean.mesh.position.y = (1 - water) * (built.keelBottomY - 0.6);
+    yacht.updateMatrix();
     ocean.update(field, {
+      vessel: yacht.matrix,
+      hullPaint,
+      reef,
       time,
       travel,
       opacity: water,
@@ -283,14 +344,19 @@ export function createScene(
       mood,
       sunDir,
     });
-    if (water > 0.68) {
-      yacht.updateMatrix();
-      const count = Math.floor(dt * (65 + st.bowImpact * 1920 * mood.seaState) + rnd());
+    if (water > 0.68 && dt > 0) {
+      // Finer windblown droplets in the wide shots. Keep a reduced budget
+      // on Lite and Eco where a splash occupies only a few screen pixels.
+      const flux = (economy ? 64 : 168) + st.bowImpact * (economy ? 1120 : 2100) * mood.seaState;
+      const count = Math.floor(dt * flux + rnd());
       for (let k = 0; k < count; k++) {
         const side = rnd() < 0.5 ? -1 : 1;
         const x = built.waterline.xMax - 0.16 - rnd() * 0.8;
         origin.set(x, -0.1, side * (built.waterline.halfBreadths[21] + 0.16)).applyMatrix4(yacht.matrix);
-        origin.y = Math.max(origin.y, field.heightAt(origin.x, origin.z) + 0.06);
+        const surfaceY = field.heightAt(origin.x, origin.z);
+        // Emit at the bow-wave contact, never from a stem clear of the water.
+        if (origin.y - surfaceY > 0.38) continue;
+        origin.y = surfaceY + 0.07;
         velocity.set(0.12 + rnd(), 0.64 + rnd() * 1.7 + 2.6 * st.bowImpact, side * (0.83 + rnd() * 2.2));
         spray.emit(origin, velocity, 0.63);
       }
@@ -304,6 +370,18 @@ export function createScene(
     camera.position.setFromSphericalCoords(radius, phi, theta).add(lookCenter);
     camera.lookAt(lookCenter);
     sky.update({ time, opacity: water, mood, sunDir, cameraPosition: camera.position });
+    if (
+      film ||
+      dt === 0 ||
+      time - lastShadow >= (basic ? 0.34 : economy ? 0.105 : 0.034) ||
+      p !== lastProgress ||
+      explode > 0 ||
+      cut > 0
+    ) {
+      renderer.shadowMap.needsUpdate = true;
+      lastShadow = time;
+      lastProgress = p;
+    }
     renderer.render(scene, camera);
     return {
       lift,
@@ -312,12 +390,76 @@ export function createScene(
     };
   }
 
+  /** Render the print plate in a single buffer. The detail cameras track the
+   * actual UV positions after the boat heels or the main is reefed. They
+   * do not magnify or reposition sponsor artwork on the yacht itself. */
+  function renderProposal(view: View) {
+    const { x: width, y: height } = renderer.getSize(new THREE.Vector2());
+    const gap = Math.round(width * 0.009);
+    const left = Math.round(width * 0.646);
+    const right = width - left - gap;
+    const half = Math.floor((height - gap) / 2);
+    const clear = renderer.getClearColor(new THREE.Color());
+    const aspect = camera.aspect;
+    function windowAt(x: number, y: number, w: number, h: number) {
+      renderer.setViewport(x, y, w, h);
+      renderer.setScissor(x, y, w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    function detailAt(mesh: THREE.Mesh, u: number, v: number, offset: THREE.Vector3, y: number) {
+      const { uv, position } = mesh.geometry.attributes;
+      let nearest = 0,
+        min = Infinity;
+      for (let i = 0; i < uv.count; i++) {
+        const d = (uv.getX(i) - u) ** 2 + (uv.getY(i) - v) ** 2;
+        if (d < min) {
+          nearest = i;
+          min = d;
+        }
+      }
+      const target = mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(position, nearest));
+      windowAt(left + gap, y, right, half);
+      camera.position.copy(offset).applyQuaternion(yacht.quaternion).add(target);
+      camera.lookAt(target);
+      sky.mesh.position.copy(camera.position);
+      renderer.render(scene, camera);
+    }
+    renderer.setClearColor(0xffffff);
+    renderer.clear();
+    renderer.setClearColor(clear);
+    renderer.setScissorTest(true);
+    try {
+      windowAt(0, 0, left, height);
+      render(view);
+      const race = appliedPaint.options.layout === 'race';
+      const main = built.sailsGroup.children.find(
+        (obj) => obj instanceof THREE.Mesh && obj.material === built.mainSailStbdMat,
+      ) as THREE.Mesh;
+      const { tack, clew, head } = built.mainSailMeta.stbdTri;
+      const row = race ? 0.53 : 0.63;
+      const u = head[0] * (1 - row) + row * (tack[0] + clew[0]) * 0.5;
+      const v = head[1] * (1 - row) + row * Math.min(tack[1], clew[1]);
+      detailAt(main, u, v, new THREE.Vector3(-0.84, 0.22, race ? 3.05 : 6.25), height - half);
+      detailAt(skins[0], 0.5, race ? 0.96 : 0.74, new THREE.Vector3(0.13, 0.28, race ? 2 : 6.5), 0);
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, width, height);
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+  }
+
   function dispose() {
+    built.sailsGroup.traverse((obj) => {
+      if (obj instanceof THREE.InstancedMesh) obj.dispose();
+    });
     built.disposables.geometries.forEach((g) => g.dispose());
     built.disposables.materials.forEach((m) => m.dispose());
     built.disposables.textures.forEach((t) => t.dispose());
     ocean.dispose();
     sky.dispose();
+    noise.dispose();
     spray.dispose();
     plan.dispose();
     grid.dispose();
@@ -335,5 +477,10 @@ export function createScene(
     }
     renderer.dispose();
   }
-  return { render, resize, repaint, dispose, camera, yacht, renderer };
+  // The promise resolves when the GPU has linked all programs, allowing UI
+  // events and the loading poster to keep painting on parallel-capable drivers.
+  function prepare() {
+    return renderer.compileAsync(scene, camera);
+  }
+  return { render, renderProposal, resize, repaint, prepare, dispose, camera, yacht, renderer };
 }

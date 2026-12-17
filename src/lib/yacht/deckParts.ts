@@ -48,7 +48,9 @@ export function computeDeckLayout(model: YachtModelId): DeckLayout {
     return Math.sqrt(Math.max(0, 1 - t * t));
   };
   // Authentic offshore standing headroom (~1.60m+ above sole inside raised cabin trunk)
-  const roofCentre = (x: number) => (model === 'cape-george-36' ? 1.38 : 1.54 + .23 * (1 - THREE.MathUtils.smoothstep(x, -0.8, 0.36))) + (0.04 * (x - cabinAftX)) / (cabinFwdWorldX - cabinAftX);
+  const roofCentre = (x: number) =>
+    (model === 'cape-george-36' ? 1.38 : 1.37 + 0.445 * (1 - THREE.MathUtils.smoothstep(x, 0.41, 1.03))) +
+    (0.04 * (x - cabinAftX)) / (cabinFwdWorldX - cabinAftX);
   const roofEdgeAt = (x: number) => roofCentre(x) - ROOF_CAMBER;
   const roofAt = (x: number, z: number) => {
     const hw = Math.max(0.01, cabinHalfTop * cabinWidthFactor(x));
@@ -111,7 +113,7 @@ function loft(rows: THREE.Vector3[][], uvScale = 1, flip = false): THREE.BufferG
     row.forEach((p) => {
       pos.push(p.x, p.y, p.z);
       uv.push(p.x * uvScale, (p.z + p.y) * uvScale);
-    })
+    }),
   );
   for (let i = 0; i < rows.length - 1; i++) {
     for (let j = 0; j < cols - 1; j++) {
@@ -130,7 +132,15 @@ function loft(rows: THREE.Vector3[][], uvScale = 1, flip = false): THREE.BufferG
 }
 
 /** Thin vertical board following the deck along x at constant z (coamings). */
-function boardAlongX(kit: YachtKit, x0: number, x1: number, z: number, height: number, thick: number, baseFn: (x: number) => number) {
+function boardAlongX(
+  kit: YachtKit,
+  x0: number,
+  x1: number,
+  z: number,
+  height: number,
+  thick: number,
+  baseFn: (x: number) => number,
+) {
   const rows: THREE.Vector3[][] = [];
   const n = 16;
   const h = thick / 2;
@@ -143,9 +153,16 @@ function boardAlongX(kit: YachtKit, x0: number, x1: number, z: number, height: n
   return kit.geom(loft(rows, 2));
 }
 
-function wallStrip(kit: YachtKit, pts: Array<[number, number]>, fixed: 'x' | 'z', at: number, bottom: number, flip: boolean) {
+function wallStrip(
+  kit: YachtKit,
+  pts: Array<[number, number]>,
+  fixed: 'x' | 'z',
+  at: number,
+  bottom: number,
+  flip: boolean,
+) {
   const rows: THREE.Vector3[][] = pts.map(([s, top]) =>
-    fixed === 'z' ? [v3(s, top, at), v3(s, bottom, at)] : [v3(at, top, s), v3(at, bottom, s)]
+    fixed === 'z' ? [v3(s, top, at), v3(s, bottom, at)] : [v3(at, top, s), v3(at, bottom, s)],
   );
   return kit.geom(loft(rows, 1, flip));
 }
@@ -176,7 +193,7 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
       color: '#F4EFE4',
       roughness: 0.78,
       metalness: 0.02,
-    })
+    }),
   );
   const domeLightMat = kit.mat(
     new THREE.MeshStandardMaterial({
@@ -184,7 +201,7 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
       emissive: '#FDE68A',
       emissiveIntensity: 1.5,
       roughness: 0.25,
-    })
+    }),
   );
   const interiorWindowMat = kit.mat(
     new THREE.MeshStandardMaterial({
@@ -193,7 +210,7 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
       emissiveIntensity: 0.75,
       roughness: 0.15,
       metalness: 0.1,
-    })
+    }),
   );
 
   // ── Split Port & Starboard Teak Deck with REAL cockpit & cabin-trunk cutouts ──
@@ -215,16 +232,40 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
       const rows = basePts.map((b, idx) => {
         const t = topPts[idx];
         return s === 1
-          ? [v3(b.x, b.y, b.z + 0.014), v3(t.x, t.y, t.z + 0.014), v3(t.x, t.y, t.z - 0.014), v3(b.x, b.y, b.z - 0.014)]
-          : [v3(b.x, b.y, b.z - 0.014), v3(t.x, t.y, t.z - 0.014), v3(t.x, t.y, t.z + 0.014), v3(b.x, b.y, b.z + 0.014)];
+          ? [
+              v3(b.x, b.y, b.z + 0.014),
+              v3(t.x, t.y, t.z + 0.014),
+              v3(t.x, t.y, t.z - 0.014),
+              v3(b.x, b.y, b.z - 0.014),
+            ]
+          : [
+              v3(b.x, b.y, b.z - 0.014),
+              v3(t.x, t.y, t.z - 0.014),
+              v3(t.x, t.y, t.z + 0.014),
+              v3(b.x, b.y, b.z + 0.014),
+            ];
       });
       const bw = kit.mesh(kit.geom(loft(rows, 2)), mats.gelcoat, deckGroup);
-      const cap = kit.tube(sheerCurvePoints(model, s, bulwarkH + 0.016, 0.022, 56), 0.032, mats.teak, deckGroup, 112, 6);
-      if (s === 1) tagStbd(bw), tagStbd(cap);
+      const cap = kit.tube(
+        sheerCurvePoints(model, s, bulwarkH + 0.016, 0.022, 56),
+        0.032,
+        mats.teak,
+        deckGroup,
+        112,
+        6,
+      );
+      if (s === 1) (tagStbd(bw), tagStbd(cap));
     });
   } else {
     ([1, -1] as const).forEach((s) => {
-      const rail = kit.tube(sheerCurvePoints(model, s, 0.045, 0.025, 56), 0.038, mats.teak, deckGroup, 112, 6);
+      const rail = kit.tube(
+        sheerCurvePoints(model, s, 0.045, 0.025, 56),
+        0.038,
+        mats.teak,
+        deckGroup,
+        112,
+        6,
+      );
       if (s === 1) tagStbd(rail);
     });
   }
@@ -233,21 +274,107 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
   const cx0 = lay.cockpitAftX;
   const cx1 = lay.cockpitFwdX;
   const ch = lay.cockpitHalf;
-  const along = (n: number, a: number, b: number) => Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n);
-  tagStbd(kit.mesh(wallStrip(kit, along(12, cx0, cx1).map((x) => [x, deckAt(x, ch)]), 'z', ch, lay.soleY, true), mats.gelcoat, deckGroup));
-  kit.mesh(wallStrip(kit, along(12, cx0, cx1).map((x) => [x, deckAt(x, -ch)]), 'z', -ch, lay.soleY, false), mats.gelcoat, deckGroup);
+  const along = (n: number, a: number, b: number) =>
+    Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n);
+  tagStbd(
+    kit.mesh(
+      wallStrip(
+        kit,
+        along(12, cx0, cx1).map((x) => [x, deckAt(x, ch)]),
+        'z',
+        ch,
+        lay.soleY,
+        true,
+      ),
+      mats.gelcoat,
+      deckGroup,
+    ),
+  );
+  kit.mesh(
+    wallStrip(
+      kit,
+      along(12, cx0, cx1).map((x) => [x, deckAt(x, -ch)]),
+      'z',
+      -ch,
+      lay.soleY,
+      false,
+    ),
+    mats.gelcoat,
+    deckGroup,
+  );
   // Split end walls at z = 0
-  kit.mesh(wallStrip(kit, along(6, -ch, 0).map((z) => [z, deckAt(cx0, z)]), 'x', cx0, lay.soleY, true), mats.gelcoat, deckGroup);
-  tagStbd(kit.mesh(wallStrip(kit, along(6, 0, ch).map((z) => [z, deckAt(cx0, z)]), 'x', cx0, lay.soleY, true), mats.gelcoat, deckGroup));
-  kit.mesh(wallStrip(kit, along(6, -ch, 0).map((z) => [z, deckAt(cx1, z)]), 'x', cx1, lay.soleY, false), mats.gelcoat, deckGroup);
-  tagStbd(kit.mesh(wallStrip(kit, along(6, 0, ch).map((z) => [z, deckAt(cx1, z)]), 'x', cx1, lay.soleY, false), mats.gelcoat, deckGroup));
+  kit.mesh(
+    wallStrip(
+      kit,
+      along(6, -ch, 0).map((z) => [z, deckAt(cx0, z)]),
+      'x',
+      cx0,
+      lay.soleY,
+      true,
+    ),
+    mats.gelcoat,
+    deckGroup,
+  );
+  tagStbd(
+    kit.mesh(
+      wallStrip(
+        kit,
+        along(6, 0, ch).map((z) => [z, deckAt(cx0, z)]),
+        'x',
+        cx0,
+        lay.soleY,
+        true,
+      ),
+      mats.gelcoat,
+      deckGroup,
+    ),
+  );
+  kit.mesh(
+    wallStrip(
+      kit,
+      along(6, -ch, 0).map((z) => [z, deckAt(cx1, z)]),
+      'x',
+      cx1,
+      lay.soleY,
+      false,
+    ),
+    mats.gelcoat,
+    deckGroup,
+  );
+  tagStbd(
+    kit.mesh(
+      wallStrip(
+        kit,
+        along(6, 0, ch).map((z) => [z, deckAt(cx1, z)]),
+        'x',
+        cx1,
+        lay.soleY,
+        false,
+      ),
+      mats.gelcoat,
+      deckGroup,
+    ),
+  );
   // Split cockpit sole & grating at z = 0
-  const solePort = kit.box(cx1 - cx0, 0.03, ch, mats.gelcoat, deckGroup, (cx0 + cx1) / 2, lay.soleY - 0.015, -ch * 0.5);
+  const solePort = kit.box(
+    cx1 - cx0,
+    0.03,
+    ch,
+    mats.gelcoat,
+    deckGroup,
+    (cx0 + cx1) / 2,
+    lay.soleY - 0.015,
+    -ch * 0.5,
+  );
   solePort.receiveShadow = true;
-  const soleStbd = tagStbd(kit.box(cx1 - cx0, 0.03, ch, mats.gelcoat, deckGroup, (cx0 + cx1) / 2, lay.soleY - 0.015, ch * 0.5));
+  const soleStbd = tagStbd(
+    kit.box(cx1 - cx0, 0.03, ch, mats.gelcoat, deckGroup, (cx0 + cx1) / 2, lay.soleY - 0.015, ch * 0.5),
+  );
   soleStbd.receiveShadow = true;
   kit.box(cx1 - cx0 - 0.5, 0.025, 0.25, mats.teak, deckGroup, (cx0 + cx1) / 2, lay.soleY + 0.012, -0.125);
-  tagStbd(kit.box(cx1 - cx0 - 0.5, 0.025, 0.25, mats.teak, deckGroup, (cx0 + cx1) / 2, lay.soleY + 0.012, 0.125));
+  tagStbd(
+    kit.box(cx1 - cx0 - 0.5, 0.025, 0.25, mats.teak, deckGroup, (cx0 + cx1) / 2, lay.soleY + 0.012, 0.125),
+  );
 
   // Benches (gelcoat body + teak seat). Shortened aft on Endurance 35 so the spoked helm wheel clears cleanly.
   const benchAftX = model === 'cape-george-36' ? cx0 + 0.02 : cx0 + 0.62;
@@ -257,19 +384,41 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
   const bw = model === 'cape-george-36' ? 0.42 : 0.36;
   ([1, -1] as const).forEach((s) => {
     const bz = s * (ch - bw / 2);
-    const body = kit.box(benchLen, lay.benchTopY - lay.soleY - 0.035, bw, mats.gelcoat, deckGroup, benchMidX, (lay.benchTopY + lay.soleY - 0.035) / 2, bz);
-    const top = kit.box(benchLen, 0.035, bw + 0.02, mats.teak, deckGroup, benchMidX, lay.benchTopY - 0.0175, bz);
-    if (s === 1) tagStbd(body), tagStbd(top);
+    const body = kit.box(
+      benchLen,
+      lay.benchTopY - lay.soleY - 0.035,
+      bw,
+      mats.gelcoat,
+      deckGroup,
+      benchMidX,
+      (lay.benchTopY + lay.soleY - 0.035) / 2,
+      bz,
+    );
+    const top = new THREE.Group();
+    deckGroup.add(top);
+    kit.box(benchLen, 0.018, bw + 0.02, mats.black, top, benchMidX, lay.benchTopY - 0.026, bz);
+    const pitch = (bw + 0.02) / 6;
+    for (let i = 0; i < 6; i++) {
+      const z = bz + (i - 2.5) * pitch;
+      kit.box(benchLen, 0.022, pitch - 0.004, mats.teak, top, benchMidX, lay.benchTopY - 0.011, z);
+    }
+    for (const x of [benchAftX + 0.07, benchFwdX - 0.07])
+      kit.box(0.048, 0.005, 0.071, mats.stainless, top, x, lay.benchTopY + 0.001, bz + s * bw * 0.4);
+    if (s === 1) (tagStbd(body), tagStbd(top));
   });
   // Coamings: from the aft deck forward to the cabin side
   ([1, -1] as const).forEach((s) => {
     const z = s * (ch + 0.05);
-    const coam = kit.mesh(boardAlongX(kit, cx0 + 0.1, lay.cabinAftX - 0.01, z, 0.24, 0.035, (x) => deckAt(x, z) - 0.02), mats.teak, deckGroup);
+    const coam = kit.mesh(
+      boardAlongX(kit, cx0 + 0.1, lay.cabinAftX - 0.01, z, 0.24, 0.035, (x) => deckAt(x, z) - 0.02),
+      mats.teak,
+      deckGroup,
+    );
     if (s === 1) tagStbd(coam);
   });
 
   // ── Cabin trunk: split into Port + Full Vaulted Interior Ceiling (kept in Cross-Section!) vs Starboard Cutaway ──
-  const N = 36;
+  const N = model === 'endurance-35' ? 76 : 42;
   const sideRows: { stbd: THREE.Vector3[][]; port: THREE.Vector3[][]; portInner: THREE.Vector3[][] } = {
     stbd: [],
     port: [],
@@ -361,9 +510,19 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
   ];
   domeXs.forEach((dx) => {
     const cy = lay.roofAt(dx, 0) - 0.032;
-    const bezel = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.068, 0.074, 0.022, 18)), mats.bronze, deckGroup, false);
+    const bezel = kit.mesh(
+      kit.geom(new THREE.CylinderGeometry(0.068, 0.074, 0.022, 18)),
+      mats.bronze,
+      deckGroup,
+      false,
+    );
     bezel.position.set(dx, cy, 0);
-    const lens = kit.mesh(kit.geom(new THREE.SphereGeometry(0.056, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5)), domeLightMat, deckGroup, false);
+    const lens = kit.mesh(
+      kit.geom(new THREE.SphereGeometry(0.056, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5)),
+      domeLightMat,
+      deckGroup,
+      false,
+    );
     lens.position.set(dx, cy - 0.008, 0);
   });
 
@@ -415,8 +574,38 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
 
     // Dropboards in the companionway (hidden in Cross-Section so stairs & hatch opening are unobstructed)
     tagStbd(
-      kit.box(0.03, lay.roofAt(x, 0) - notchY - 0.06, cw * 2 - 0.02, mats.teak, deckGroup, x + 0.03, (lay.roofAt(x, 0) + notchY - 0.06) / 2, 0)
+      kit.box(
+        0.03,
+        lay.roofAt(x, 0) - notchY - 0.06,
+        cw * 2 - 0.02,
+        mats.teak,
+        deckGroup,
+        x + 0.03,
+        (lay.roofAt(x, 0) + notchY - 0.06) / 2,
+        0,
+      ),
     );
+    const casing = new THREE.Group();
+    deckGroup.add(casing);
+    tagStbd(casing);
+    const high = lay.roofAt(x, 0) - notchY - 0.06;
+    for (const sign of [-1, 1])
+      kit.box(
+        0.048,
+        high + 0.022,
+        0.028,
+        mats.teak,
+        casing,
+        x - 0.008,
+        notchY + high * 0.5,
+        sign * (cw - 0.009),
+      );
+    for (const f of [0.33, 0.66])
+      kit.box(0.008, 0.003, cw * 2 - 0.034, mats.black, casing, x + 0.014, notchY + f * high, 0);
+    for (let k = 0; k < 4; k++)
+      kit.box(0.02, 0.012, cw * 0.85, mats.teak, casing, x + 0.007, notchY + high * (0.72 + k * 0.061), 0);
+    kit.box(0.013, 0.072, 0.054, mats.stainless, casing, x + 0.005, notchY + high * 0.615, cw * 0.7);
+    kit.box(0.013, 0.028, 0.021, mats.bronze, casing, x - 0.007, notchY + high * 0.615, cw * 0.7);
     // Sliding hatch with its garage (kept on top of roof!)
     const hy = lay.roofAt(x + 0.4, 0);
     kit.box(0.82, 0.07, cw * 2 + 0.12, mats.teak, deckGroup, x + 0.36, hy + 0.035, 0);
@@ -439,66 +628,109 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
 
   // Seal the aft rail against the transom, with a centre gap for the backstay.
   for (const sign of [-1, 1] as const) {
-    const zEnd = sign * (sheerCurvePoints(model, sign, 0, .022)[0].z * sign);
+    const zEnd = sign * (sheerCurvePoints(model, sign, 0, 0.022)[0].z * sign);
     const aft = -hullDims(model).length / 2;
-    const points = Array.from({length: 9}, (_, i) => {
-      const z = THREE.MathUtils.lerp(sign * .08, zEnd, i/8);
-      return v3(aft + .018, deckAt(aft, z) + (model === 'cape-george-36' ? .14 : .035), z);
+    const points = Array.from({ length: 9 }, (_, i) => {
+      const z = THREE.MathUtils.lerp(sign * 0.08, zEnd, i / 8);
+      return v3(aft + 0.018, deckAt(aft, z) + (model === 'cape-george-36' ? 0.14 : 0.035), z);
     });
-    const rim = kit.tube(points,.031,mats.teak,deckGroup,32,8);
+    const rim = kit.tube(points, 0.031, mats.teak, deckGroup, 32, 8);
     if (sign === 1) tagStbd(rim);
   }
 
-  // Oval bronze portlights (exterior + matching INTERIOR bronze frames & daylight panes on the port cabin wall!)
-  const ringGeom = kit.geom(new THREE.TorusGeometry(0.092, 0.018, 8, 28));
-  const glassGeom = kit.geom(new THREE.CircleGeometry(0.086, 24));
+  // The Belliure example has a raised deck saloon with a three-pane
+  // windscreen. The cutter has smaller opening lights along the coachroof.
+  const ketch = model === 'endurance-35';
   const xr = lay.cabinFwdX - FRONT_RADIUS;
-  const portXs = [0, 1, 2, 3].map((i) => lay.cabinAftX + 0.55 + ((xr - 0.15 - lay.cabinAftX - 0.55) * i) / 3);
-  ([1, -1] as const).forEach((sg) => {
-    portXs.forEach((x) => {
-      const yb = deckAt(x, sg * lay.cabinHalfBase) - 0.03;
-      const yt = lay.roofEdgeAt(x);
-      const ym = (yb + yt) / 2 + 0.02;
-      const zm = sg * ((lay.cabinHalfBase + lay.cabinHalfTop) / 2 + 0.006);
-      const normal = v3(0, lay.cabinHalfBase - lay.cabinHalfTop, sg * (yt - yb)).normalize();
+  const portXs = ketch
+    ? [lay.cabinAftX + 0.367, lay.cabinAftX + 1.01, lay.cabinAftX + 1.65]
+    : [0, 1, 2, 3].map((i) => lay.cabinAftX + 0.5 + ((xr - 0.14 - lay.cabinAftX - 0.5) * i) / 3);
+  function portPane(w: number, h: number, r: number) {
+    const x = w / 2,
+      y = h / 2,
+      path = new THREE.Shape();
+    path.moveTo(-x + r, -y);
+    path.lineTo(x - r, -y);
+    path.quadraticCurveTo(x, -y, x, -y + r);
+    path.lineTo(x, y - r);
+    path.quadraticCurveTo(x, y, x - r, y);
+    path.lineTo(-x + r, y);
+    path.quadraticCurveTo(-x, y, -x, y - r);
+    path.lineTo(-x, -y + r);
+    path.quadraticCurveTo(-x, -y, -x + r, -y);
+    path.closePath();
+    return kit.geom(new THREE.ShapeGeometry(path, 6));
+  }
+  const pw = ketch ? 0.565 : 0.348,
+    ph = ketch ? 0.344 : 0.193;
+  const trim = portPane(pw, ph, ketch ? 0.065 : 0.075);
+  const seal = portPane(pw - 0.035, ph - 0.035, 0.051);
+  const glass = portPane(pw - 0.052, ph - 0.052, 0.046);
+  const screw = kit.geom(new THREE.CircleGeometry(0.0048, 8));
+  for (const sg of [1, -1] as const) {
+    for (const x of portXs) {
+      const hb = lay.cabinHalfBase,
+        ht = lay.cabinHalfTop;
+      const base = deckAt(x, sg * hb) - 0.03,
+        edge = lay.roofEdgeAt(x);
+      const n = v3(0, hb - ht, sg * (edge - base)).normalize();
+      const f = ketch ? 0.57 : 0.546;
+      const middle = v3(x, THREE.MathUtils.lerp(base, edge, f), sg * THREE.MathUtils.lerp(hb, ht, f));
       const port = new THREE.Group();
-      port.position.set(x, ym, zm);
-      port.lookAt(port.position.clone().add(normal));
-      // Taller doghouse glazing on the Belliure ketch.
-      const ketchWindow = model === 'endurance-35' && x < .55;
-      if (ketchWindow) {
-        port.scale.set(2.07, 1.65, 1);
-        port.position.z += sg * .008;
-      }
-      const ring = kit.mesh(ringGeom, ketchWindow ? mats.stainless : mats.bronze, port);
-      ring.scale.set(1.55, 1, 1);
-      const glass = kit.mesh(glassGeom, mats.glass, port, false);
-      glass.scale.set(1.55, 1, 1);
-      glass.position.z = -0.002;
+      port.position.copy(middle).addScaledVector(n, 0.014);
+      port.lookAt(port.position.clone().add(n));
+      kit.mesh(trim, ketch ? mats.stainless : mats.bronze, port, false);
+      kit.mesh(seal, mats.black, port, false).position.z = 0.002;
+      kit.mesh(glass, mats.glass, port, false).position.z = 0.004;
+      for (const row of [-1, 1])
+        for (const col of [-1, 0, 1])
+          kit
+            .mesh(screw, mats.wire, port, false)
+            .position.set(col * pw * 0.283, row * (ph / 2 - 0.009), 0.0015);
       deckGroup.add(port);
-      if (sg === 1) {
-        tagStbd(port);
-      } else {
-        // Interior-facing bronze portlight frame & sunlit window glass visible inside the cabin during Cross-Section!
-        const innerPort = new THREE.Group();
-        innerPort.position.set(x, ym, zm + 0.034);
-        innerPort.scale.copy(port.scale);
-        innerPort.lookAt(innerPort.position.clone().sub(normal));
-        const inRing = kit.mesh(ringGeom, mats.bronze, innerPort);
-        inRing.scale.set(1.55, 1, 1);
-        const inGlass = kit.mesh(glassGeom, interiorWindowMat, innerPort, false);
-        inGlass.scale.set(1.55, 1, 1);
-        inGlass.position.z = -0.002;
-        deckGroup.add(innerPort);
+      if (sg === 1) tagStbd(port);
+      else {
+        const inner = new THREE.Group();
+        inner.position.copy(middle).addScaledVector(n, -0.038);
+        inner.lookAt(inner.position.clone().sub(n));
+        kit.mesh(trim, mats.bronze, inner, false);
+        kit.mesh(glass, interiorWindowMat, inner, false).position.z = 0.003;
+        deckGroup.add(inner);
       }
-    });
-  });
+    }
+  }
+  if (ketch) {
+    // Project every row onto the roof camber. A flat rectangle would cut
+    // through the sloping front face at its edges.
+    for (const sign of [-1, 0, 1] as const) {
+      const z = sign * 0.538;
+      const pane = new THREE.Group();
+      for (const [w, h, offset, material] of [
+        [0.489, 0.416, 0.012, mats.stainless],
+        [0.456, 0.387, 0.017, mats.black],
+        [0.433, 0.365, 0.02, mats.glass],
+      ] as const) {
+        const radius = 0.058;
+        const rows: THREE.Vector3[][] = [];
+        for (let i = 0; i <= 22; i++) {
+          const dx = h * (i / 22 - 0.5);
+          const x = 0.72 + dx;
+          const inset = Math.max(0, Math.abs(dx) - h * 0.5 + radius);
+          const zs = w * 0.5 - radius + Math.sqrt(Math.max(0, radius * radius - inset * inset));
+          rows.push([-1, 0, 1].map((t) => v3(x, lay.roofAt(x, z + t * zs) + offset, z + t * zs)));
+        }
+        kit.mesh(kit.geom(loft(rows)), material, pane, false);
+      }
+      deckGroup.add(pane);
+      if (sign === 1) tagStbd(pane);
+    }
+  }
 
   // Teak grab rails with standoffs (inboard at z = ±0.50 so halyards & mainsheet leads clear them cleanly)
   ([1, -1] as const).forEach((sg) => {
     const z = sg * 0.5;
     const xa = lay.cabinAftX + 0.55;
-    const xb = xr - 0.1;
+    const xb = ketch ? 0.335 : xr - 0.1;
     const rail: THREE.Vector3[] = [];
     for (let k = 0; k <= 8; k++) {
       const x = xa + ((xb - xa) * k) / 8;
@@ -515,16 +747,24 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
 
   // Bronze dorade cowls on teak boxes
   ([1, -1] as const).forEach((sg) => {
-    const x = xr - 0.35;
+    const x = ketch ? 1.31 : xr - 0.35;
     const z = sg * 0.42;
     const y = lay.roofAt(x, z);
     const box = kit.box(0.34, 0.1, 0.22, mats.teak, deckGroup, x, y + 0.05, z);
-    const stem = kit.mesh(kit.geom(new THREE.CylinderGeometry(0.045, 0.05, 0.16, 14)), mats.bronze, deckGroup);
+    const stem = kit.mesh(
+      kit.geom(new THREE.CylinderGeometry(0.045, 0.05, 0.16, 14)),
+      mats.bronze,
+      deckGroup,
+    );
     stem.position.set(x - 0.07, y + 0.18, z);
-    const cowl = kit.mesh(kit.geom(new THREE.TorusGeometry(0.08, 0.05, 10, 14, Math.PI / 2)), mats.bronze, deckGroup);
+    const cowl = kit.mesh(
+      kit.geom(new THREE.TorusGeometry(0.08, 0.05, 10, 14, Math.PI / 2)),
+      mats.bronze,
+      deckGroup,
+    );
     cowl.position.set(x + 0.01, y + 0.26, z);
     cowl.rotation.y = Math.PI;
-    if (sg === 1) tagStbd(box), tagStbd(stem), tagStbd(cowl);
+    if (sg === 1) (tagStbd(box), tagStbd(stem), tagStbd(cowl));
   });
 
   // Forehatch: teak frame + smoked acrylic lid (split so starboard half opens cleanly in Cross-Section)
@@ -541,12 +781,15 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
   {
     const dodgerGroup = new THREE.Group();
     const r = lay.cabinHalfTop * 0.88;
-    const len = 0.72;
-    const xc = lay.cabinAftX - 0.14;
+    const len = ketch ? 1.18 : 0.74;
+    const xc = lay.cabinAftX + 0.22 - len * 0.5;
     const yBase = lay.roofEdgeAt(lay.cabinAftX) + 0.02;
     const arch = kit.geom(new THREE.CylinderGeometry(r, r, len, 28, 1, true, Math.PI, Math.PI));
     arch.rotateZ(-Math.PI / 2);
-    const dodger = kit.mesh(arch, mats.canvas, dodgerGroup);
+    const hood = ketch
+      ? kit.mat(new THREE.MeshStandardMaterial({ color: '#E2DAC6', side: THREE.DoubleSide, roughness: 0.87 }))
+      : mats.canvas;
+    const dodger = kit.mesh(arch, hood, dodgerGroup);
     dodger.scale.set(1, 0.62, 1);
     dodger.position.set(xc, yBase, 0);
     // Forward window panel (half-ellipse)
@@ -565,17 +808,65 @@ export function buildDeckAssembly(kit: YachtKit): DeckAssembly {
       bow.scale.set(1, 0.62, 1);
       bow.position.set(xc + dx, yBase, 0);
     });
+    // Stainless return legs land on the side decks. The clear side curtains
+    // are tensioned between them, leaving the aft end open to the helm.
+    const vinyl = kit.mat(
+      new THREE.MeshPhysicalMaterial({
+        color: ketch ? '#bdd8db' : '#86b4bd',
+        transparent: true,
+        opacity: 0.27,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        roughness: 0.17,
+        clearcoat: 1,
+      }),
+    );
+    for (const sign of [-1, 1]) {
+      const rail = v3(xc - len * 0.5, yBase, sign * r);
+      const foot = v3(
+        xc - len * 0.5 - 0.16,
+        deckAt(xc - len * 0.5 - 0.16, sign * (r + 0.09)),
+        sign * (r + 0.09),
+      );
+      const front = v3(lay.cabinAftX - 0.014, yBase - 0.01, sign * r);
+      const base = v3(
+        lay.cabinAftX - 0.014,
+        deckAt(lay.cabinAftX - 0.014, sign * (r + 0.09)),
+        sign * (r + 0.09),
+      );
+      kit.rod(foot, rail, 0.013, mats.stainless, dodgerGroup);
+      kit.rod(foot, front, 0.011, mats.stainless, dodgerGroup);
+      kit.rod(base, front, 0.016, hood, dodgerGroup);
+      kit.rod(foot, base, 0.019, hood, dodgerGroup);
+      kit.rod(rail, front, 0.014, hood, dodgerGroup);
+      kit.rod(foot, foot.clone().add(v3(0, 0.026, 0)), 0.033, mats.stainless, dodgerGroup);
+      kit.mesh(
+        kit.geom(
+          loft([
+            [foot, rail],
+            [base, front],
+          ]),
+        ),
+        vinyl,
+        dodgerGroup,
+        false,
+      );
+    }
     deckGroup.add(dodgerGroup);
     tagStbd(dodgerGroup);
   }
 
+  const cutSide = new THREE.Group();
+  cutSide.name = 'removable-deck';
+  for (const obj of starboardCutawayParts) cutSide.add(obj);
+  deckGroup.add(cutSide);
+  kit.batchStatic(deckGroup, [cutSide]);
+  kit.batchStatic(cutSide);
   return {
     deckGroup,
     layout: lay,
     setCutaway(enabled: boolean) {
-      starboardCutawayParts.forEach((obj) => {
-        obj.visible = !enabled;
-      });
+      cutSide.visible = !enabled;
     },
   };
 }

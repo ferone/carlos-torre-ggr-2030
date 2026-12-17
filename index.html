@@ -17,7 +17,10 @@
     <meta property="og:url" content="https://cte2.ikutu.app/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preload" as="image" href="/images/art/atlantic.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="/images/art/atlantic.webp" media="(min-width: 741px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/images/art/atlantic-small.webp" media="(max-width: 740px)" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2" />
   </head>
   <body>
     <div id="root"></div>

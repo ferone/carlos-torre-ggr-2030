@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 
-export async function browser() {
+export async function browser(extraArgs = []) {
   const executablePath = [
     process.env.CHROME_PATH,
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -12,6 +12,6 @@ export async function browser() {
   return chromium.launch({
     executablePath,
     headless: true,
-    args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
+    args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling', ...extraArgs],
   });
 }
