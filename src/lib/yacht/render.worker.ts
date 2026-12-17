@@ -16,7 +16,8 @@ const typefaces = Promise.allSettled([
 self.onmessage = async ({ data }: MessageEvent<StudioRequest>) => {
   try {
     if (data.kind === 'open') {
-      await typefaces;
+      // A stalled font request must not block WebGL startup.
+      await Promise.race([typefaces, new Promise((resolve) => setTimeout(resolve, 750))]);
       session = await begin(data.init, reply);
     } else session?.send(data);
   } catch (error) {

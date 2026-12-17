@@ -60,6 +60,20 @@ try {
   auto.reset(900, true);
   assert.equal(auto.mode, 'hd');
   assert.equal(simulate(800, 16.67), 'fullhd');
+  auto.reset(1800, false);
+  assert.equal(simulate(160, 33.33), 'fullhd', 'Do not lose detail on a capped 30 Hz display');
+  assert.equal(simulate(250, 33.33), 'fullhd', 'No oscillation at a stable cap');
+  assert.equal(simulate(150, 50), 'basic', 'Still detect further slowdown');
+  auto.reset(1350, true, true);
+  assert.equal(simulate(180, 34), 'basic', 'Software rendering starts in Lite');
+  for (let i = 0; i < 420 && auto.mode === 'basic'; i++) auto.sample(16.67);
+  assert.equal(auto.mode, 'eco', 'Fast software renderers can use Eco');
+  assert.equal(simulate(150, 30), 'basic', 'Reject a costly software upgrade');
+  assert.equal(simulate(620, 16.67), 'basic', 'Avoid retrying a failed software promotion');
+  auto.reset(2200, false);
+  assert.equal(simulate(54, 29), 'hd', 'Step down after sustained delays');
+  assert.equal(simulate(150, 20), 'hd', 'Keep a real gain from reducing resolution');
+  assert.equal(simulate(1, 1900), 'hd', 'A single stall should not drive adaptation');
   console.log('Auto quality stability, preset links and render limits OK');
 } finally {
   await vite.close();

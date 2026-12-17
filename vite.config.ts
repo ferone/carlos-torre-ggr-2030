@@ -34,12 +34,26 @@ export default defineConfig({
       },
     },
   ],
+  // These modules can first be requested long after the tab opened. Keep
+  // the public entry points stable for the lifetime of the v1 player protocol.
+  worker: { rollupOptions: { output: { entryFileNames: 'assets/ct-v1-worker.js' } } },
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          three: ['three'],
-          atlas: ['topojson-client', 'world-atlas/land-110m.json'],
+        chunkFileNames: ({ name }) =>
+          ['player', 'personalize', 'session'].includes(name)
+            ? 'assets/ct-v1-[name].js'
+            : 'assets/[name]-[hash].js',
+        // Late imports must never import the launching page in return.
+        // Otherwise a previously open tab would try to mount React twice.
+        manualChunks(id) {
+          if (id.includes('/three/')) return 'three';
+          if (id.includes('/topojson-client/') || id.includes('/world-atlas/')) return 'atlas';
+          if (id.includes('commonjsHelpers') || id.includes('preload-helper')) return 'modules';
+          if (
+            /\/src\/(data\/campaignData|lib\/i18n|lib\/yacht\/(cameras|types|lines|timeline))\.ts$/.test(id)
+          )
+            return 'campaign';
         },
       },
     },

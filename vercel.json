@@ -1,5 +1,15 @@
 {
+  "rewrites": [
+    { "source": "/assets/player-:hash.js", "destination": "/assets/ct-v1-player.js" },
+    { "source": "/assets/personalize-:hash.js", "destination": "/assets/ct-v1-personalize.js" },
+    { "source": "/assets/session-:hash.js", "destination": "/assets/ct-v1-session.js" },
+    { "source": "/assets/render.worker-:hash.js", "destination": "/assets/ct-v1-worker.js" }
+  ],
   "headers": [
+    {
+      "source": "/assets/ct-v1-:module.js",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+    },
     {
       "source": "/(.*)",
       "headers": [

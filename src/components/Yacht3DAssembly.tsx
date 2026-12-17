@@ -41,6 +41,7 @@ type Props = {
   brand: string;
   setBrand: (s: string) => void;
   contact: () => void;
+  watchFilm: () => void;
 };
 type Mark = { image: HTMLImageElement; name: string } | null;
 const readMark = async (src: string, name: string) => {
@@ -74,6 +75,7 @@ export default function Yacht3DAssembly({
   brand,
   setBrand,
   contact,
+  watchFilm,
 }: Props) {
   const t = copy(lang);
   const design = designs[model];
@@ -81,6 +83,7 @@ export default function Yacht3DAssembly({
   const [runtime, setRuntime] = useState<typeof import('../lib/yacht/player') | null>(null);
   const [ready, setReady] = useState(false);
   const [unavailable, fail] = useState(false);
+  const [delayed, showAlternative] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [swatch, setSwatch] = useState<(typeof HULL_SWATCHES)[number]>(HULL_SWATCHES[0]);
   const [options, setOptions] = useState({ ...DEFAULT_LOGO_OPTIONS });
@@ -125,7 +128,7 @@ export default function Yacht3DAssembly({
   useEffect(() => {
     if (!full) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') fullscreen(false);
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) fullscreen(false);
     };
     document.addEventListener('keydown', key);
     const box = canvas.current?.closest('.studio-stage');
@@ -149,20 +152,40 @@ export default function Yacht3DAssembly({
       if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
     };
   }, [full]);
+  const eligible = near || !!requested || attempt > 0;
   useEffect(() => {
-    if ((!near && !requested) || runtime) return;
+    if (!eligible || ready || unavailable) return;
+    const slow = window.setTimeout(() => showAlternative(true), 3800);
+    return () => {
+      clearTimeout(slow);
+      showAlternative(false);
+    };
+  }, [eligible, ready, unavailable, model]);
+  useEffect(() => {
+    if (!eligible || runtime || unavailable) return;
     let active = true;
-    import('../lib/yacht/player')
+    const timeout = window.setTimeout(() => {
+      active = false;
+      fail(true);
+    }, 14000);
+    // Browsers remember rejected dynamic imports. Give a deliberate retry
+    // a new URL so a transient network failure does not require a page reload.
+    const url = '/assets/ct-v1-player.js?retry=' + attempt;
+    const module =
+      attempt && import.meta.env.PROD ? import(/* @vite-ignore */ url) : import('../lib/yacht/player');
+    void module
       .then((lib) => {
         if (active) setRuntime(lib);
       })
       .catch(() => {
         if (active) fail(true);
-      });
+      })
+      .finally(() => clearTimeout(timeout));
     return () => {
       active = false;
+      clearTimeout(timeout);
     };
-  }, [near, runtime, attempt]);
+  }, [eligible, runtime, attempt, unavailable]);
   useEffect(() => {
     if (!runtime) return;
     const { createPlayer, orbitControls } = runtime;
@@ -191,6 +214,9 @@ export default function Yacht3DAssembly({
       height = 0,
       maxSize = 4096,
       lastMeter = 0,
+      rateStart = 0,
+      rateCount = 0,
+      rate = 0,
       lastProgress = 0;
     let previous = performance.now(),
       raf = 0;
@@ -225,10 +251,29 @@ export default function Yacht3DAssembly({
               setReady(true);
             }
             const now = performance.now();
-            if (instruments.current && now - lastMeter > 130) {
+            // Measure actual renderer replies, not the page's animation loop.
+            if (!props.current.motion && !props.current.playing) {
+              rateStart = rateCount = rate = 0;
+            } else if (!rateStart) {
+              rateStart = now;
+            } else {
+              rateCount++;
+              if (now - rateStart >= 1000) {
+                rate = Math.round((1000 * rateCount) / (now - rateStart));
+                rateStart = now;
+                rateCount = 0;
+              }
+            }
+            if (instruments.current && (now - lastMeter > 180 || !rateStart)) {
               lastMeter = now;
-              const label =
-                msg.speed > 0.1 ? msg.speed.toFixed(1) + ' kn   /   ' + msg.heel.toFixed(0) + '°' : '';
+              const label = [
+                msg.speed > 0.1 ? msg.speed.toFixed(1) + ' kn' : '',
+                msg.speed > 0.1 ? msg.heel.toFixed(0) + '°' : '',
+                rate ? rate + ' FPS' : '',
+                software ? 'CPU' : '',
+              ]
+                .filter(Boolean)
+                .join('   /   ');
               if (instruments.current.textContent !== label) instruments.current.textContent = label;
             }
             break;
@@ -268,6 +313,7 @@ export default function Yacht3DAssembly({
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       auto.skip();
+      rateStart = rateCount = rate = 0;
       previous = performance.now();
       requestDraw();
     }
@@ -279,12 +325,13 @@ export default function Yacht3DAssembly({
         h = Math.max(1, container.clientHeight);
       const nativeEdge = Math.round(Math.max(w, h) * devicePixelRatio);
       if (lastSize !== nativeEdge || applied !== mode) {
-        auto.reset(nativeEdge, innerWidth < 820 || navigator.hardwareConcurrency <= 4 || software);
+        auto.reset(nativeEdge, innerWidth < 820 || navigator.hardwareConcurrency <= 4, software);
         lastSize = nativeEdge;
       }
-      const level = mode === 'auto' ? (software ? 'basic' : auto.mode) : mode;
+      const level = mode === 'auto' ? auto.mode : mode;
       const dims = renderSize(w, h, sizes[level], maxSize);
       if (width !== dims.width || height !== dims.height) {
+        rateStart = rateCount = rate = 0;
         width = dims.width;
         height = dims.height;
         engine.send({ kind: 'resize', width, height });
@@ -325,12 +372,7 @@ export default function Yacht3DAssembly({
       }
       const state = props.current;
       if (state.quality !== applied) resize();
-      if (
-        state.quality === 'auto' &&
-        !software &&
-        (state.motion || state.playing) &&
-        auto.sample(now - previous)
-      )
+      if (state.quality === 'auto' && (state.motion || state.playing) && auto.sample(now - previous))
         resize();
       const dt = Math.max(0.001, Math.min(0.09, (now - previous) / 1000));
       previous = now;
@@ -524,6 +566,12 @@ export default function Yacht3DAssembly({
       working(false);
     }
   }
+  const alternative = (
+    <button className="studio-film" onClick={watchFilm}>
+      <Play size={15} fill="currentColor" />
+      {t('Watch the build', 'Ver el montaje', 'Ikusi muntaketa')}
+    </button>
+  );
   const station = INTERIOR_STATIONS.find((r) => r.id === room);
   const names = [
     t('Day', 'Día', 'Eguna'),
@@ -564,7 +612,10 @@ export default function Yacht3DAssembly({
             {!unavailable && !ready && (
               <div className="studio-poster" aria-live="polite">
                 <img src={filmUrl(model, '-33.webp')} loading="lazy" alt={modelName(model)} />
-                <span>{t('Loading the model…', 'Cargando el modelo…', 'Eredua kargatzen…')}</span>
+                <div className="studio-recovery">
+                  <span>{t('Loading the model…', 'Cargando el modelo…', 'Eredua kargatzen…')}</span>
+                  {delayed && alternative}
+                </div>
               </div>
             )}
             <canvas
@@ -594,13 +645,23 @@ export default function Yacht3DAssembly({
                     </button>
                   </div>
                 )}
-                <button className="action" onClick={() => retry(attempt + 1)}>
-                  {t(
-                    '3D unavailable · Retry',
-                    '3D no disponible · Reintentar',
-                    '3D ez dago erabilgarri · Saiatu berriro',
-                  )}
-                </button>
+                <div className="studio-recovery">
+                  {alternative}
+                  <button
+                    className="action"
+                    onClick={() => {
+                      fail(false);
+                      setFallback(false);
+                      retry(attempt + 1);
+                    }}
+                  >
+                    {t(
+                      '3D unavailable · Retry',
+                      '3D no disponible · Reintentar',
+                      '3D ez dago erabilgarri · Saiatu berriro',
+                    )}
+                  </button>
+                </div>
               </div>
             ) : (
               <>
@@ -639,7 +700,15 @@ export default function Yacht3DAssembly({
                   </select>
                   <span ref={resolution} />
                 </div>
-                <span className="meter" ref={instruments} />
+                <span
+                  className="meter"
+                  ref={instruments}
+                  title={t(
+                    'Boat speed, heel and rendered frames per second. CPU indicates software rendering.',
+                    'Velocidad, escora y fotogramas por segundo. CPU indica renderizado por software.',
+                    'Abiadura, inklinazioa eta segundoko fotogramak. CPU ikurrak software bidezko errendatzea adierazten du.',
+                  )}
+                />
                 {full && (
                   <select
                     className="full-model"

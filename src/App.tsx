@@ -121,6 +121,7 @@ export default function App() {
               brand={brand}
               setBrand={setBrand}
               contact={() => contact(basque ? 'institution' : 'title')}
+              watchFilm={() => film(true)}
             />
           </section>
           <Race lang={lang} />
